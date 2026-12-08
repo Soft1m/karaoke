@@ -192,3 +192,38 @@ export function countdownTo(lines: LyricLine[], ms: number, maxSeconds = 3): num
   if (!inGap || remaining <= 0 || remaining > maxSeconds * 1000) return null;
   return Math.ceil(remaining / 1000);
 }
+
+/** Words of a line with their character ranges (spaces stay attached to the preceding word). */
+export function splitWords(text: string): { text: string; from: number; to: number }[] {
+  const out: { text: string; from: number; to: number }[] = [];
+  const re = /\S+\s*/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) out.push({ text: m[0], from: m.index, to: m.index + m[0].length });
+  return out;
+}
+
+/** 0..1 fill for each word, given the line's 0..1 progress (character-proportional). */
+export function wordFills(text: string, progress: number): number[] {
+  const words = splitWords(text);
+  const total = text.length || 1;
+  const done = progress * total;
+  return words.map((w) => (done >= w.to ? 1 : done <= w.from ? 0 : (done - w.from) / (w.to - w.from)));
+}
+
+export type DurationMatch = "same" | "close" | "different" | "unknown";
+
+/** Lyrics are timed for one specific recording: compare its length with the video's. */
+export function durationMatch(videoMs: number | null | undefined, lyricsMs: number | null | undefined): DurationMatch {
+  if (!videoMs || !lyricsMs) return "unknown";
+  const diff = Math.abs(videoMs - lyricsMs);
+  if (diff <= 3000) return "same";
+  if (diff <= 10000) return "close";
+  return "different";
+}
+
+/** Line the "sync now" button aligns: the one after the line currently shown (or the first). */
+export function syncTargetLine(lines: LyricLine[], displayMs: number): number {
+  const idx = findActiveLine(lines, displayMs);
+  for (let i = idx + 1; i < lines.length; i++) if (lines[i].startMs !== null) return i;
+  return idx >= 0 ? idx : -1;
+}

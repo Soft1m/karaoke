@@ -169,6 +169,7 @@ export type Database = {
           updated_by: string | null
           external_id: string | null
           source_title: string | null
+          source_duration_ms: number | null
           created_at: string
           updated_at: string
         }
@@ -599,7 +600,17 @@ export type Database = {
       set_lyrics_offset: { Args: { p_performance_id: string; p_offset_ms: number }; Returns: undefined }
       set_video_has_lyrics: { Args: { p_performance_id: string; p_value: boolean }; Returns: undefined }
       set_lyrics_source: {
-        Args: { p_performance_id: string; p_source_type: string; p_external_id: string; p_source_title: string }
+        Args: {
+          p_performance_id: string
+          p_source_type: string
+          p_external_id: string
+          p_source_title: string
+          p_source_duration_ms?: number | null
+        }
+        Returns: undefined
+      }
+      set_track_url: {
+        Args: { p_performance_id: string; p_track_url: string; p_source_platform: string }
         Returns: undefined
       }
       cast_vote: { Args: { p_performance_id: string; p_rating: number }; Returns: undefined }

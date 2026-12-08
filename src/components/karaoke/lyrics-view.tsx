@@ -1,12 +1,13 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/components/ui";
-import { countdownTo, findActiveLine, lineProgress, type LyricLine } from "@/lib/domain/lyrics";
+import { countdownTo, findActiveLine, lineProgress, splitWords, wordFills, type LyricLine } from "@/lib/domain/lyrics";
 
 /**
  * Scrolling karaoke lyrics driven by `getMs` (playback position incl. offset).
  * Runs its own requestAnimationFrame loop; React re-renders only when the active
- * line or countdown changes — the fill animation is written straight to a CSS variable.
+ * line or countdown changes. The fill is applied per WORD (CSS variable --p on each
+ * word), so a line that wraps onto two rows never lights up the second row early.
  */
 export function LyricsView({
   lines,
@@ -23,28 +24,23 @@ export function LyricsView({
   const [countdown, setCountdown] = useState<number | null>(null);
   const [finished, setFinished] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
-  const lineRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const lineRefs = useRef<(HTMLParagraphElement | null)[]>([]);
   const getMsRef = useRef(getMs);
   getMsRef.current = getMs;
+  const words = useMemo(() => lines.map((l) => splitWords(l.text)), [lines]);
 
   useEffect(() => {
     let raf = 0;
     let lastActive = -2;
     let lastCountdown: number | null = -1;
     let lastFinished = false;
-    const tick = () => {
-      try {
-        step();
-      } catch {
-        /* keep animating even if one frame fails */
-      }
-      raf = requestAnimationFrame(tick);
-    };
+    let lastFills = "";
     const step = () => {
       const ms = getMsRef.current();
       const idx = findActiveLine(lines, ms);
       if (idx !== lastActive) {
         lastActive = idx;
+        lastFills = "";
         setActive(idx);
       }
       const cd = countdownTo(lines, ms);
@@ -59,9 +55,22 @@ export function LyricsView({
         setFinished(done);
       }
       if (idx >= 0) {
-        const el = lineRefs.current[idx];
-        el?.style.setProperty("--p", `${(lineProgress(lines[idx], ms) * 100).toFixed(2)}%`);
+        const fills = wordFills(lines[idx].text, lineProgress(lines[idx], ms));
+        const key = fills.map((f) => f.toFixed(3)).join(",");
+        if (key !== lastFills) {
+          lastFills = key;
+          const spans = lineRefs.current[idx]?.querySelectorAll<HTMLSpanElement>("[data-w]");
+          spans?.forEach((el, i) => el.style.setProperty("--p", `${((fills[i] ?? 0) * 100).toFixed(1)}%`));
+        }
       }
+    };
+    const tick = () => {
+      try {
+        step();
+      } catch {
+        /* keep animating even if one frame fails */
+      }
+      raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
@@ -80,11 +89,11 @@ export function LyricsView({
     <div
       ref={containerRef}
       className={cn(
-        "relative overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,black_18%,black_82%,transparent)]",
+        "relative overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,black_15%,black_85%,transparent)]",
         className,
       )}
     >
-      <div className="py-[40%] text-center">
+      <div className="px-3 py-[30vh] text-center sm:px-6">
         {lines.map((line, i) => {
           const isActive = i === active;
           const isPast = i < active;
@@ -96,34 +105,33 @@ export function LyricsView({
                   {[3, 2, 1].map((n) => (
                     <span
                       key={n}
-                      className={cn(
-                        "size-3 rounded-full transition-colors",
-                        n <= countdown ? "bg-accent glow" : "bg-border",
-                      )}
+                      className={cn("size-3 rounded-full transition-colors", n <= countdown ? "bg-accent glow" : "bg-border")}
                     />
                   ))}
                 </div>
               )}
               <p
+                ref={(el) => {
+                  lineRefs.current[i] = el;
+                }}
                 className={cn(
-                  "mx-auto max-w-4xl px-4 py-2 font-bold leading-tight tracking-tight transition-all duration-300",
+                  "mx-auto max-w-5xl py-2 font-bold leading-snug tracking-tight text-balance transition-[color,font-size,opacity] duration-300",
                   isActive
-                    ? "text-3xl sm:text-5xl"
+                    ? "text-2xl sm:text-3xl lg:text-4xl"
                     : isPast
-                      ? "text-xl text-muted/40 sm:text-3xl"
+                      ? "text-lg text-muted/40 sm:text-2xl"
                       : isNext
-                        ? "text-2xl text-text/80 sm:text-4xl"
-                        : "text-xl text-text/40 sm:text-3xl",
+                        ? "text-xl text-text/80 sm:text-2xl lg:text-3xl"
+                        : "text-lg text-text/40 sm:text-2xl",
                 )}
               >
-                <span
-                  ref={(el) => {
-                    lineRefs.current[i] = el;
-                  }}
-                  className={cn("inline-block", isActive && "karaoke-fill")}
-                >
-                  {line.text}
-                </span>
+                {isActive
+                  ? words[i].map((w, j) => (
+                      <span key={j} data-w className="karaoke-word">
+                        {w.text}
+                      </span>
+                    ))
+                  : line.text}
               </p>
             </div>
           );

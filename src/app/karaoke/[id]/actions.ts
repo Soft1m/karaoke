@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/data/session";
 import { getKaraokeData } from "@/lib/data/karaoke";
 import { finalizeTimings, parseLyrics, type LyricLine } from "@/lib/domain/lyrics";
 import { getLrclibById, pickBest, searchLrclib, toCandidate, type LrclibCandidate } from "@/lib/lyrics/lrclib";
+import { detectSourcePlatform, getYouTubeVideoId, normalizeTrackUrl } from "@/lib/domain/media";
 
 type Ok<T> = { ok: true } & T;
 type Fail = { ok: false; error: "forbidden" | "notFound" | "generic" };
@@ -25,7 +26,12 @@ function toPayload(lines: LyricLine[]) {
   }));
 }
 
-async function store(performanceId: string, lines: LyricLine[], source: { type: string; id?: string; title?: string }, offsetMs = 0) {
+async function store(
+  performanceId: string,
+  lines: LyricLine[],
+  source: { type: string; id?: string; title?: string; durationMs?: number | null },
+  offsetMs = 0,
+) {
   const supabase = await createClient();
   const synced = lines.length > 0 && lines.every((l) => l.startMs !== null);
   const { error } = await supabase.rpc("save_lyrics", {
@@ -41,6 +47,7 @@ async function store(performanceId: string, lines: LyricLine[], source: { type: 
     p_source_type: source.type,
     p_external_id: source.id ?? "",
     p_source_title: source.title ?? "",
+    p_source_duration_ms: source.durationMs ?? null,
   });
   revalidatePath(`/karaoke/${performanceId}`);
   return true;
@@ -50,7 +57,7 @@ async function store(performanceId: string, lines: LyricLine[], source: { type: 
 export async function autoImportLyrics(
   performanceId: string,
   durationSec?: number,
-): Promise<Ok<{ lines: LyricLine[]; sourceTitle: string }> | Fail> {
+): Promise<Ok<{ lines: LyricLine[]; sourceTitle: string; sourceDurationMs: number }> | Fail> {
   const auth = await authorize(performanceId);
   if (!auth) return { ok: false, error: "forbidden" };
   const { song_title, artist } = auth.data.performance;
@@ -59,8 +66,9 @@ export async function autoImportLyrics(
   const lines = parseLyrics(best.syncedLyrics ?? best.plainLyrics ?? "");
   if (!lines.length) return { ok: false, error: "notFound" };
   const title = `${best.artistName} — ${best.trackName}`;
-  const saved = await store(performanceId, lines, { type: "lrclib", id: String(best.id), title });
-  return saved ? { ok: true, lines, sourceTitle: title } : { ok: false, error: "generic" };
+  const durationMs = Math.round(best.duration * 1000);
+  const saved = await store(performanceId, lines, { type: "lrclib", id: String(best.id), title, durationMs });
+  return saved ? { ok: true, lines, sourceTitle: title, sourceDurationMs: durationMs } : { ok: false, error: "generic" };
 }
 
 export async function searchLyricsCandidates(
@@ -83,7 +91,7 @@ export async function searchLyricsCandidates(
 export async function importLyricsCandidate(
   performanceId: string,
   lrclibId: number,
-): Promise<Ok<{ lines: LyricLine[]; sourceTitle: string }> | Fail> {
+): Promise<Ok<{ lines: LyricLine[]; sourceTitle: string; sourceDurationMs: number }> | Fail> {
   const auth = await authorize(performanceId);
   if (!auth) return { ok: false, error: "forbidden" };
   const t = await getLrclibById(lrclibId);
@@ -91,8 +99,9 @@ export async function importLyricsCandidate(
   const lines = parseLyrics(t.syncedLyrics ?? t.plainLyrics ?? "");
   if (!lines.length) return { ok: false, error: "notFound" };
   const title = `${t.artistName} — ${t.trackName}`;
-  const saved = await store(performanceId, lines, { type: "lrclib", id: String(t.id), title });
-  return saved ? { ok: true, lines, sourceTitle: title } : { ok: false, error: "generic" };
+  const durationMs = Math.round(t.duration * 1000);
+  const saved = await store(performanceId, lines, { type: "lrclib", id: String(t.id), title, durationMs });
+  return saved ? { ok: true, lines, sourceTitle: title, sourceDurationMs: durationMs } : { ok: false, error: "generic" };
 }
 
 /** Manual text / LRC from the editor (already timed by tap-sync or pasted as LRC). */
@@ -117,6 +126,25 @@ export async function saveManualLyrics(
   if (!clean.length) return { ok: false };
   const ok = await store(performanceId, clean, { type: auth.user.isAdmin ? "admin" : "participant", title: "" }, offsetMs);
   return { ok };
+}
+
+/** Swap the YouTube track from the karaoke screen (to find a version matching the lyrics). */
+export async function changeTrackAction(
+  performanceId: string,
+  url: string,
+): Promise<{ ok: true; videoId: string | null } | { ok: false; error: "invalidUrl" | "generic" }> {
+  const normalized = normalizeTrackUrl(url);
+  if (!normalized) return { ok: false, error: "invalidUrl" };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_track_url", {
+    p_performance_id: performanceId,
+    p_track_url: normalized,
+    p_source_platform: detectSourcePlatform(normalized),
+  });
+  if (error) return { ok: false, error: "generic" };
+  revalidatePath(`/karaoke/${performanceId}`);
+  revalidatePath("/", "layout");
+  return { ok: true, videoId: getYouTubeVideoId(normalized) };
 }
 
 export async function setOffsetAction(performanceId: string, offsetMs: number): Promise<{ ok: boolean }> {

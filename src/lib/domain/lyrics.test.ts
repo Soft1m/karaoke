@@ -84,3 +84,38 @@ describe("playback helpers", () => {
     expect(countdownTo(lines, 18500)).toBe(2);
   });
 });
+
+import { durationMatch, splitWords, syncTargetLine, wordFills } from "./lyrics";
+
+describe("word fill and matching", () => {
+  it("splits words with character ranges", () => {
+    expect(splitWords("ab cd  e").map((w) => [w.text, w.from, w.to])).toEqual([
+      ["ab ", 0, 3],
+      ["cd  ", 3, 7],
+      ["e", 7, 8],
+    ]);
+  });
+
+  it("fills words left to right, so wrapped lines never light up the next row early", () => {
+    expect(wordFills("ab cd", 0)).toEqual([0, 0]);
+    expect(wordFills("ab cd", 0.6)).toEqual([1, 0]);
+    const half = wordFills("ab cd", 0.8);
+    expect(half[0]).toBe(1);
+    expect(half[1]).toBeCloseTo(0.5);
+    expect(wordFills("ab cd", 1)).toEqual([1, 1]);
+  });
+
+  it("compares recording lengths", () => {
+    expect(durationMatch(200_000, 201_500)).toBe("same");
+    expect(durationMatch(200_000, 208_000)).toBe("close");
+    expect(durationMatch(200_000, 237_000)).toBe("different");
+    expect(durationMatch(0, 237_000)).toBe("unknown");
+  });
+
+  it("targets the next line for sync", () => {
+    const lines = parseLrc("[00:05.00]A\n[00:10.00]B\n[00:20.00]C");
+    expect(syncTargetLine(lines, 0)).toBe(0);
+    expect(syncTargetLine(lines, 6000)).toBe(1);
+    expect(syncTargetLine(lines, 25000)).toBe(2);
+  });
+});
