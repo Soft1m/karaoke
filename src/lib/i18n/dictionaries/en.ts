@@ -48,6 +48,7 @@ export const en = {
     sendCode: "Send code",
     sending: "Sending…",
     codeSentTo: "We sent a code to",
+    linkHint: "Open the email and click “Sign in” — you can close this tab. If the email contains a code, enter it below.",
     codeLabel: "Code from the email",
     verify: "Log in",
     verifying: "Checking…",

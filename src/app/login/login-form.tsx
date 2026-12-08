@@ -114,6 +114,7 @@ export function LoginForm({ t, next }: { t: Dictionary["login"]; next: string })
       <p className="text-sm text-muted">
         {t.codeSentTo} <span className="font-medium text-text">{email}</span>
       </p>
+      <p className="rounded-md border border-accent/30 bg-accent/5 p-3 text-sm">{t.linkHint}</p>
       <Field label={t.codeLabel} htmlFor="code" error={error ?? undefined}>
         <Input
           id="code"

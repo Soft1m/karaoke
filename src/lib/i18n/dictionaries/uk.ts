@@ -50,6 +50,7 @@ export const uk: Dictionary = {
     sendCode: "Надіслати код",
     sending: "Надсилаємо…",
     codeSentTo: "Ми надіслали код на",
+    linkHint: "Відкрийте лист і натисніть «Sign in» — цю вкладку можна закрити. Якщо в листі є код, введіть його нижче.",
     codeLabel: "Код із листа",
     verify: "Увійти",
     verifying: "Перевіряємо…",
