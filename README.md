@@ -42,7 +42,7 @@ npm run typecheck && npm run lint
    <p>Or <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email">log in with one click</a>.</p>
    ```
 2. **URL configuration.** Authentication → URL Configuration: set *Site URL* to the production domain and add `https://*-tburbelo-5372.vercel.app/**` and `http://localhost:3000/**` to *Redirect URLs*.
-3. **SMTP (before real events).** The built-in mailer only sends a few emails per hour. Authentication → Emails → SMTP Settings: connect a provider (e.g. Resend, Brevo).
+3. **SMTP — configured with Brevo** (`smtp-relay.brevo.com:587`). Templates can only be edited with custom SMTP. In Brevo, *Security → Authorized IPs* blocking must stay **off**, otherwise sends fail with `525 5.7.1 Unauthorized IP address`. Both *Confirm signup* and *Magic Link* templates contain `{{ .Token }}` and `{{ .ConfirmationURL }}`.
 4. **Rate limits.** Authentication → Rate Limits: keep OTP limits on (defaults are fine).
 
 ## Database
