@@ -440,6 +440,26 @@ export type Database = {
       cancel_account_deletion: { Args: Record<PropertyKey, never>; Returns: undefined }
       current_user_is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       request_account_deletion: { Args: Record<PropertyKey, never>; Returns: undefined }
+      save_my_application: {
+        Args: {
+          p_event_id: string
+          p_performance_type: Database["public"]["Enums"]["performance_type"]
+          p_song_title: string
+          p_artist: string
+          p_track_url: string
+          p_source_platform: string
+          p_additional_notes: string | null
+          p_participants?: Json
+        }
+        Returns: string
+      }
+      set_queue_status: {
+        Args: { p_performance_id: string; p_status: Database["public"]["Enums"]["queue_status"] }
+        Returns: undefined
+      }
+      advance_queue: { Args: { p_event_id: string }; Returns: undefined }
+      reorder_queue: { Args: { p_event_id: string; p_ids: string[] }; Returns: undefined }
+      admin_remove_performance: { Args: { p_performance_id: string }; Returns: undefined }
     }
     Enums: {
       account_status: "active" | "disabled"
