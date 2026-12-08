@@ -63,3 +63,19 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Karaoke: the active line fills from left to right; --p is set every frame by LyricsView */
+.karaoke-fill {
+  --p: 0%;
+  background-image: linear-gradient(
+    90deg,
+    var(--color-accent) 0%,
+    var(--color-accent) var(--p),
+    rgb(238 242 248 / 0.95) var(--p),
+    rgb(238 242 248 / 0.95) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 18px rgb(34 228 240 / 0.25));
+}

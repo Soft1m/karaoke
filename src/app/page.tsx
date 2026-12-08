@@ -7,6 +7,7 @@ import { LeaderboardList } from "@/components/features/leaderboard-list";
 import { Badge, ButtonLink, Card } from "@/components/ui";
 import { QueueSections } from "@/components/features/queue-sections";
 import { RealtimeRefresh } from "@/components/features/realtime-refresh";
+import { YourTurnBanner } from "@/components/features/your-turn-banner";
 
 export default async function HomePage() {
   const [{ locale, t }, event, current] = await Promise.all([getDictionary(), getActiveEvent(), getCurrentUser()]);
@@ -25,6 +26,7 @@ export default async function HomePage() {
   return (
     <div className="space-y-10">
       {event && <RealtimeRefresh eventId={event.id} />}
+      <YourTurnBanner items={items} userId={current?.id} t={t} />
 
       <section className="relative overflow-hidden rounded-lg border border-border bg-surface/70 px-6 py-10 sm:px-10 sm:py-14">
         <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-accent-2/25 blur-3xl" />
