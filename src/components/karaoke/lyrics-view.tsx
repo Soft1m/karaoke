@@ -33,6 +33,14 @@ export function LyricsView({
     let lastCountdown: number | null = -1;
     let lastFinished = false;
     const tick = () => {
+      try {
+        step();
+      } catch {
+        /* keep animating even if one frame fails */
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    const step = () => {
       const ms = getMsRef.current();
       const idx = findActiveLine(lines, ms);
       if (idx !== lastActive) {
@@ -54,7 +62,6 @@ export function LyricsView({
         const el = lineRefs.current[idx];
         el?.style.setProperty("--p", `${(lineProgress(lines[idx], ms) * 100).toFixed(2)}%`);
       }
-      raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);

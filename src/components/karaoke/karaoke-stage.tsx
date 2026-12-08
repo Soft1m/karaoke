@@ -16,7 +16,7 @@ import {
 import { useManualClock, useYouTubePlayer } from "./youtube";
 import { LyricsView } from "./lyrics-view";
 
-const OFFSET_STEP = 250;
+const OFFSET_LIMIT = 300_000; // ±5 min, matches the DB constraint
 
 type Props = {
   performanceId: string;
@@ -67,7 +67,11 @@ export function KaraokeStage(props: Props) {
   // --- Timing offset (debounced save) --------------------------------------------------------
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const nudge = (delta: number) => {
-    const next = Math.max(-10000, Math.min(10000, offsetRef.current + delta));
+    setOffsetTo(offsetRef.current + delta);
+  };
+  const setOffsetTo = (value: number) => {
+    const next = Math.round(Math.max(-OFFSET_LIMIT, Math.min(OFFSET_LIMIT, value)));
+    offsetRef.current = next;
     setOffsetMs(next);
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(() => setOffsetAction(performanceId, next), 700);
@@ -81,10 +85,14 @@ export function KaraokeStage(props: Props) {
   useEffect(() => {
     let raf = 0;
     const tick = () => {
-      const ms = clock.getMs();
-      const dur = clock.durationMs();
-      if (barRef.current) barRef.current.style.width = dur ? `${Math.min(100, (ms / dur) * 100)}%` : "0%";
-      if (timeRef.current) timeRef.current.textContent = `${formatTime(ms).slice(0, 5)}${dur ? ` / ${formatTime(dur).slice(0, 5)}` : ""}`;
+      try {
+        const ms = clock.getMs();
+        const dur = clock.durationMs();
+        if (barRef.current) barRef.current.style.width = dur ? `${Math.min(100, (ms / dur) * 100)}%` : "0%";
+        if (timeRef.current) timeRef.current.textContent = `${formatTime(ms).slice(0, 5)}${dur ? ` / ${formatTime(dur).slice(0, 5)}` : ""}`;
+      } catch {
+        /* player not ready */
+      }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
@@ -191,15 +199,35 @@ export function KaraokeStage(props: Props) {
               <p className="pl-8 text-xs text-muted">{t.videoHasLyricsHint}</p>
             </div>
             {showLyrics && lines && timed && (
-              <div className="space-y-1">
+              <div className="space-y-2">
                 <p className="font-medium">{t.offset}</p>
-                <div className="flex items-center gap-2">
-                  <Button size="sm" variant="secondary" onClick={() => nudge(-OFFSET_STEP)}>
-                    − {t.later}
+                <Button
+                  size="sm"
+                  className="w-full"
+                  onClick={() => {
+                    const first = lines.find((l) => l.startMs !== null);
+                    if (first?.startMs != null) setOffsetTo(first.startMs - clock.getMs());
+                  }}
+                >
+                  🎯 {t.syncFirstLine}
+                </Button>
+                <p className="text-xs text-muted">{t.syncFirstLineHint}</p>
+                <div className="flex items-center justify-between gap-1">
+                  <Button size="sm" variant="secondary" onClick={() => nudge(-1000)} aria-label={`${t.later} 1 s`}>
+                    −1 s
                   </Button>
-                  <span className="w-20 text-center font-mono">{(offsetMs / 1000).toFixed(2)} s</span>
-                  <Button size="sm" variant="secondary" onClick={() => nudge(OFFSET_STEP)}>
-                    + {t.earlier}
+                  <Button size="sm" variant="secondary" onClick={() => nudge(-250)} aria-label={`${t.later} 0.25 s`}>
+                    −¼
+                  </Button>
+                  <span className="min-w-16 text-center font-mono">
+                    {offsetMs > 0 ? "+" : ""}
+                    {(offsetMs / 1000).toFixed(2)} s
+                  </span>
+                  <Button size="sm" variant="secondary" onClick={() => nudge(250)} aria-label={`${t.earlier} 0.25 s`}>
+                    +¼
+                  </Button>
+                  <Button size="sm" variant="secondary" onClick={() => nudge(1000)} aria-label={`${t.earlier} 1 s`}>
+                    +1 s
                   </Button>
                 </div>
                 <p className="text-xs text-muted">{t.offsetHint}</p>

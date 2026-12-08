@@ -76,10 +76,13 @@ export function useYouTubePlayer(mountRef: React.RefObject<HTMLDivElement | null
   const [errorCode, setErrorCode] = useState<number | null>(null);
   const [duration, setDuration] = useState(0);
   const anchor = useRef({ ytMs: 0, at: 0, playing: false });
+  // Player methods exist only after onReady — calling them earlier throws.
+  const readyRef = useRef(false);
 
   useEffect(() => {
     if (!videoId || !mountRef.current) return;
     let cancelled = false;
+    readyRef.current = false;
     const host = document.createElement("div");
     mountRef.current.appendChild(host);
 
@@ -93,20 +96,30 @@ export function useYouTubePlayer(mountRef: React.RefObject<HTMLDivElement | null
         events: {
           onReady: () => {
             if (cancelled) return;
+            readyRef.current = true;
             setStatus("ready");
             setDuration((playerRef.current?.getDuration() ?? 0) * 1000);
           },
           onStateChange: ({ data }) => {
             const now = performance.now();
-            const ytMs = (playerRef.current?.getCurrentTime() ?? 0) * 1000;
+            let ytMs = 0;
+            try {
+              ytMs = (playerRef.current?.getCurrentTime() ?? 0) * 1000;
+            } catch {
+              /* not ready yet */
+            }
             const playing = data === YT.PlayerState.PLAYING;
             anchor.current = { ytMs, at: now, playing };
             if (data === YT.PlayerState.PLAYING) setStatus("playing");
             else if (data === YT.PlayerState.PAUSED) setStatus("paused");
             else if (data === YT.PlayerState.ENDED) setStatus("ended");
             else if (data === YT.PlayerState.BUFFERING) setStatus("buffering");
-            const d = playerRef.current?.getDuration();
-            if (d) setDuration(d * 1000);
+            try {
+              const d = playerRef.current?.getDuration();
+              if (d) setDuration(d * 1000);
+            } catch {
+              /* not ready yet */
+            }
           },
           onError: ({ data }) => {
             setErrorCode(data);
@@ -118,18 +131,28 @@ export function useYouTubePlayer(mountRef: React.RefObject<HTMLDivElement | null
 
     return () => {
       cancelled = true;
+      readyRef.current = false;
       playerRef.current?.destroy();
       playerRef.current = null;
       host.remove();
     };
   }, [videoId, mountRef]);
 
+  const ready = () => (readyRef.current ? playerRef.current : null);
+  const safe = <T,>(fn: () => T, fallback: T): T => {
+    try {
+      return fn();
+    } catch {
+      return fallback;
+    }
+  };
+
   const clock: PlaybackClock = {
     getMs() {
-      const p = playerRef.current;
+      const p = ready();
       if (!p) return 0;
       const now = performance.now();
-      const reported = p.getCurrentTime() * 1000;
+      const reported = safe(() => p.getCurrentTime(), 0) * 1000;
       const a = anchor.current;
       if (!a.playing) return reported;
       // Re-anchor whenever the player reports a new value; otherwise extrapolate.
@@ -141,13 +164,13 @@ export function useYouTubePlayer(mountRef: React.RefObject<HTMLDivElement | null
       }
       return anchor.current.ytMs + (now - anchor.current.at);
     },
-    play: () => playerRef.current?.playVideo(),
-    pause: () => playerRef.current?.pauseVideo(),
+    play: () => safe(() => ready()?.playVideo(), undefined),
+    pause: () => safe(() => ready()?.pauseVideo(), undefined),
     seekMs: (ms) => {
-      playerRef.current?.seekTo(ms / 1000, true);
-      anchor.current = { ytMs: ms, at: performance.now(), playing: anchor.current.playing };
+      safe(() => ready()?.seekTo(Math.max(0, ms) / 1000, true), undefined);
+      anchor.current = { ytMs: Math.max(0, ms), at: performance.now(), playing: anchor.current.playing };
     },
-    durationMs: () => (playerRef.current?.getDuration() ?? 0) * 1000,
+    durationMs: () => safe(() => ready()?.getDuration() ?? 0, 0) * 1000,
   };
 
   return { status, errorCode, duration, clock };
