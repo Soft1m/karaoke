@@ -158,6 +158,42 @@ export type Database = {
         }
         Relationships: []
       }
+      leaderboard_positions: {
+        Row: {
+          event_id: string
+          performance_id: string
+          position: number
+          updated_at: string
+        }
+        Insert: {
+          event_id: string
+          performance_id: string
+          position: number
+          updated_at?: string
+        }
+        Update: {
+          event_id?: string
+          performance_id?: string
+          position?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "leaderboard_positions_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leaderboard_positions_performance_id_fkey"
+            columns: ["performance_id"]
+            isOneToOne: true
+            referencedRelation: "performances"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       performance_participants: {
         Row: {
           created_at: string
@@ -460,6 +496,12 @@ export type Database = {
       advance_queue: { Args: { p_event_id: string }; Returns: undefined }
       reorder_queue: { Args: { p_event_id: string; p_ids: string[] }; Returns: undefined }
       admin_remove_performance: { Args: { p_performance_id: string }; Returns: undefined }
+      cast_vote: { Args: { p_performance_id: string; p_rating: number }; Returns: undefined }
+      set_voting_open: { Args: { p_event_id: string; p_open: boolean }; Returns: undefined }
+      admin_delete_vote: { Args: { p_vote_id: string }; Returns: undefined }
+      reset_votes: { Args: { p_event_id: string }; Returns: number }
+      finalize_results: { Args: { p_event_id: string }; Returns: undefined }
+      unfinalize_results: { Args: { p_event_id: string }; Returns: undefined }
     }
     Enums: {
       account_status: "active" | "disabled"

@@ -2,13 +2,22 @@ import { getDictionary } from "@/lib/i18n/server";
 import { getActiveEvent } from "@/lib/data/events";
 import { getQueue } from "@/lib/data/queue";
 import { getCurrentUser } from "@/lib/data/session";
+import { getMyVotes, getPublicLeaderboard } from "@/lib/data/votes";
+import { LeaderboardList } from "@/components/features/leaderboard-list";
 import { Badge, ButtonLink, Card } from "@/components/ui";
 import { QueueSections } from "@/components/features/queue-sections";
 import { RealtimeRefresh } from "@/components/features/realtime-refresh";
 
 export default async function HomePage() {
   const [{ locale, t }, event, current] = await Promise.all([getDictionary(), getActiveEvent(), getCurrentUser()]);
-  const items = event ? await getQueue(event.id) : [];
+  const votingOpen = !!event?.voting_open && !event?.results_finalized_at;
+  const [items, myVotes, ranking] = event
+    ? await Promise.all([
+        getQueue(event.id),
+        current && votingOpen ? getMyVotes(event.id, current.id) : Promise.resolve({} as Record<string, number>),
+        getPublicLeaderboard(event.id),
+      ])
+    : [[], {} as Record<string, number>, []];
   const dateFmt = new Intl.DateTimeFormat(locale === "uk" ? "uk-UA" : "en-GB", { dateStyle: "full", timeStyle: "short" });
   const registrationOpen = event?.status === "registration_open";
   const showQueue = event && (event.status === "live" || items.length > 0);
@@ -53,6 +62,20 @@ export default async function HomePage() {
         </div>
       </section>
 
+      {event && ranking.length > 0 && (
+        <section className="mx-auto max-w-3xl space-y-3">
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
+            {event.results_finalized_at ? t.leaderboard.final : t.leaderboard.top}
+          </h2>
+          <LeaderboardList rows={ranking.slice(0, 3)} t={t} final={!!event.results_finalized_at} />
+          <div className="text-center">
+            <ButtonLink href="/leaderboard" variant="ghost">
+              {t.leaderboard.title} →
+            </ButtonLink>
+          </div>
+        </section>
+      )}
+
       {!event && (
         <Card className="text-center">
           <h2 className="text-lg font-semibold">{t.home.noEventTitle}</h2>
@@ -62,7 +85,14 @@ export default async function HomePage() {
 
       {showQueue && (
         <div className="mx-auto max-w-3xl space-y-4">
-          <QueueSections items={items} t={t} limit={5} showDone={false} currentUserId={current?.id} />
+          <QueueSections
+            items={items}
+            t={t}
+            limit={5}
+            showDone={votingOpen}
+            currentUserId={current?.id}
+            voting={event ? { open: votingOpen, min: event.rating_min, max: event.rating_max, myVotes, loggedIn: !!current } : undefined}
+          />
           <div className="text-center">
             <ButtonLink href="/queue" variant="ghost">
               {t.queue.seeFull} →

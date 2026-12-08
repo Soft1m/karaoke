@@ -1,3 +1,4 @@
+import type React from "react";
 import Link from "next/link";
 import { Avatar, Badge, cn } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
@@ -18,12 +19,14 @@ export function QueueCard({
   t,
   variant = "default",
   highlightMine,
+  footer,
 }: {
   item: QueueItem;
   position?: number;
   t: Dictionary;
   variant?: "default" | "hero" | "compact";
   highlightMine?: boolean;
+  footer?: React.ReactNode;
 }) {
   const hero = variant === "hero";
   const done = item.queue_status === "completed" || item.queue_status === "skipped";
@@ -32,13 +35,13 @@ export function QueueCard({
   return (
     <article
       className={cn(
-        "flex items-center gap-4 rounded-lg border bg-surface/90 transition-colors",
+        "rounded-lg border bg-surface/90 transition-colors",
         hero ? "border-accent/60 p-5 glow-strong sm:p-6" : "border-border p-4",
         item.queue_status === "next" && !hero && "border-accent-2/50",
-        done && "opacity-60",
         highlightMine && "ring-1 ring-accent-3/60",
       )}
     >
+      <div className={cn("flex items-center gap-4", done && !footer && "opacity-60")}>
       {position !== undefined && (
         <span className="w-8 shrink-0 text-center font-mono text-lg font-semibold text-muted" aria-label={`#${position}`}>
           {position}
@@ -72,6 +75,8 @@ export function QueueCard({
         </Badge>
         {item.performance_type !== "solo" && <span className="text-xs text-muted">{t.performanceType[item.performance_type]}</span>}
       </div>
+      </div>
+      {footer && <div className="mt-3 border-t border-border pt-3">{footer}</div>}
     </article>
   );
 }
