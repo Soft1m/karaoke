@@ -1,6 +1,7 @@
 "use client";
 import { useActionState } from "react";
 import { Button, Card, CardTitle, Checkbox, Field, Input } from "@/components/ui";
+import { submitWith } from "@/components/ui/use-form-submit";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { format } from "@/lib/i18n/config";
 import { updateProfile, type ProfileFormState } from "./actions";
@@ -34,7 +35,7 @@ export function ProfileForm({ initial, t }: { initial: Initial; t: Dictionary })
   });
 
   return (
-    <form action={action} className="space-y-6">
+    <form onSubmit={submitWith(action)} className="space-y-6" noValidate>
       <Card className="space-y-5">
         <CardTitle>{t.profile.publicSection}</CardTitle>
         <Field label={t.profile.displayName} htmlFor="display_name" hint={t.profile.displayNameHint} error={err("display_name").error}>

@@ -13,6 +13,7 @@ export async function SiteHeader() {
     { href: "/", label: t.nav.event },
     { href: "/queue", label: t.nav.queue },
     { href: "/leaderboard", label: t.nav.leaderboard },
+    ...(current ? [{ href: "/me/application", label: t.application.title }] : []),
     ...(current?.isAdmin ? [{ href: "/admin", label: t.nav.admin }] : []),
   ];
 

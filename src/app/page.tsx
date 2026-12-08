@@ -1,32 +1,34 @@
 import { getDictionary } from "@/lib/i18n/server";
 import { getActiveEvent } from "@/lib/data/events";
+import { getQueue } from "@/lib/data/queue";
 import { getCurrentUser } from "@/lib/data/session";
 import { Badge, ButtonLink, Card } from "@/components/ui";
+import { QueueSections } from "@/components/features/queue-sections";
+import { RealtimeRefresh } from "@/components/features/realtime-refresh";
 
 export default async function HomePage() {
   const [{ locale, t }, event, current] = await Promise.all([getDictionary(), getActiveEvent(), getCurrentUser()]);
-  const dateFmt = new Intl.DateTimeFormat(locale === "uk" ? "uk-UA" : "en-GB", {
-    dateStyle: "full",
-    timeStyle: "short",
-  });
+  const items = event ? await getQueue(event.id) : [];
+  const dateFmt = new Intl.DateTimeFormat(locale === "uk" ? "uk-UA" : "en-GB", { dateStyle: "full", timeStyle: "short" });
+  const registrationOpen = event?.status === "registration_open";
+  const showQueue = event && (event.status === "live" || items.length > 0);
 
   return (
     <div className="space-y-10">
-      <section className="relative overflow-hidden rounded-lg border border-border bg-surface/70 px-6 py-12 sm:px-10 sm:py-16">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-accent-2/25 blur-3xl"
-        />
+      {event && <RealtimeRefresh eventId={event.id} />}
+
+      <section className="relative overflow-hidden rounded-lg border border-border bg-surface/70 px-6 py-10 sm:px-10 sm:py-14">
+        <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-accent-2/25 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute -bottom-28 left-10 size-64 rounded-full bg-accent/15 blur-3xl" />
         <div className="relative max-w-2xl space-y-4">
           <p className="text-sm font-semibold uppercase tracking-[0.2em] text-accent">{t.home.heroKicker}</p>
           <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
             {event ? event.name : <span className="text-gradient">{t.home.heroTitle}</span>}
           </h1>
-          <p className="text-lg text-muted">{event?.description ?? t.home.heroBody}</p>
+          <p className="whitespace-pre-line text-lg text-muted">{event?.description ?? t.home.heroBody}</p>
           {event && (
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Badge tone={event.status === "live" ? "accent" : event.status === "registration_open" ? "success" : "neutral"}>
+              <Badge tone={event.status === "live" ? "accent" : registrationOpen ? "success" : "neutral"}>
                 {event.status === "live" && <span className="size-1.5 animate-pulse rounded-full bg-accent" />}
                 {t.home.status[event.status]}
               </Badge>
@@ -34,7 +36,12 @@ export default async function HomePage() {
             </div>
           )}
           <div className="flex flex-wrap gap-3 pt-4">
-            {!current && (
+            {registrationOpen && (
+              <ButtonLink href={current ? "/me/application" : "/login?next=%2Fme%2Fapplication"} size="lg">
+                {current ? t.application.navLabel : t.application.loginToApply}
+              </ButtonLink>
+            )}
+            {!registrationOpen && !current && (
               <ButtonLink href="/login" size="lg">
                 {t.home.getStarted}
               </ButtonLink>
@@ -51,6 +58,17 @@ export default async function HomePage() {
           <h2 className="text-lg font-semibold">{t.home.noEventTitle}</h2>
           <p className="mt-1 text-muted">{t.home.noEventBody}</p>
         </Card>
+      )}
+
+      {showQueue && (
+        <div className="mx-auto max-w-3xl space-y-4">
+          <QueueSections items={items} t={t} limit={5} showDone={false} currentUserId={current?.id} />
+          <div className="text-center">
+            <ButtonLink href="/queue" variant="ghost">
+              {t.queue.seeFull} →
+            </ButtonLink>
+          </div>
+        </div>
       )}
     </div>
   );
