@@ -1,0 +1,40 @@
+/*
+ * Design tokens — the ONLY place where raw colors live.
+ * Components use semantic Tailwind classes (bg-surface, text-accent, …) mapped in globals.css,
+ * so the whole palette can be replaced here without touching components.
+ */
+:root {
+  /* Surfaces */
+  --color-bg: #0b0e14;            /* page background: dark charcoal / slate */
+  --color-surface: #121722;       /* cards */
+  --color-surface-2: #1a2030;     /* raised / hover */
+  --color-border: #263044;
+  --color-border-strong: #34405a;
+
+  /* Text */
+  --color-text: #eef2f8;
+  --color-text-muted: #8b96ab;
+  --color-text-inverse: #061018;
+
+  /* Accents */
+  --color-accent: #22e4f0;        /* electric cyan — primary */
+  --color-accent-hover: #6ff0f7;
+  --color-accent-2: #6d6cf7;      /* blue-violet — secondary */
+  --color-accent-3: #b48cff;      /* soft purple — additional */
+
+  /* Feedback */
+  --color-success: #34d399;
+  --color-warning: #fbbf24;
+  --color-danger: #f87171;
+
+  /* Effects (use sparingly) */
+  --glow-accent: 0 0 0 1px rgb(34 228 240 / 0.45), 0 0 18px rgb(34 228 240 / 0.22);
+  --glow-accent-strong: 0 0 0 1px rgb(34 228 240 / 0.8), 0 0 28px rgb(34 228 240 / 0.35);
+  --gradient-brand: linear-gradient(120deg, var(--color-accent) 0%, var(--color-accent-2) 55%, var(--color-accent-3) 100%);
+
+  /* Shape & spacing */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1.25rem;
+  --content-width: 72rem;
+}

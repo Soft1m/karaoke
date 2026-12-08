@@ -1,0 +1,157 @@
+"use client";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import { Button, Field, Input } from "@/components/ui";
+import { format } from "@/lib/i18n/config";
+import type { Dictionary } from "@/lib/i18n/dictionaries/en";
+import { isDefaultDisplayName, safeNextPath } from "@/lib/domain/auth";
+
+const RESEND_SECONDS = 60;
+
+export function LoginForm({ t, next }: { t: Dictionary["login"]; next: string }) {
+  const router = useRouter();
+  const supabase = createClient();
+  const [step, setStep] = useState<"email" | "code">("email");
+  const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const id = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(id);
+  }, [cooldown]);
+
+  function errorMessage(err: { status?: number; code?: string } | null, fallback: string) {
+    if (err?.status === 429 || err?.code?.includes("rate_limit")) return t.rateLimited;
+    return fallback;
+  }
+
+  async function sendCode(e?: React.FormEvent) {
+    e?.preventDefault();
+    const value = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+      setError(t.invalidEmail);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    const { error: err } = await supabase.auth.signInWithOtp({
+      email: value,
+      options: {
+        shouldCreateUser: true,
+        // Fallback when the email template contains a link instead of a code
+        emailRedirectTo: `${window.location.origin}/auth/confirm?next=${encodeURIComponent(next)}`,
+      },
+    });
+    setBusy(false);
+    if (err) {
+      setError(errorMessage(err, err.message));
+      return;
+    }
+    setEmail(value);
+    setStep("code");
+    setCooldown(RESEND_SECONDS);
+  }
+
+  async function verify(e: React.FormEvent) {
+    e.preventDefault();
+    const token = code.replace(/\s/g, "");
+    if (!/^\d{6,10}$/.test(token)) {
+      setError(t.invalidCode);
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    const { data, error: err } = await supabase.auth.verifyOtp({ email, token, type: "email" });
+    if (err || !data.user) {
+      setBusy(false);
+      setError(errorMessage(err, t.invalidCode));
+      return;
+    }
+    // First sign-in: ask for a display name
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("display_name")
+      .eq("id", data.user.id)
+      .maybeSingle();
+    const target = profile && isDefaultDisplayName(profile.display_name) ? "/me/profile?welcome=1" : next;
+    router.replace(safeNextPath(target));
+    router.refresh();
+  }
+
+  if (step === "email") {
+    return (
+      <form onSubmit={sendCode} className="space-y-4" noValidate>
+        <Field label={t.emailLabel} htmlFor="email" error={error ?? undefined}>
+          <Input
+            id="email"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            autoFocus
+            required
+            placeholder={t.emailPlaceholder}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            aria-invalid={!!error}
+            aria-describedby={error ? "email-error" : undefined}
+          />
+        </Field>
+        <Button type="submit" size="lg" className="w-full" disabled={busy}>
+          {busy ? t.sending : t.sendCode}
+        </Button>
+        <p className="text-xs text-muted">{t.privacyNote}</p>
+      </form>
+    );
+  }
+
+  return (
+    <form onSubmit={verify} className="space-y-4" noValidate>
+      <p className="text-sm text-muted">
+        {t.codeSentTo} <span className="font-medium text-text">{email}</span>
+      </p>
+      <Field label={t.codeLabel} htmlFor="code" error={error ?? undefined}>
+        <Input
+          id="code"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          autoFocus
+          maxLength={12}
+          className="text-center font-mono text-2xl tracking-[0.4em]"
+          value={code}
+          onChange={(e) => setCode(e.target.value.replace(/[^\d\s]/g, ""))}
+          aria-invalid={!!error}
+          aria-describedby={error ? "code-error" : undefined}
+        />
+      </Field>
+      <Button type="submit" size="lg" className="w-full" disabled={busy}>
+        {busy ? t.verifying : t.verify}
+      </Button>
+      <div className="flex flex-wrap justify-between gap-2 text-sm">
+        <button
+          type="button"
+          className="text-muted hover:text-text"
+          onClick={() => {
+            setStep("email");
+            setCode("");
+            setError(null);
+          }}
+        >
+          {t.useAnotherEmail}
+        </button>
+        <button
+          type="button"
+          className="text-accent disabled:text-muted"
+          disabled={cooldown > 0 || busy}
+          onClick={() => sendCode()}
+        >
+          {cooldown > 0 ? format(t.resendIn, { s: cooldown }) : t.resend}
+        </button>
+      </div>
+    </form>
+  );
+}

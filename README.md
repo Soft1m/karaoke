@@ -1,0 +1,71 @@
+# Karaoke Community Platform
+
+Website for community karaoke events held in Discord: sign-up with Email OTP, song applications, a live performance queue, voting and a leaderboard, plus an admin panel.
+
+**Stack:** Next.js 15 (App Router) · TypeScript · Tailwind CSS v4 · Supabase (Postgres + RLS, Auth, Realtime) · Vercel.
+Architecture and decisions: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+## Status
+
+| Phase | Scope | State |
+|---|---|---|
+| 1 | Foundation: schema + RLS, Email OTP, profiles, i18n (EN/UK), design tokens, admin gate | ✅ done |
+| 2 | Event config, applications, realtime queue, admin queue control | next |
+| 3 | Voting, leaderboard, finalization | |
+| 4 | Admin panel, CSV export, activity log, account deletion job | |
+| 5 | Karaoke Mode (separate release) | |
+
+## Local development
+
+```bash
+npm install
+cp .env.example .env.local   # fill in the publishable key
+npm run dev                   # http://localhost:3000
+npm test                      # unit tests (Vitest)
+npm run typecheck && npm run lint
+```
+
+## Environment variables
+
+| Variable | Where | Notes |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | browser + server | Supabase → Project Settings → API |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | browser + server | `sb_publishable_…` key (safe to expose; RLS protects data) |
+| `SUPABASE_SERVICE_ROLE_KEY` | server only | Not used until Phase 4. Never prefix with `NEXT_PUBLIC_`. |
+
+## Supabase setup (one-time, in the dashboard)
+
+1. **Email template with a code.** Authentication → Emails → *Magic Link* template: include the code, e.g.
+   ```html
+   <h2>Your login code</h2>
+   <p>Enter this code on the site: <strong style="font-size:24px">{{ .Token }}</strong></p>
+   <p>Or <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email">log in with one click</a>.</p>
+   ```
+2. **URL configuration.** Authentication → URL Configuration: set *Site URL* to the production domain and add `https://*-tburbelo-5372.vercel.app/**` and `http://localhost:3000/**` to *Redirect URLs*.
+3. **SMTP (before real events).** The built-in mailer only sends a few emails per hour. Authentication → Emails → SMTP Settings: connect a provider (e.g. Resend, Brevo).
+4. **Rate limits.** Authentication → Rate Limits: keep OTP limits on (defaults are fine).
+
+## Database
+
+Migrations live in `supabase/migrations/` and are applied in order (already applied to the `Karaoke Project`).
+RLS smoke tests: run `supabase/tests/rls_phase1.sql` in the SQL editor — it uses a transaction and rolls back.
+`supabase/seed.sql` is for local development only.
+
+### First administrator
+
+Log in once with your email, then run in the SQL editor:
+
+```sql
+update public.profiles set role = 'admin'
+where id = (select id from auth.users where email = 'you@example.com');
+```
+
+Further admins can be promoted from the admin panel (Phase 4). Admins never see email addresses in the app.
+
+## Security model (short)
+
+- Email lives only in `auth.users`; `profiles` has no email/password columns.
+- Every query runs with the user's JWT → RLS applies everywhere. No service-role key in the app.
+- Role/status changes, queue fields and application status are protected by DB triggers, not only by the UI.
+- Private contact info is a separate table, readable only by its owner, admins, or everyone if the owner opts in.
+- Internal helper functions live in a non-exposed `private` schema.
