@@ -10,9 +10,9 @@ Architecture and decisions: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 | Phase | Scope | State |
 |---|---|---|
 | 1 | Foundation: schema + RLS, Email OTP, profiles, i18n (EN/UK), design tokens, admin gate | ✅ done |
-| 2 | Event config, applications, realtime queue, admin queue control | next |
-| 3 | Voting, leaderboard, finalization | |
-| 4 | Admin panel, CSV export, activity log, account deletion job | |
+| 2 | Event config, applications, realtime queue, admin queue control | ✅ done |
+| 3 | Voting (1–10), leaderboard ranked by total points, finalization | ✅ done |
+| 4 | Admin panel: users & roles, applications, media, activity log, account deletion job (CSV export dropped by request) | ✅ done |
 | 5 | Karaoke Mode (separate release) | |
 
 ## Local development
@@ -48,7 +48,7 @@ npm run typecheck && npm run lint
 ## Database
 
 Migrations live in `supabase/migrations/` and are applied in order (already applied to the `Karaoke Project`).
-RLS smoke tests: run `supabase/tests/rls_phase1.sql` in the SQL editor — it uses a transaction and rolls back.
+SQL tests (each runs in a transaction and rolls back): `supabase/tests/rls_phase1.sql`, `queue_phase2.sql`, `voting_phase3.sql`, `admin_phase4.sql` — run them in the SQL editor.
 `supabase/seed.sql` is for local development only.
 
 ### First administrator
@@ -60,7 +60,11 @@ update public.profiles set role = 'admin'
 where id = (select id from auth.users where email = 'you@example.com');
 ```
 
-Further admins can be promoted from the admin panel (Phase 4). Admins never see email addresses in the app.
+Further admins: Admin → Users → open the person → **Make admin** (they must have logged in once). Admins never see email addresses in the app.
+
+### Account deletion
+
+Users request deletion on *My profile*. A daily `pg_cron` job (`process-account-deletions`, 03:23 UTC) deletes accounts 7 days after the request; admins can also delete immediately (Admin → Users). Names in past performances are replaced with "Deleted user"; votes and scores are kept anonymously.
 
 ## Security model (short)
 

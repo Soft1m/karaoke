@@ -2,15 +2,16 @@ import type { Metadata } from "next";
 import { getDictionary } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { getAdminCurrentEvent } from "@/lib/data/admin";
-import { ButtonLink, Card, PageHeader } from "@/components/ui";
+import { Badge, ButtonLink, Card, PageHeader } from "@/components/ui";
+import { RealtimeRefresh } from "@/components/features/realtime-refresh";
 
 export const metadata: Metadata = { title: "Admin" };
 
-function Stat({ label, value }: { label: string; value: number | string }) {
+function Stat({ label, value, highlight }: { label: string; value: number | string; highlight?: boolean }) {
   return (
-    <Card className="p-4 sm:p-5">
+    <Card className={highlight ? "border-warning/50 p-4 sm:p-5" : "p-4 sm:p-5"}>
       <p className="text-sm text-muted">{label}</p>
-      <p className="mt-1 text-3xl font-bold">{value}</p>
+      <p className={highlight ? "mt-1 text-3xl font-bold text-warning" : "mt-1 text-3xl font-bold"}>{value}</p>
     </Card>
   );
 }
@@ -18,38 +19,68 @@ function Stat({ label, value }: { label: string; value: number | string }) {
 export default async function AdminDashboardPage() {
   const [{ t }, event] = await Promise.all([getDictionary(), getAdminCurrentEvent()]);
   const supabase = await createClient();
-  const [{ count: users }, perfs] = await Promise.all([
+  const [{ count: users }, perfsRes, votesRes] = await Promise.all([
     supabase.from("profiles").select("id", { count: "exact", head: true }),
     event
-      ? supabase.from("performances").select("application_status, queue_status").eq("event_id", event.id)
-      : Promise.resolve({ data: [] as { application_status: string; queue_status: string }[] }),
+      ? supabase.from("performances").select("owner_display_name, song_title, application_status, queue_status").eq("event_id", event.id)
+      : Promise.resolve({ data: [] as { owner_display_name: string; song_title: string; application_status: string; queue_status: string }[] }),
+    event
+      ? supabase.from("votes").select("id, performances!inner(event_id)", { count: "exact", head: true }).eq("performances.event_id", event.id)
+      : Promise.resolve({ count: 0 }),
   ]);
-  const rows = perfs.data ?? [];
+  const rows = perfsRes.data ?? [];
   const active = rows.filter((r) => r.application_status !== "cancelled");
   const approved = active.filter((r) => r.application_status === "approved");
+  const pending = active.filter((r) => r.application_status === "pending").length;
   const performing = approved.find((r) => r.queue_status === "performing");
+  const next = approved.find((r) => r.queue_status === "next");
+  const waiting = approved.filter((r) => r.queue_status === "waiting").length;
 
   return (
     <div className="space-y-6">
+      {event && <RealtimeRefresh eventId={event.id} />}
       <PageHeader title={t.admin.title}>
-        {event && <span className="text-sm text-muted">{event.name} · {t.home.status[event.status]}</span>}
+        {event && (
+          <span className="flex items-center gap-2 text-sm text-muted">
+            {event.name} <Badge>{t.home.status[event.status]}</Badge>
+          </span>
+        )}
       </PageHeader>
+
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Registered users" value={users ?? 0} />
-        <Stat label="Applications" value={active.length} />
-        <Stat label={t.applicationStatus.pending} value={active.filter((r) => r.application_status === "pending").length} />
+        <Stat label={t.admin.statUsers} value={users ?? 0} />
+        <Stat label={t.admin.statApplications} value={active.length} />
+        <Stat label={t.applicationStatus.pending} value={pending} highlight={pending > 0} />
+        <Stat label={t.admin.statApproved} value={approved.length} />
         <Stat label={t.queueStatus.completed} value={approved.filter((r) => r.queue_status === "completed").length} />
+        <Stat label={t.queue.waiting} value={waiting} />
+        <Stat label={t.admin.statVotes} value={votesRes.count ?? 0} />
+        <Card className="p-4 sm:p-5">
+          <p className="text-sm text-muted">{t.adminVoting.title}</p>
+          <p className="mt-2">
+            <Badge tone={event?.results_finalized_at ? "success" : event?.voting_open ? "accent" : "neutral"}>
+              {event?.results_finalized_at ? t.adminVoting.statusFinal : event?.voting_open ? t.adminVoting.statusOpen : t.adminVoting.statusClosed}
+            </Badge>
+          </p>
+        </Card>
       </div>
-      <Card className="flex flex-wrap items-center justify-between gap-3">
-        <p>
-          <span className="text-muted">{t.queue.nowPerforming}: </span>
-          {performing ? t.queueStatus.performing : t.queue.nobodyOnStage}
-        </p>
-        <div className="flex gap-2">
+
+      <Card className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-center">
+        <div>
+          <p className="text-sm text-muted">{t.queue.nowPerforming}</p>
+          <p className="font-semibold">{performing ? `${performing.owner_display_name} — ${performing.song_title}` : t.queue.nobodyOnStage}</p>
+        </div>
+        <div>
+          <p className="text-sm text-muted">{t.queue.upNext}</p>
+          <p className="font-semibold">{next ? `${next.owner_display_name} — ${next.song_title}` : "—"}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
           <ButtonLink href="/admin/queue">{t.adminNav.queue} →</ButtonLink>
-          <ButtonLink href="/admin/event" variant="secondary">
-            {t.adminNav.event}
-          </ButtonLink>
+          {pending > 0 && (
+            <ButtonLink href="/admin/applications?status=pending" variant="secondary">
+              {t.applicationStatus.pending}
+            </ButtonLink>
+          )}
         </div>
       </Card>
     </div>
