@@ -1,0 +1,463 @@
+// Generated from the Supabase schema (mcp generate_typescript_types). Do not edit by hand.
+// Regenerate: npx supabase gen types typescript --project-id dhwikpenupvayndseqat > src/lib/supabase/database.types.ts
+
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  __InternalSupabase: {
+    PostgrestVersion: "17.1"
+  }
+  public: {
+    Tables: {
+      admin_activity_logs: {
+        Row: {
+          action: string
+          admin_user_id: string | null
+          created_at: string
+          details: NonNullable<Json>
+          entity_id: string | null
+          entity_type: string
+          id: number
+        }
+        Insert: {
+          action: string
+          admin_user_id?: string | null
+          created_at?: string
+          details?: NonNullable<Json>
+          entity_id?: string | null
+          entity_type: string
+          id?: never
+        }
+        Update: {
+          action?: string
+          admin_user_id?: string | null
+          created_at?: string
+          details?: NonNullable<Json>
+          entity_id?: string | null
+          entity_type?: string
+          id?: never
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_activity_logs_admin_user_id_fkey"
+            columns: ["admin_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      event_results: {
+        Row: {
+          average_rating: number
+          event_id: string
+          finalized_at: string
+          performance_id: string
+          position: number
+          total_points: number
+          vote_count: number
+        }
+        Insert: {
+          average_rating: number
+          event_id: string
+          finalized_at?: string
+          performance_id: string
+          position: number
+          total_points: number
+          vote_count: number
+        }
+        Update: {
+          average_rating?: number
+          event_id?: string
+          finalized_at?: string
+          performance_id?: string
+          position?: number
+          total_points?: number
+          vote_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "event_results_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "event_results_performance_id_fkey"
+            columns: ["performance_id"]
+            isOneToOne: false
+            referencedRelation: "performances"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      events: {
+        Row: {
+          auto_approve: boolean
+          cover_url: string | null
+          created_at: string
+          description: string | null
+          id: string
+          is_public: boolean
+          max_performances: number | null
+          name: string
+          rating_max: number
+          rating_min: number
+          registration_end: string | null
+          registration_start: string | null
+          results_finalized_at: string | null
+          starts_at: string | null
+          status: Database["public"]["Enums"]["event_status"]
+          updated_at: string
+          voting_open: boolean
+        }
+        Insert: {
+          auto_approve?: boolean
+          cover_url?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_public?: boolean
+          max_performances?: number | null
+          name: string
+          rating_max?: number
+          rating_min?: number
+          registration_end?: string | null
+          registration_start?: string | null
+          results_finalized_at?: string | null
+          starts_at?: string | null
+          status?: Database["public"]["Enums"]["event_status"]
+          updated_at?: string
+          voting_open?: boolean
+        }
+        Update: {
+          auto_approve?: boolean
+          cover_url?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_public?: boolean
+          max_performances?: number | null
+          name?: string
+          rating_max?: number
+          rating_min?: number
+          registration_end?: string | null
+          registration_start?: string | null
+          results_finalized_at?: string | null
+          starts_at?: string | null
+          status?: Database["public"]["Enums"]["event_status"]
+          updated_at?: string
+          voting_open?: boolean
+        }
+        Relationships: []
+      }
+      performance_participants: {
+        Row: {
+          created_at: string
+          display_name: string
+          id: string
+          performance_id: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          display_name: string
+          id?: string
+          performance_id: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          display_name?: string
+          id?: string
+          performance_id?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "performance_participants_performance_id_fkey"
+            columns: ["performance_id"]
+            isOneToOne: false
+            referencedRelation: "performances"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "performance_participants_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      performance_scores: {
+        Row: {
+          average_rating: number
+          event_id: string
+          performance_id: string
+          total_points: number
+          updated_at: string
+          vote_count: number
+        }
+        Insert: {
+          average_rating?: number
+          event_id: string
+          performance_id: string
+          total_points?: number
+          updated_at?: string
+          vote_count?: number
+        }
+        Update: {
+          average_rating?: number
+          event_id?: string
+          performance_id?: string
+          total_points?: number
+          updated_at?: string
+          vote_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "performance_scores_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "performance_scores_performance_id_fkey"
+            columns: ["performance_id"]
+            isOneToOne: true
+            referencedRelation: "performances"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      performances: {
+        Row: {
+          additional_notes: string | null
+          application_status: Database["public"]["Enums"]["application_status"]
+          artist: string
+          created_at: string
+          event_id: string
+          id: string
+          lyrics_status: Database["public"]["Enums"]["lyrics_status"]
+          owner_display_name: string
+          owner_user_id: string | null
+          performance_type: Database["public"]["Enums"]["performance_type"]
+          queue_position: number
+          queue_status: Database["public"]["Enums"]["queue_status"]
+          song_title: string
+          source_platform: string
+          track_url: string
+          updated_at: string
+        }
+        Insert: {
+          additional_notes?: string | null
+          application_status?: Database["public"]["Enums"]["application_status"]
+          artist: string
+          created_at?: string
+          event_id: string
+          id?: string
+          lyrics_status?: Database["public"]["Enums"]["lyrics_status"]
+          owner_display_name: string
+          owner_user_id?: string | null
+          performance_type?: Database["public"]["Enums"]["performance_type"]
+          queue_position?: number
+          queue_status?: Database["public"]["Enums"]["queue_status"]
+          song_title: string
+          source_platform?: string
+          track_url: string
+          updated_at?: string
+        }
+        Update: {
+          additional_notes?: string | null
+          application_status?: Database["public"]["Enums"]["application_status"]
+          artist?: string
+          created_at?: string
+          event_id?: string
+          id?: string
+          lyrics_status?: Database["public"]["Enums"]["lyrics_status"]
+          owner_display_name?: string
+          owner_user_id?: string | null
+          performance_type?: Database["public"]["Enums"]["performance_type"]
+          queue_position?: number
+          queue_status?: Database["public"]["Enums"]["queue_status"]
+          song_title?: string
+          source_platform?: string
+          track_url?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "performances_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "performances_owner_user_id_fkey"
+            columns: ["owner_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profile_contacts: {
+        Row: {
+          contact_information: string | null
+          is_public: boolean
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          contact_information?: string | null
+          is_public?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          contact_information?: string | null
+          is_public?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profile_contacts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          deletion_requested_at: string | null
+          discord_nickname: string | null
+          display_name: string
+          id: string
+          locale: string
+          role: Database["public"]["Enums"]["user_role"]
+          status: Database["public"]["Enums"]["account_status"]
+          twitch_nickname: string | null
+          updated_at: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          deletion_requested_at?: string | null
+          discord_nickname?: string | null
+          display_name: string
+          id: string
+          locale?: string
+          role?: Database["public"]["Enums"]["user_role"]
+          status?: Database["public"]["Enums"]["account_status"]
+          twitch_nickname?: string | null
+          updated_at?: string
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          deletion_requested_at?: string | null
+          discord_nickname?: string | null
+          display_name?: string
+          id?: string
+          locale?: string
+          role?: Database["public"]["Enums"]["user_role"]
+          status?: Database["public"]["Enums"]["account_status"]
+          twitch_nickname?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      votes: {
+        Row: {
+          created_at: string
+          id: string
+          performance_id: string
+          rating: number
+          updated_at: string
+          voter_user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          performance_id: string
+          rating: number
+          updated_at?: string
+          voter_user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          performance_id?: string
+          rating?: number
+          updated_at?: string
+          voter_user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "votes_performance_id_fkey"
+            columns: ["performance_id"]
+            isOneToOne: false
+            referencedRelation: "performances"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "votes_voter_user_id_fkey"
+            columns: ["voter_user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      admin_set_user_role: {
+        Args: { p_role: Database["public"]["Enums"]["user_role"]; p_user_id: string }
+        Returns: undefined
+      }
+      admin_set_user_status: {
+        Args: { p_status: Database["public"]["Enums"]["account_status"]; p_user_id: string }
+        Returns: undefined
+      }
+      cancel_account_deletion: { Args: Record<PropertyKey, never>; Returns: undefined }
+      current_user_is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      request_account_deletion: { Args: Record<PropertyKey, never>; Returns: undefined }
+    }
+    Enums: {
+      account_status: "active" | "disabled"
+      application_status: "pending" | "approved" | "rejected" | "cancelled"
+      event_status: "draft" | "registration_open" | "registration_closed" | "live" | "completed"
+      lyrics_status: "not_available" | "pending" | "draft" | "ready" | "verified"
+      performance_type: "solo" | "duet" | "group"
+      queue_status: "waiting" | "next" | "performing" | "completed" | "skipped"
+      user_role: "user" | "admin"
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type PublicSchema = Database["public"]
+export type Tables<T extends keyof PublicSchema["Tables"]> = PublicSchema["Tables"][T]["Row"]
+export type TablesInsert<T extends keyof PublicSchema["Tables"]> = PublicSchema["Tables"][T]["Insert"]
+export type TablesUpdate<T extends keyof PublicSchema["Tables"]> = PublicSchema["Tables"][T]["Update"]
+export type Enums<T extends keyof PublicSchema["Enums"]> = PublicSchema["Enums"][T]
