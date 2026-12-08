@@ -130,9 +130,9 @@ export function VotingBoard({
                         {r.song_title} — {r.artist}
                       </p>
                     </td>
-                    <td className="px-3 py-3 text-right font-mono text-base font-semibold text-accent">{r.average_rating.toFixed(2)}</td>
+                    <td className="px-3 py-3 text-right font-mono">{r.average_rating.toFixed(2)}</td>
                     <td className="px-3 py-3 text-right font-mono">{r.vote_count}</td>
-                    <td className="px-3 py-3 text-right font-mono">{r.total_points}</td>
+                    <td className="px-3 py-3 text-right font-mono text-base font-semibold text-accent">{r.total_points}</td>
                     <td className="px-3 py-3 text-right">
                       <Button size="sm" variant="ghost" onClick={() => setExpanded(expanded === r.performance_id ? null : r.performance_id)}>
                         {expanded === r.performance_id ? v.hideVotes : v.showVotes}

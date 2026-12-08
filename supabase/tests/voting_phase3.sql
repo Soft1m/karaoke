@@ -63,7 +63,7 @@ insert into _results select 'eve votes carol', pg_temp.try_vote('20000000-0000-0
 insert into _results select 'eve votes bob', pg_temp.try_vote('20000000-0000-0000-0000-00000000000b', 8) = 'ok';
 reset role;
 
-insert into _results select 'tie shares position 1 (8.00 / 2 votes each)',
+insert into _results select 'tie shares position 1 (16 points each)',
   (select count(*) from public.leaderboard_positions where position = 1) = 2;
 
 set local role authenticated;
@@ -89,6 +89,10 @@ select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
 insert into _results select 'admin sees all votes', count(*) = 4 from public.votes;
 select public.admin_delete_vote((select id from public.votes where voter_user_id = '00000000-0000-0000-0000-00000000000e' and performance_id = '20000000-0000-0000-0000-00000000000b'));
 insert into _results select 'admin vote delete recalculates', vote_count = 1 from public.performance_scores where performance_id = '20000000-0000-0000-0000-00000000000b';
+-- bob: one vote of 8 (avg 8.00, total 8); carol: 4 + 6 (avg 5.00, total 10) -> total points decides
+insert into _results select 'ranked by total points: carol (10) above bob (8)',
+  (select position from public.leaderboard_positions where performance_id = '20000000-0000-0000-0000-00000000000c') = 1
+  and (select position from public.leaderboard_positions where performance_id = '20000000-0000-0000-0000-00000000000b') = 2;
 select public.finalize_results('10000000-0000-0000-0000-000000000001');
 insert into _results select 'finalize snapshots results', count(*) = 2 from public.event_results;
 insert into _results select 'finalize closes voting', not voting_open and results_finalized_at is not null from public.events where id = '10000000-0000-0000-0000-000000000001';
