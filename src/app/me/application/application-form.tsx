@@ -5,8 +5,8 @@ import { submitWith } from "@/components/ui/use-form-submit";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { format } from "@/lib/i18n/config";
 import { PARTICIPANT_LIMITS, PERFORMANCE_TYPES, type PerformanceType } from "@/lib/domain/application";
-import { saveApplication, searchKaraokeTracks, searchMembers, type ApplicationFormState, type MemberOption } from "./actions";
-import { TrackSearch } from "@/components/karaoke/track-search";
+import { saveApplication, searchMembers, type ApplicationFormState, type MemberOption } from "./actions";
+import { SongPicker, type SongSelection } from "@/components/karaoke/song-picker";
 
 type Participant = { user_id: string | null; display_name: string };
 
@@ -34,8 +34,7 @@ export function ApplicationForm({
   const [state, action, pending] = useActionState<ApplicationFormState, FormData>(saveApplication, { status: "idle" });
   const [type, setType] = useState<PerformanceType>(initial.performance_type);
   const [participants, setParticipants] = useState<Participant[]>(initial.participants);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [picked, setPicked] = useState<{ title: string; hasLyrics: boolean } | null>(null);
+  const [selection, setSelection] = useState<SongSelection | null>(null);
   const songRef = useRef<HTMLInputElement>(null);
   const artistRef = useRef<HTMLInputElement>(null);
   const urlRef = useRef<HTMLInputElement>(null);
@@ -60,7 +59,9 @@ export function ApplicationForm({
       <input type="hidden" name="event_id" value={eventId} />
       <input type="hidden" name="performance_type" value={type} />
       <input type="hidden" name="participants" value={JSON.stringify(participants)} />
-      <input type="hidden" name="video_has_lyrics" value={picked?.hasLyrics ? "1" : ""} />
+      <input type="hidden" name="video_has_lyrics" value={selection?.minus ? "1" : ""} />
+      <input type="hidden" name="original_url" value={selection?.original?.url ?? ""} />
+      <input type="hidden" name="lrclib_id" value={selection?.lrclibId ?? ""} />
 
       <Card className="space-y-5">
         <fieldset>
@@ -103,32 +104,17 @@ export function ApplicationForm({
             placeholder="https://www.youtube.com/watch?v=…"
             defaultValue={initial.track_url}
             aria-invalid={!!errors.track_url}
-            onChange={() => setPicked(null)}
           />
         </Field>
-        <div className="space-y-2">
-          <button type="button" className="text-sm text-accent hover:underline" onClick={() => setSearchOpen((o) => !o)}>
-            {t.trackSearch.open}
-          </button>
-          {picked && (
-            <p className="text-sm text-success">
-              ✓ {t.trackSearch.picked}: {picked.title}
-            </p>
-          )}
-          {searchOpen && (
-            <TrackSearch
-              loader={searchKaraokeTracks}
-              defaultQuery={[artistRef.current?.value, songRef.current?.value].filter(Boolean).join(" ")}
-              autoSearch={!!(songRef.current?.value || artistRef.current?.value)}
-              t={t.trackSearch}
-              onPick={(v) => {
-                if (urlRef.current) urlRef.current.value = v.url;
-                setPicked({ title: v.title, hasLyrics: v.hasLyrics });
-                setSearchOpen(false);
-              }}
-            />
-          )}
-        </div>
+        <SongPicker
+          t={t.songPicker}
+          getQuery={() => ({ artist: artistRef.current?.value ?? "", title: songRef.current?.value ?? "" })}
+          onSelect={(sel) => {
+            setSelection(sel);
+            const main = sel.minus ?? sel.original;
+            if (main && urlRef.current) urlRef.current.value = main.url;
+          }}
+        />
       </Card>
 
       {type !== "solo" && (

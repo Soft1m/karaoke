@@ -23,7 +23,7 @@ export default async function LyricsEditorPage({ params }: { params: Promise<{ i
       </PageHeader>
       <LyricsEditor
         performanceId={id}
-        videoId={getYouTubeVideoId(data.performance.track_url)}
+        videoId={getYouTubeVideoId(data.performance.original_url ?? data.performance.track_url)}
         initialLines={data.lyrics?.lines ?? null}
         t={t}
       />

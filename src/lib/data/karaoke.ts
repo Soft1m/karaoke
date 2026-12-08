@@ -9,6 +9,7 @@ export type KaraokeData = {
     song_title: string;
     artist: string;
     track_url: string;
+    original_url: string | null;
     source_platform: string;
     owner_display_name: string;
     performance_type: "solo" | "duet" | "group";
@@ -35,7 +36,7 @@ export async function getKaraokeData(performanceId: string, user: CurrentUser): 
   const { data: p } = await supabase
     .from("performances")
     .select(
-      "id, song_title, artist, track_url, source_platform, owner_user_id, owner_display_name, performance_type, queue_status, video_has_lyrics, application_status, events!performances_event_id_fkey(name), performance_participants(user_id, display_name)",
+      "id, song_title, artist, track_url, original_url, source_platform, owner_user_id, owner_display_name, performance_type, queue_status, video_has_lyrics, application_status, events!performances_event_id_fkey(name), performance_participants(user_id, display_name)",
     )
     .eq("id", performanceId)
     .maybeSingle();
@@ -82,6 +83,7 @@ export async function getKaraokeData(performanceId: string, user: CurrentUser): 
       song_title: p.song_title,
       artist: p.artist,
       track_url: p.track_url,
+      original_url: p.original_url,
       source_platform: p.source_platform,
       owner_display_name: p.owner_display_name,
       performance_type: p.performance_type,

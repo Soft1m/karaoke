@@ -364,9 +364,11 @@ export type Database = {
           track_url: string
           updated_at: string
           video_has_lyrics: boolean
+          original_url: string | null
         }
         Insert: {
           video_has_lyrics?: boolean
+          original_url?: string | null
           additional_notes?: string | null
           application_status?: Database["public"]["Enums"]["application_status"]
           artist: string
@@ -614,6 +616,7 @@ export type Database = {
         Args: { p_performance_id: string; p_offset_ms: number; p_rate: number }
         Returns: undefined
       }
+      set_original_url: { Args: { p_performance_id: string; p_url: string | null }; Returns: undefined }
       set_track_url: {
         Args: { p_performance_id: string; p_track_url: string; p_source_platform: string }
         Returns: undefined

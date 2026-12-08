@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import { getDictionary } from "@/lib/i18n/server";
 import { requireUser } from "@/lib/data/session";
 import { getKaraokeData } from "@/lib/data/karaoke";
-import { getYouTubeVideoId } from "@/lib/domain/media";
 import { Badge, Card } from "@/components/ui";
 import { KaraokeStage } from "@/components/karaoke/karaoke-stage";
 
@@ -46,18 +45,16 @@ export default async function KaraokePage({ params }: { params: Promise<{ id: st
       </header>
       <KaraokeStage
         performanceId={p.id}
-        videoId={getYouTubeVideoId(p.track_url)}
-        trackUrl={p.track_url}
         songTitle={p.song_title}
         artist={p.artist}
+        originalUrl={p.original_url}
+        trackUrl={p.track_url}
+        videoHasLyrics={p.video_has_lyrics}
         initialLines={data.lyrics?.lines ?? null}
         initialOffsetMs={data.lyrics?.offsetMs ?? 0}
         initialRate={data.lyrics?.rate ?? 1}
         initialSourceTitle={data.lyrics?.sourceTitle ?? null}
-        initialSourceDurationMs={data.lyrics?.sourceDurationMs ?? null}
-        initialVideoHasLyrics={p.video_has_lyrics}
-        t={t.karaoke}
-        ts={t.trackSearch}
+        t={t}
       />
     </div>
   );

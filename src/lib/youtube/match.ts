@@ -32,3 +32,25 @@ export function sortByDuration<T extends { durationMs: number }>(videos: T[], ta
   if (!targetMs) return videos;
   return [...videos].sort((a, b) => Math.abs(a.durationMs - targetMs) - Math.abs(b.durationMs - targetMs));
 }
+
+/** Max length difference for "the same release" (lyrics apps use ±2 s). */
+export const SAME_RELEASE_TOLERANCE_MS = 2500;
+
+const NOT_ORIGINAL = /karaoke|караоке|cover|кавер|live|концерт|remix|ремікс|sped ?up|slowed|nightcore|instrumental|мінус|минус|8d|reverb|acoustic|tutorial|lesson|reaction/i;
+
+/**
+ * Original-recording candidates for synced lyrics of length `targetMs`:
+ * same length (±2.5 s), not a cover/live/karaoke, preferring auto-generated
+ * "Artist - Topic" uploads and "Official Audio".
+ */
+export function pickOriginals<T extends TrackVideo>(videos: T[], targetMs: number): T[] {
+  const score = (v: T) =>
+    (/ - topic$/i.test(v.channel) ? 3 : 0) +
+    (/official audio|audio oficial/i.test(v.title) ? 2 : 0) +
+    (/vevo|official/i.test(v.channel + " " + v.title) ? 1 : 0) -
+    Math.abs(v.durationMs - targetMs) / 1000;
+  return videos
+    .filter((v) => Math.abs(v.durationMs - targetMs) <= SAME_RELEASE_TOLERANCE_MS)
+    .filter((v) => !NOT_ORIGINAL.test(v.title))
+    .sort((a, b) => score(b) - score(a));
+}
