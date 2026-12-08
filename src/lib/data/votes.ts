@@ -26,7 +26,7 @@ export async function getMyVoteHistory(userId: string): Promise<VoteHistoryItem[
   const supabase = await createClient();
   const { data } = await supabase
     .from("votes")
-    .select("id, rating, updated_at, performances(song_title, artist, owner_display_name, events(name))")
+    .select("id, rating, updated_at, performances(song_title, artist, owner_display_name, events!performances_event_id_fkey(name))")
     .eq("voter_user_id", userId)
     .order("updated_at", { ascending: false })
     .limit(200);

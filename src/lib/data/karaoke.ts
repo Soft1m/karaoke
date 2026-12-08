@@ -33,7 +33,7 @@ export async function getKaraokeData(performanceId: string, user: CurrentUser): 
   const { data: p } = await supabase
     .from("performances")
     .select(
-      "id, song_title, artist, track_url, source_platform, owner_user_id, owner_display_name, performance_type, queue_status, video_has_lyrics, application_status, events(name), performance_participants(user_id, display_name)",
+      "id, song_title, artist, track_url, source_platform, owner_user_id, owner_display_name, performance_type, queue_status, video_has_lyrics, application_status, events!performances_event_id_fkey(name), performance_participants(user_id, display_name)",
     )
     .eq("id", performanceId)
     .maybeSingle();
