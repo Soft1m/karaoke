@@ -227,3 +227,45 @@ export function syncTargetLine(lines: LyricLine[], displayMs: number): number {
   for (let i = idx + 1; i < lines.length; i++) if (lines[i].startMs !== null) return i;
   return idx >= 0 ? idx : -1;
 }
+
+/** Lyrics time for a track position: lyrics = rate × track + offset. */
+export function lyricsTime(trackMs: number, offsetMs: number, rate = 1): number {
+  return rate * trackMs + offsetMs;
+}
+
+export type SyncAnchor = { trackMs: number; lyricMs: number };
+export const MIN_RATE = 0.8;
+export const MAX_RATE = 1.25;
+/** Two anchors must be at least this far apart to estimate tempo reliably. */
+export const MIN_ANCHOR_GAP_MS = 10_000;
+
+/**
+ * One anchor → keep the rate, solve the offset.
+ * Two anchors far enough apart → solve both rate and offset (fixes steady drift).
+ */
+export function solveTiming(anchors: SyncAnchor[], currentRate = 1): { offsetMs: number; rate: number } {
+  const last = anchors.at(-1);
+  if (!last) return { offsetMs: 0, rate: currentRate };
+  const first = anchors[0];
+  const dt = last.trackMs - first.trackMs;
+  const dl = last.lyricMs - first.lyricMs;
+  if (anchors.length >= 2 && Math.abs(dt) >= MIN_ANCHOR_GAP_MS && dl > 0) {
+    const rate = Math.min(MAX_RATE, Math.max(MIN_RATE, dl / dt));
+    return { rate, offsetMs: Math.round(last.lyricMs - rate * last.trackMs) };
+  }
+  return { rate: currentRate, offsetMs: Math.round(last.lyricMs - currentRate * last.trackMs) };
+}
+
+/** "01:23.45" / "1:23.4" / "83.45" → ms; null if invalid. */
+export function parseTimeInput(value: string): number | null {
+  const v = value.trim();
+  let m = v.match(/^(\d{1,3}):(\d{1,2})(?:[.,](\d{1,3}))?$/);
+  if (m) {
+    const sec = Number(m[2]);
+    if (sec >= 60) return null;
+    return Number(m[1]) * 60_000 + sec * 1000 + Number((m[3] ?? "0").padEnd(3, "0").slice(0, 3));
+  }
+  m = v.match(/^(\d{1,4})(?:[.,](\d{1,3}))?$/);
+  if (m) return Number(m[1]) * 1000 + Number((m[2] ?? "0").padEnd(3, "0").slice(0, 3));
+  return null;
+}

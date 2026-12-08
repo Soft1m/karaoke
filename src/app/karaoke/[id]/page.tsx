@@ -52,10 +52,12 @@ export default async function KaraokePage({ params }: { params: Promise<{ id: st
         artist={p.artist}
         initialLines={data.lyrics?.lines ?? null}
         initialOffsetMs={data.lyrics?.offsetMs ?? 0}
+        initialRate={data.lyrics?.rate ?? 1}
         initialSourceTitle={data.lyrics?.sourceTitle ?? null}
         initialSourceDurationMs={data.lyrics?.sourceDurationMs ?? null}
         initialVideoHasLyrics={p.video_has_lyrics}
         t={t.karaoke}
+        ts={t.trackSearch}
       />
     </div>
   );

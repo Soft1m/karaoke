@@ -2,6 +2,8 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { mapApplicationDbError, parseApplication, type ApplicationErrors } from "@/lib/domain/application";
+import { searchYouTubeVideos } from "@/lib/youtube/search";
+import type { TrackVideo } from "@/lib/youtube/match";
 
 export type ApplicationFormState =
   | { status: "idle" }
@@ -28,7 +30,7 @@ export async function saveApplication(_prev: ApplicationFormState, formData: For
 
   const v = parsed.data;
   const supabase = await createClient();
-  const { error } = await supabase.rpc("save_my_application", {
+  const { data: perfId, error } = await supabase.rpc("save_my_application", {
     p_event_id: v.event_id,
     p_performance_type: v.performance_type,
     p_song_title: v.song_title,
@@ -46,8 +48,26 @@ export async function saveApplication(_prev: ApplicationFormState, formData: For
     };
   }
 
+  // A karaoke video picked from the search already shows lyrics
+  if (perfId && formData.get("video_has_lyrics") === "1") {
+    await supabase.rpc("set_video_has_lyrics", { p_performance_id: perfId, p_value: true });
+  }
+
   revalidatePath("/", "layout");
   return { status: "saved" };
+}
+
+export async function searchKaraokeTracks(
+  query: string,
+): Promise<{ ok: true; videos: TrackVideo[] } | { ok: false; error: "notConfigured" | "generic" }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "generic" };
+  const videos = await searchYouTubeVideos(`${query} karaoke`);
+  if (videos === null) return { ok: false, error: "notConfigured" };
+  return { ok: true, videos: [...videos].sort((a, b) => Number(b.hasLyrics) - Number(a.hasLyrics)) };
 }
 
 export async function cancelApplication(performanceId: string) {

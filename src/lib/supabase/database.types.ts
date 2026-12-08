@@ -170,6 +170,7 @@ export type Database = {
           external_id: string | null
           source_title: string | null
           source_duration_ms: number | null
+          rate: number
           created_at: string
           updated_at: string
         }
@@ -607,6 +608,10 @@ export type Database = {
           p_source_title: string
           p_source_duration_ms?: number | null
         }
+        Returns: undefined
+      }
+      set_lyrics_timing: {
+        Args: { p_performance_id: string; p_offset_ms: number; p_rate: number }
         Returns: undefined
       }
       set_track_url: {

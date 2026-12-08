@@ -6,6 +6,8 @@ import { getKaraokeData } from "@/lib/data/karaoke";
 import { finalizeTimings, parseLyrics, type LyricLine } from "@/lib/domain/lyrics";
 import { getLrclibById, pickBest, searchLrclib, toCandidate, type LrclibCandidate } from "@/lib/lyrics/lrclib";
 import { detectSourcePlatform, getYouTubeVideoId, normalizeTrackUrl } from "@/lib/domain/media";
+import { searchYouTubeVideos } from "@/lib/youtube/search";
+import { sortByDuration, type TrackVideo } from "@/lib/youtube/match";
 
 type Ok<T> = { ok: true } & T;
 type Fail = { ok: false; error: "forbidden" | "notFound" | "generic" };
@@ -49,6 +51,8 @@ async function store(
     p_source_title: source.title ?? "",
     p_source_duration_ms: source.durationMs ?? null,
   });
+  // New timings → previous offset/tempo no longer apply
+  await supabase.rpc("set_lyrics_timing", { p_performance_id: performanceId, p_offset_ms: offsetMs, p_rate: 1 });
   revalidatePath(`/karaoke/${performanceId}`);
   return true;
 }
@@ -147,6 +151,16 @@ export async function changeTrackAction(
   return { ok: true, videoId: getYouTubeVideoId(normalized) };
 }
 
+export async function setTimingAction(performanceId: string, offsetMs: number, rate: number): Promise<{ ok: boolean }> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_lyrics_timing", {
+    p_performance_id: performanceId,
+    p_offset_ms: Math.round(offsetMs),
+    p_rate: Math.round(rate * 10000) / 10000,
+  });
+  return { ok: !error };
+}
+
 export async function setOffsetAction(performanceId: string, offsetMs: number): Promise<{ ok: boolean }> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("set_lyrics_offset", {
@@ -168,4 +182,34 @@ export async function deleteLyricsAction(performanceId: string): Promise<{ ok: b
   const { error } = await supabase.rpc("delete_lyrics", { p_performance_id: performanceId });
   revalidatePath(`/karaoke/${performanceId}`);
   return { ok: !error };
+}
+
+export type TrackSearchResult =
+  | { ok: true; videos: TrackVideo[]; targetMs: number | null }
+  | { ok: false; error: "notConfigured" | "forbidden" | "generic" };
+
+/**
+ * mode "karaoke": karaoke videos with lyrics on screen.
+ * mode "match":   tracks of the same length as the saved lyrics (same recording → timings match).
+ */
+export async function findTracksAction(performanceId: string, mode: "karaoke" | "match", query?: string): Promise<TrackSearchResult> {
+  const auth = await authorize(performanceId);
+  if (!auth) return { ok: false, error: "forbidden" };
+  const { song_title, artist } = auth.data.performance;
+  const base = query?.trim() || `${artist} ${song_title}`;
+  const videos = await searchYouTubeVideos(mode === "karaoke" ? `${base} karaoke` : `${base} instrumental`);
+  if (videos === null) return { ok: false, error: "notConfigured" };
+  const targetMs = mode === "match" ? (auth.data.lyrics?.sourceDurationMs ?? null) : null;
+  const sorted = mode === "karaoke" ? [...videos].sort((a, b) => Number(b.hasLyrics) - Number(a.hasLyrics)) : sortByDuration(videos, targetMs);
+  return { ok: true, videos: sorted, targetMs };
+}
+
+/** Use a found video as the performance's track (and mark "video has lyrics" for karaoke videos). */
+export async function chooseTrackAction(performanceId: string, url: string, hasLyrics: boolean): Promise<{ ok: boolean }> {
+  const changed = await changeTrackAction(performanceId, url);
+  if (!changed.ok) return { ok: false };
+  const supabase = await createClient();
+  await supabase.rpc("set_video_has_lyrics", { p_performance_id: performanceId, p_value: hasLyrics });
+  revalidatePath(`/karaoke/${performanceId}`);
+  return { ok: true };
 }

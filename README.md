@@ -31,6 +31,7 @@ npm run typecheck && npm run lint
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | browser + server | Supabase → Project Settings → API |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | browser + server | `sb_publishable_…` key (safe to expose; RLS protects data) |
+| `YOUTUBE_API_KEY` | server only | YouTube Data API v3 key for karaoke-track search (optional; ~100 searches/day, results cached 7 days) |
 | `SUPABASE_SERVICE_ROLE_KEY` | server only | Not used until Phase 4. Never prefix with `NEXT_PUBLIC_`. |
 
 ## Supabase setup (one-time, in the dashboard)
@@ -73,6 +74,9 @@ Users request deletion on *My profile*. A daily `pg_cron` job (`process-account-
 - The track plays in an embedded YouTube player; **the player is the timing reference** (no Discord sync is claimed). Performers share this tab with sound in Discord.
 - Lyrics are fetched automatically from **LRCLIB** (`lrclib.net`, free, no key; crowd-sourced and **not licensed** — accepted by the organizers) and stored in `lyrics` / `lyrics_lines` / `lyrics_words`.
 - "Earlier / Later" nudges the timing (saved per song) when a karaoke/minus track has a different intro than the original.
+- **Tempo:** press 🎯 on a line early in the song and again near the end — the site solves `lyrics = rate × track + offset`, fixing steady drift.
+- **Track search** (needs `YOUTUBE_API_KEY`): karaoke videos with lyrics on screen, or tracks with the same length as the lyrics' recording (✅ = timings match).
+- Manual editor: typed times (mm:ss.xx), ±0.1 s, "set from player", option to shift all following lines.
 - Fallbacks: "The video already shows lyrics" (karaoke video shown large) and a manual editor with tap-to-sync (`/karaoke/[id]/lyrics`).
 
 ## Security model (short)

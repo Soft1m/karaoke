@@ -5,18 +5,30 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { Badge, Button, Checkbox, Input, cn } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { format } from "@/lib/i18n/config";
-import { durationMatch, formatTime, syncLevel, syncTargetLine, type DurationMatch, type LyricLine } from "@/lib/domain/lyrics";
+import {
+  durationMatch,
+  formatTime,
+  solveTiming,
+  syncLevel,
+  syncTargetLine,
+  type DurationMatch,
+  type LyricLine,
+  type SyncAnchor,
+} from "@/lib/domain/lyrics";
 import type { LrclibCandidate } from "@/lib/lyrics/match";
 import {
   autoImportLyrics,
   changeTrackAction,
+  chooseTrackAction,
+  findTracksAction,
   importLyricsCandidate,
   searchLyricsCandidates,
-  setOffsetAction,
+  setTimingAction,
   setVideoHasLyricsAction,
 } from "@/app/karaoke/[id]/actions";
 import { useManualClock, useYouTubePlayer } from "./youtube";
 import { LyricsView } from "./lyrics-view";
+import { TrackSearch } from "./track-search";
 
 const OFFSET_LIMIT = 300_000; // ±5 min, matches the DB constraint
 const mmss = (ms: number) => formatTime(ms).slice(0, 5);
@@ -29,10 +41,12 @@ type Props = {
   artist: string;
   initialLines: LyricLine[] | null;
   initialOffsetMs: number;
+  initialRate: number;
   initialSourceTitle: string | null;
   initialSourceDurationMs: number | null;
   initialVideoHasLyrics: boolean;
   t: Dictionary["karaoke"];
+  ts: Dictionary["trackSearch"];
 };
 
 const matchTone: Record<DurationMatch, "success" | "warning" | "danger" | "neutral"> = {
@@ -59,6 +73,9 @@ export function KaraokeStage(props: Props) {
   const [lyricsState, setLyricsState] = useState<"idle" | "searching" | "notFound">("idle");
   const [pickerOpen, setPickerOpen] = useState(false);
   const offsetRef = useRef(offsetMs);
+  const [rate, setRate] = useState(props.initialRate || 1);
+  const rateRef = useRef(rate);
+  const [anchors, setAnchors] = useState<SyncAnchor[]>([]);
 
   // --- Auto-import lyrics from LRCLIB on first visit (matched to the video length) ---------
   const triedAuto = useRef(false);
@@ -77,20 +94,26 @@ export function KaraokeStage(props: Props) {
     });
   }, [lines, videoHasLyrics, videoId, yt.status, yt.duration, performanceId]);
 
-  // --- Timing offset (debounced save) --------------------------------------------------------
+  // --- Timing: lyrics = rate × track + offset (debounced save) ------------------------------
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const setOffsetTo = (value: number) => {
-    const next = Math.round(Math.max(-OFFSET_LIMIT, Math.min(OFFSET_LIMIT, value)));
-    offsetRef.current = next;
-    setOffsetMs(next);
+  const applyTiming = (nextOffset: number, nextRate = rateRef.current) => {
+    const o = Math.round(Math.max(-OFFSET_LIMIT, Math.min(OFFSET_LIMIT, nextOffset)));
+    offsetRef.current = o;
+    rateRef.current = nextRate;
+    setOffsetMs(o);
+    setRate(nextRate);
     if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => setOffsetAction(performanceId, next), 700);
+    saveTimer.current = setTimeout(() => setTimingAction(performanceId, o, nextRate), 700);
   };
-  const nudge = (delta: number) => setOffsetTo(offsetRef.current + delta);
+  const nudge = (delta: number) => applyTiming(offsetRef.current + delta);
+  const resetTempo = () => {
+    setAnchors([]);
+    applyTiming(offsetRef.current, 1);
+  };
 
-  const getMs = useCallback(() => clock.getMs() + offsetRef.current, [clock]);
+  const getMs = useCallback(() => rateRef.current * clock.getMs() + offsetRef.current, [clock]);
 
-  // --- "Sync now" target line (refreshed a few times per second) ----------------------------
+  // --- "Sync now": anchors the next line; two anchors far apart also fix the tempo ---------
   const [syncIdx, setSyncIdx] = useState(0);
   useEffect(() => {
     if (!lines) return;
@@ -106,7 +129,12 @@ export function KaraokeStage(props: Props) {
   const syncNow = () => {
     const target = lines?.[syncIdx];
     if (target?.startMs == null) return;
-    setOffsetTo(target.startMs - clock.getMs());
+    const anchor = { trackMs: clock.getMs(), lyricMs: target.startMs };
+    // keep the earliest anchor + the newest one
+    const next = anchors.length ? [anchors[0], anchor] : [anchor];
+    setAnchors(next);
+    const solved = solveTiming(next, rateRef.current);
+    applyTiming(solved.offsetMs, solved.rate);
   };
 
   // --- Progress bar written directly (no re-render per frame) --------------------------------
@@ -250,6 +278,17 @@ export function KaraokeStage(props: Props) {
                 </Button>
               </div>
               <p className="text-xs text-muted">{t.offsetHint}</p>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
+                <span className="text-xs">
+                  {t.tempo}: <span className="font-mono">{(rate * 100).toFixed(1)}%</span>
+                  {anchors.length === 1 && <span className="text-muted"> · {t.tempoHint}</span>}
+                </span>
+                {(rate !== 1 || anchors.length > 0) && (
+                  <button type="button" className="text-xs text-muted hover:text-text" onClick={resetTempo}>
+                    {t.tempoReset}
+                  </button>
+                )}
+              </div>
             </div>
           )}
 
@@ -289,8 +328,14 @@ export function KaraokeStage(props: Props) {
               performanceId={performanceId}
               currentUrl={trackUrl}
               ytSearch={ytSearch}
+              hasLyricsToMatch={!!lines && !!sourceDurationMs}
+              defaultQuery={`${props.artist} ${props.songTitle}`}
               t={t}
-              onChanged={() => router.refresh()}
+              ts={props.ts}
+              onChanged={(hasLyrics) => {
+                if (hasLyrics !== undefined) setVideoHasLyrics(hasLyrics);
+                router.refresh();
+              }}
             />
             <p className="text-xs text-muted">{t.discordTip}</p>
           </div>
@@ -358,59 +403,88 @@ function TrackChanger({
   performanceId,
   currentUrl,
   ytSearch,
+  hasLyricsToMatch,
+  defaultQuery,
   t,
+  ts,
   onChanged,
 }: {
   performanceId: string;
   currentUrl: string;
   ytSearch: string;
+  hasLyricsToMatch: boolean;
+  defaultQuery: string;
   t: Dictionary["karaoke"];
-  onChanged: () => void;
+  ts: Dictionary["trackSearch"];
+  onChanged: (hasLyrics?: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [panel, setPanel] = useState<"none" | "url" | "karaoke" | "match">("none");
   const [url, setUrl] = useState(currentUrl);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const toggle = (p: typeof panel) => setPanel((cur) => (cur === p ? "none" : p));
+  const pick = (videoUrl: string, hasLyrics: boolean) =>
+    start(async () => {
+      const r = await chooseTrackAction(performanceId, videoUrl, hasLyrics);
+      if (r.ok) {
+        setPanel("none");
+        onChanged(hasLyrics);
+      } else setError(t.changeFailed);
+    });
 
-  if (!open) {
-    return (
+  return (
+    <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <button type="button" className="text-xs text-accent hover:underline" onClick={() => setOpen(true)}>
+        <button type="button" className="text-xs text-accent hover:underline" onClick={() => toggle("karaoke")}>
+          {ts.open}
+        </button>
+        {hasLyricsToMatch && (
+          <button type="button" className="text-xs text-accent hover:underline" onClick={() => toggle("match")}>
+            {ts.openMatch}
+          </button>
+        )}
+        <button type="button" className="text-xs text-muted hover:text-text" onClick={() => toggle("url")}>
           {t.changeTrack}
         </button>
         <a href={ytSearch} target="_blank" rel="noopener noreferrer" className="text-xs text-muted hover:text-text">
           {t.findOnYoutube} ↗
         </a>
       </div>
-    );
-  }
-  return (
-    <form
-      className="space-y-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        start(async () => {
-          const r = await changeTrackAction(performanceId, url);
-          if (r.ok) {
-            setError(null);
-            setOpen(false);
-            onChanged();
-          } else setError(r.error === "invalidUrl" ? t.invalidUrl : t.changeFailed);
-        });
-      }}
-    >
-      <p className="text-xs text-muted">{t.changeTrackHint}</p>
-      <div className="flex gap-2">
-        <Input type="url" value={url} onChange={(e) => setUrl(e.target.value)} className="h-9 text-sm" />
-        <Button size="sm" type="submit" disabled={pending}>
-          {t.save}
-        </Button>
-      </div>
-      <a href={ytSearch} target="_blank" rel="noopener noreferrer" className="text-xs text-accent hover:underline">
-        {t.findOnYoutube} ↗
-      </a>
+      {(panel === "karaoke" || panel === "match") && (
+        <TrackSearch
+          key={panel}
+          loader={(q) => findTracksAction(performanceId, panel, q)}
+          defaultQuery={defaultQuery}
+          t={ts}
+          onPick={(v) => pick(v.url, panel === "karaoke" && v.hasLyrics)}
+        />
+      )}
+      {panel === "url" && (
+        <form
+          className="space-y-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            start(async () => {
+              const r = await changeTrackAction(performanceId, url);
+              if (r.ok) {
+                setError(null);
+                setPanel("none");
+                onChanged();
+              } else setError(r.error === "invalidUrl" ? t.invalidUrl : t.changeFailed);
+            });
+          }}
+        >
+          <p className="text-xs text-muted">{t.changeTrackHint}</p>
+          <div className="flex gap-2">
+            <Input type="url" value={url} onChange={(e) => setUrl(e.target.value)} className="h-9 text-sm" />
+            <Button size="sm" type="submit" disabled={pending}>
+              {t.save}
+            </Button>
+          </div>
+        </form>
+      )}
       {error && <p className="text-xs text-danger">{error}</p>}
-    </form>
+    </div>
   );
 }
 

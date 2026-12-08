@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Button, Card, CardTitle, Textarea, cn } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { format } from "@/lib/i18n/config";
-import { formatTime, parseLyrics, toLrc, type LyricLine } from "@/lib/domain/lyrics";
+import { formatTime, parseLyrics, parseTimeInput, toLrc, type LyricLine } from "@/lib/domain/lyrics";
 import { deleteLyricsAction, saveManualLyrics } from "@/app/karaoke/[id]/actions";
 import { useManualClock, useYouTubePlayer } from "./youtube";
 
@@ -35,6 +35,25 @@ export function LyricsEditor({
   const clock = videoId && yt.status !== "error" ? yt.clock : manual.clock;
 
   const timedCount = lines.filter((l) => l.startMs !== null).length;
+  const [shiftFollowing, setShiftFollowing] = useState(true);
+
+  /** Set a line's time; optionally move all following timed lines by the same delta. */
+  const setLineTime = (i: number, ms: number | null) => {
+    setSaved(false);
+    setLines((ls) => {
+      const old = ls[i].startMs;
+      const delta = old !== null && ms !== null ? ms - old : 0;
+      return ls.map((l, j) => {
+        if (j === i) return { ...l, startMs: ms === null ? null : Math.max(0, ms), words: [] };
+        if (shiftFollowing && delta && j > i && l.startMs !== null) return { ...l, startMs: Math.max(0, l.startMs + delta), words: [] };
+        return l;
+      });
+    });
+  };
+  const setLineText = (i: number, text: string) => {
+    setSaved(false);
+    setLines((ls) => ls.map((l, j) => (j === i ? { ...l, text } : l)));
+  };
   const nextIdx = cursor === -1 ? lines.length : cursor;
 
   const stamp = () => {
@@ -126,19 +145,56 @@ export function LyricsEditor({
             </Button>
             <span className="ml-auto text-sm text-muted">{format(e.progress, { done: timedCount, total: lines.length })}</span>
           </div>
-          <ol ref={listRef} className="max-h-80 space-y-1 overflow-y-auto rounded-md border border-border p-2">
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" className="size-4 accent-[var(--color-accent)]" checked={shiftFollowing} onChange={(ev) => setShiftFollowing(ev.target.checked)} />
+            {e.shiftFollowing}
+          </label>
+          <ol ref={listRef} className="max-h-[28rem] space-y-1 overflow-y-auto rounded-md border border-border p-2">
             {lines.map((l, i) => (
               <li
                 key={i}
                 data-idx={i}
                 className={cn(
-                  "flex gap-3 rounded px-2 py-1 text-sm",
+                  "flex flex-wrap items-center gap-1.5 rounded px-1.5 py-1 text-sm sm:flex-nowrap",
                   i === nextIdx && "bg-accent/10 ring-1 ring-accent/50",
-                  l.startMs === null && i !== nextIdx && "text-muted",
                 )}
               >
-                <span className="w-16 shrink-0 font-mono text-xs text-muted">{l.startMs === null ? "--:--.--" : formatTime(l.startMs)}</span>
-                <span>{l.text}</span>
+                <TimeInput value={l.startMs} onCommit={(ms) => setLineTime(i, ms)} label={e.timeLabel} />
+                <button
+                  type="button"
+                  className="h-8 rounded border border-border px-1.5 font-mono text-xs hover:border-accent/60"
+                  onClick={() => l.startMs !== null && setLineTime(i, l.startMs - 100)}
+                  aria-label="-0.1 s"
+                >
+                  −.1
+                </button>
+                <button
+                  type="button"
+                  className="h-8 rounded border border-border px-1.5 font-mono text-xs hover:border-accent/60"
+                  onClick={() => l.startMs !== null && setLineTime(i, l.startMs + 100)}
+                  aria-label="+0.1 s"
+                >
+                  +.1
+                </button>
+                <button
+                  type="button"
+                  className="h-8 rounded border border-border px-1.5 text-xs hover:border-accent/60"
+                  onClick={() => {
+                    setLineTime(i, Math.round(clock.getMs()));
+                    setCursor(i + 1 >= lines.length ? -1 : i + 1);
+                  }}
+                  title={e.setFromPlayer}
+                  aria-label={e.setFromPlayer}
+                >
+                  ⏱
+                </button>
+                <input
+                  value={l.text}
+                  onChange={(ev) => setLineText(i, ev.target.value)}
+                  maxLength={300}
+                  aria-label={e.lineText}
+                  className="h-8 min-w-0 flex-1 rounded border border-transparent bg-transparent px-2 hover:border-border focus:border-accent focus:outline-none"
+                />
               </li>
             ))}
           </ol>
@@ -174,5 +230,45 @@ export function LyricsEditor({
         </Card>
       )}
     </div>
+  );
+}
+
+/** mm:ss.xx text field that commits on blur / Enter; empty = no timing. */
+function TimeInput({ value, onCommit, label }: { value: number | null; onCommit: (ms: number | null) => void; label: string }) {
+  const [text, setText] = useState(value === null ? "" : formatTime(value));
+  const [invalid, setInvalid] = useState(false);
+  const [lastValue, setLastValue] = useState(value);
+  if (value !== lastValue) {
+    setLastValue(value);
+    setText(value === null ? "" : formatTime(value));
+    setInvalid(false);
+  }
+  const commit = () => {
+    if (text.trim() === "") return onCommit(null);
+    const ms = parseTimeInput(text);
+    if (ms === null) return setInvalid(true);
+    setInvalid(false);
+    onCommit(ms);
+  };
+  return (
+    <input
+      value={text}
+      onChange={(ev) => setText(ev.target.value)}
+      onBlur={commit}
+      onKeyDown={(ev) => {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          commit();
+        }
+      }}
+      placeholder="--:--.--"
+      aria-label={label}
+      aria-invalid={invalid}
+      inputMode="decimal"
+      className={cn(
+        "h-8 w-[5.5rem] shrink-0 rounded border bg-bg/60 px-1.5 text-center font-mono text-xs focus:border-accent focus:outline-none",
+        invalid ? "border-danger" : "border-border",
+      )}
+    />
   );
 }

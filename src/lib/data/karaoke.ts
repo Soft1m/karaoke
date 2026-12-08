@@ -20,6 +20,7 @@ export type KaraokeData = {
   lyrics: {
     lines: LyricLine[];
     offsetMs: number;
+    rate: number;
     status: string;
     sourceType: string;
     sourceTitle: string | null;
@@ -44,7 +45,7 @@ export async function getKaraokeData(performanceId: string, user: CurrentUser): 
 
   const { data: lyr } = await supabase
     .from("lyrics")
-    .select("id, offset_ms, lyrics_status, source_type, source_title, source_duration_ms, synchronization_level")
+    .select("id, offset_ms, lyrics_status, source_type, source_title, source_duration_ms, rate, synchronization_level")
     .eq("performance_id", performanceId)
     .maybeSingle();
 
@@ -66,6 +67,7 @@ export async function getKaraokeData(performanceId: string, user: CurrentUser): 
     lyrics = {
       lines: finalizeTimings(lines),
       offsetMs: lyr.offset_ms,
+      rate: Number(lyr.rate) || 1,
       status: lyr.lyrics_status,
       sourceType: lyr.source_type,
       sourceTitle: lyr.source_title,

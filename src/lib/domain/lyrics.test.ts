@@ -119,3 +119,37 @@ describe("word fill and matching", () => {
     expect(syncTargetLine(lines, 25000)).toBe(2);
   });
 });
+
+import { lyricsTime, parseTimeInput, solveTiming } from "./lyrics";
+
+describe("timing solver", () => {
+  it("one anchor sets the offset and keeps the rate", () => {
+    const r = solveTiming([{ trackMs: 12_000, lyricMs: 500 }]);
+    expect(r).toEqual({ rate: 1, offsetMs: -11_500 });
+    expect(lyricsTime(12_000, r.offsetMs, r.rate)).toBe(500);
+  });
+
+  it("two anchors fix steady drift (track 5% slower than the lyrics' recording)", () => {
+    // lyrics lines at 10 s and 110 s; in this track they are heard at 12 s and 117 s
+    const r = solveTiming([
+      { trackMs: 12_000, lyricMs: 10_000 },
+      { trackMs: 117_000, lyricMs: 110_000 },
+    ]);
+    expect(r.rate).toBeCloseTo(100 / 105, 4);
+    expect(lyricsTime(12_000, r.offsetMs, r.rate)).toBeCloseTo(10_000, -1);
+    expect(lyricsTime(117_000, r.offsetMs, r.rate)).toBeCloseTo(110_000, -1);
+  });
+
+  it("ignores anchors too close together and clamps extreme rates", () => {
+    expect(solveTiming([{ trackMs: 1000, lyricMs: 0 }, { trackMs: 5000, lyricMs: 4000 }], 1).rate).toBe(1);
+    expect(solveTiming([{ trackMs: 0, lyricMs: 0 }, { trackMs: 20_000, lyricMs: 60_000 }]).rate).toBe(1.25);
+  });
+
+  it("parses typed times", () => {
+    expect(parseTimeInput("01:23.45")).toBe(83_450);
+    expect(parseTimeInput("1:05")).toBe(65_000);
+    expect(parseTimeInput("83,4")).toBe(83_400);
+    expect(parseTimeInput("1:75")).toBeNull();
+    expect(parseTimeInput("abc")).toBeNull();
+  });
+});

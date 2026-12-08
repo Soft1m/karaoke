@@ -5,7 +5,8 @@ import { submitWith } from "@/components/ui/use-form-submit";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { format } from "@/lib/i18n/config";
 import { PARTICIPANT_LIMITS, PERFORMANCE_TYPES, type PerformanceType } from "@/lib/domain/application";
-import { saveApplication, searchMembers, type ApplicationFormState, type MemberOption } from "./actions";
+import { saveApplication, searchKaraokeTracks, searchMembers, type ApplicationFormState, type MemberOption } from "./actions";
+import { TrackSearch } from "@/components/karaoke/track-search";
 
 type Participant = { user_id: string | null; display_name: string };
 
@@ -33,6 +34,11 @@ export function ApplicationForm({
   const [state, action, pending] = useActionState<ApplicationFormState, FormData>(saveApplication, { status: "idle" });
   const [type, setType] = useState<PerformanceType>(initial.performance_type);
   const [participants, setParticipants] = useState<Participant[]>(initial.participants);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [picked, setPicked] = useState<{ title: string; hasLyrics: boolean } | null>(null);
+  const songRef = useRef<HTMLInputElement>(null);
+  const artistRef = useRef<HTMLInputElement>(null);
+  const urlRef = useRef<HTMLInputElement>(null);
   const errors = state.status === "error" ? state.errors : {};
   const limits = PARTICIPANT_LIMITS[type];
 
@@ -54,6 +60,7 @@ export function ApplicationForm({
       <input type="hidden" name="event_id" value={eventId} />
       <input type="hidden" name="performance_type" value={type} />
       <input type="hidden" name="participants" value={JSON.stringify(participants)} />
+      <input type="hidden" name="video_has_lyrics" value={picked?.hasLyrics ? "1" : ""} />
 
       <Card className="space-y-5">
         <fieldset>
@@ -79,14 +86,15 @@ export function ApplicationForm({
 
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label={a.songTitle} htmlFor="song_title" error={msg(errors.song_title)}>
-            <Input id="song_title" name="song_title" required maxLength={200} defaultValue={initial.song_title} aria-invalid={!!errors.song_title} />
+            <Input ref={songRef} id="song_title" name="song_title" required maxLength={200} defaultValue={initial.song_title} aria-invalid={!!errors.song_title} />
           </Field>
           <Field label={a.artist} htmlFor="artist" error={msg(errors.artist)}>
-            <Input id="artist" name="artist" required maxLength={200} defaultValue={initial.artist} aria-invalid={!!errors.artist} />
+            <Input ref={artistRef} id="artist" name="artist" required maxLength={200} defaultValue={initial.artist} aria-invalid={!!errors.artist} />
           </Field>
         </div>
         <Field label={a.trackUrl} htmlFor="track_url" hint={a.trackUrlHint} error={msg(errors.track_url)}>
           <Input
+            ref={urlRef}
             id="track_url"
             name="track_url"
             type="url"
@@ -95,8 +103,32 @@ export function ApplicationForm({
             placeholder="https://www.youtube.com/watch?v=…"
             defaultValue={initial.track_url}
             aria-invalid={!!errors.track_url}
+            onChange={() => setPicked(null)}
           />
         </Field>
+        <div className="space-y-2">
+          <button type="button" className="text-sm text-accent hover:underline" onClick={() => setSearchOpen((o) => !o)}>
+            {t.trackSearch.open}
+          </button>
+          {picked && (
+            <p className="text-sm text-success">
+              ✓ {t.trackSearch.picked}: {picked.title}
+            </p>
+          )}
+          {searchOpen && (
+            <TrackSearch
+              loader={searchKaraokeTracks}
+              defaultQuery={[artistRef.current?.value, songRef.current?.value].filter(Boolean).join(" ")}
+              autoSearch={!!(songRef.current?.value || artistRef.current?.value)}
+              t={t.trackSearch}
+              onPick={(v) => {
+                if (urlRef.current) urlRef.current.value = v.url;
+                setPicked({ title: v.title, hasLyrics: v.hasLyrics });
+                setSearchOpen(false);
+              }}
+            />
+          )}
+        </div>
       </Card>
 
       {type !== "solo" && (
