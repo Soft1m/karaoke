@@ -13,7 +13,12 @@ export async function SiteHeader() {
     { href: "/", label: t.nav.event },
     { href: "/queue", label: t.nav.queue },
     { href: "/leaderboard", label: t.nav.leaderboard },
-    ...(current ? [{ href: "/me/application", label: t.application.title }] : []),
+    ...(current
+      ? [
+          { href: "/me/application", label: t.application.title },
+          { href: "/me/votes", label: t.myVotes.nav },
+        ]
+      : []),
     ...(current?.isAdmin ? [{ href: "/admin", label: t.nav.admin }] : []),
   ];
 
@@ -25,7 +30,7 @@ export async function SiteHeader() {
           <span className="text-gradient text-lg">Karaoke Night</span>
         </Link>
 
-        <nav aria-label="Main" className="ml-4 hidden items-center gap-1 md:flex">
+        <nav aria-label="Main" className="ml-4 hidden items-center gap-1 lg:flex">
           {links.map((l) => (
             <Link
               key={l.href}
@@ -40,7 +45,7 @@ export async function SiteHeader() {
         <div className="ml-auto flex items-center gap-2">
           <LocaleSwitcher locale={locale} label={t.nav.language} />
           {current ? (
-            <div className="hidden items-center gap-2 md:flex">
+            <div className="hidden items-center gap-2 lg:flex">
               <Link
                 href="/me/profile"
                 className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-surface-2"
@@ -55,7 +60,7 @@ export async function SiteHeader() {
               </form>
             </div>
           ) : (
-            <ButtonLink href="/login" size="sm" className="hidden md:inline-flex">
+            <ButtonLink href="/login" size="sm" className="hidden lg:inline-flex">
               {t.nav.login}
             </ButtonLink>
           )}

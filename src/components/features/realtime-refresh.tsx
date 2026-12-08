@@ -25,6 +25,7 @@ export function RealtimeRefresh({ eventId }: { eventId: string }) {
       .on("postgres_changes", { event: "*", schema: "public", table: "performances", filter: `event_id=eq.${eventId}` }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "events", filter: `id=eq.${eventId}` }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "performance_participants" }, refresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "leaderboard_positions", filter: `event_id=eq.${eventId}` }, refresh)
       .subscribe((status) => {
         if (status === "SUBSCRIBED" && wasDisconnected) refresh(); // catch up after reconnect
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") wasDisconnected = true;
