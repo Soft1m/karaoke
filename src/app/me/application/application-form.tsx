@@ -156,7 +156,7 @@ export function ApplicationForm({
   );
 }
 
-function ParticipantPicker({
+export function ParticipantPicker({
   t,
   exclude,
   onAdd,

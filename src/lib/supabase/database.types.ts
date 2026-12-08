@@ -496,6 +496,24 @@ export type Database = {
       advance_queue: { Args: { p_event_id: string }; Returns: undefined }
       reorder_queue: { Args: { p_event_id: string; p_ids: string[] }; Returns: undefined }
       admin_remove_performance: { Args: { p_performance_id: string }; Returns: undefined }
+      admin_delete_user: { Args: { p_user_id: string }; Returns: undefined }
+      admin_save_performance: {
+        Args: {
+          p_id: string | null
+          p_event_id: string
+          p_owner_user_id: string | null
+          p_owner_display_name: string | null
+          p_performance_type: Database["public"]["Enums"]["performance_type"]
+          p_song_title: string
+          p_artist: string
+          p_track_url: string
+          p_source_platform: string
+          p_additional_notes: string | null
+          p_application_status: Database["public"]["Enums"]["application_status"]
+          p_participants?: Json
+        }
+        Returns: string
+      }
       cast_vote: { Args: { p_performance_id: string; p_rating: number }; Returns: undefined }
       set_voting_open: { Args: { p_event_id: string; p_open: boolean }; Returns: undefined }
       admin_delete_vote: { Args: { p_vote_id: string }; Returns: undefined }
