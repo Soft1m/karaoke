@@ -19,7 +19,7 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
     supabase.from("profile_contacts").select("contact_information, is_public").eq("user_id", id).maybeSingle(),
     supabase
       .from("performances")
-      .select("id, song_title, artist, application_status, events(name)")
+      .select("id, song_title, artist, application_status, events!performances_event_id_fkey(name)")
       .eq("owner_user_id", id)
       .order("created_at", { ascending: false }),
     supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "admin").eq("status", "active"),

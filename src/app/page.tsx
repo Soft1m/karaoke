@@ -15,7 +15,7 @@ export default async function HomePage() {
     ? await Promise.all([
         getQueue(event.id),
         current && votingOpen ? getMyVotes(event.id, current.id) : Promise.resolve({} as Record<string, number>),
-        getPublicLeaderboard(event.id),
+        current?.isAdmin ? getPublicLeaderboard(event.id) : Promise.resolve([]),
       ])
     : [[], {} as Record<string, number>, []];
   const dateFmt = new Intl.DateTimeFormat(locale === "uk" ? "uk-UA" : "en-GB", { dateStyle: "full", timeStyle: "short" });
