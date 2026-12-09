@@ -28,6 +28,7 @@ import { useManualClock, useYouTubePlayer } from "./youtube";
 import { LyricsView } from "./lyrics-view";
 import { LinesEditor } from "./lines-editor";
 import { SongPicker } from "./song-picker";
+import { GoLive } from "@/components/live/go-live";
 
 const OFFSET_LIMIT = 300_000;
 const mmss = (ms: number) => formatTime(ms).slice(0, 5);
@@ -140,6 +141,8 @@ export function KaraokeStage(props: Props) {
   }, [clock]);
 
   const playing = videoId && yt.status !== "error" ? yt.status === "playing" || yt.status === "buffering" : manual.running;
+  const playingRef = useRef(playing);
+  playingRef.current = !!playing;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.code !== "Space" || (e.target as HTMLElement)?.closest("input, textarea, button, [role=radio]")) return;
@@ -286,6 +289,8 @@ export function KaraokeStage(props: Props) {
           ⚙ {s.settings}
         </Button>
       </div>
+
+      <GoLive performanceId={performanceId} getLyricMs={getMs} isPlaying={() => playingRef.current} t={t.live} />
 
       {/* ── Settings drawer ──────────────────────────────────────────── */}
       {panel === "settings" && (
