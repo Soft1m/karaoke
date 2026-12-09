@@ -91,7 +91,7 @@ reset role;
 
 set local role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000a');
-insert into _results select 'admin sees positions', count(*) = 2 from public.leaderboard_positions;
+insert into _results select 'admin sees positions', count(*) = 2 from public.leaderboard_positions where event_id = '10000000-0000-0000-0000-000000000001';
 insert into _results select 'admin sees all votes', count(*) = 4 from public.votes;
 select public.admin_delete_vote((select id from public.votes where voter_user_id = '00000000-0000-0000-0000-00000000000e' and performance_id = '20000000-0000-0000-0000-00000000000b'));
 insert into _results select 'admin vote delete recalculates', vote_count = 1 from public.performance_scores where performance_id = '20000000-0000-0000-0000-00000000000b';
