@@ -175,6 +175,23 @@ export function KaraokeStage(props: Props) {
     });
   };
 
+  const [bigVideo, setBigVideo] = useState(false);
+  const [volume, setVolumeState] = useState(100);
+  const lastVolume = useRef(100);
+  const playerUsable = yt.status !== "loading" && yt.status !== "error";
+  const volumeRef = useRef(volume);
+  volumeRef.current = volume;
+  // Keep the chosen volume when the player is (re)created, e.g. after switching With voice ⇄ Minus.
+  useEffect(() => {
+    if (playerUsable) yt.setVolume(volumeRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the player becomes usable
+  }, [playerUsable, videoId]);
+  const changeVolume = (v: number) => {
+    if (v > 0) lastVolume.current = v;
+    setVolumeState(v);
+    yt.setVolume(v);
+  };
+
   const showOurLyrics = !minusVideoShowsLyrics;
   const embedBlocked = yt.status === "error" && [100, 101, 150].includes(yt.errorCode ?? 0);
   const noVersions = !singerId && !getYouTubeVideoId(props.trackUrl);
@@ -229,6 +246,34 @@ export function KaraokeStage(props: Props) {
         <span ref={timeRef} className="font-mono text-xs text-muted">
           00:00
         </span>
+        {videoId && (
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              aria-label={s.volume}
+              title={s.volume}
+              onClick={() => changeVolume(volume > 0 ? 0 : lastVolume.current || 100)}
+              className="h-9 w-9 rounded-md text-base hover:bg-surface-2"
+            >
+              {volume === 0 ? "🔇" : volume < 50 ? "🔉" : "🔊"}
+            </button>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={volume}
+              aria-label={s.volume}
+              onChange={(e) => changeVolume(Number(e.target.value))}
+              className="w-20 accent-[var(--color-accent)] sm:w-28"
+            />
+          </div>
+        )}
+        {videoId && showOurLyrics && (
+          <Button size="sm" variant="ghost" aria-label={s.bigVideo} title={s.bigVideo} onClick={() => setBigVideo((b) => !b)}>
+            {bigVideo ? "⤡" : "⤢"}
+          </Button>
+        )}
         <Button
           size="sm"
           variant="ghost"
@@ -355,7 +400,7 @@ export function KaraokeStage(props: Props) {
       )}
 
       {/* ── Stage ────────────────────────────────────────────────────── */}
-      <div className={cn("grid gap-3", showOurLyrics && "lg:grid-cols-[1fr_20rem]")}>
+      <div className={cn("grid gap-3", showOurLyrics && (bigVideo ? "lg:grid-cols-[1fr_1fr]" : "lg:grid-cols-[1fr_26rem]"))}>
         {showOurLyrics && (
           <div className="order-2 min-h-[60vh] rounded-lg border border-accent/30 bg-[radial-gradient(ellipse_at_center,rgb(109_108_247/0.12),transparent_70%)] lg:order-1 lg:min-h-[72vh]">
             {editing ? (

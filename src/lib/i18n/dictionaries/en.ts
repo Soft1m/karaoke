@@ -489,6 +489,8 @@ export const en = {
     preview: "Preview",
   },
   stage: {
+    volume: "Volume",
+    bigVideo: "Bigger / smaller video",
     modeSinger: "🎤 With voice",
     modeMinus: "🎵 Minus",
     modeSingerHint: "Original recording with the singer's voice — lyrics match exactly.",

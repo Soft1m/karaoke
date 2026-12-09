@@ -491,6 +491,8 @@ export const uk: Dictionary = {
     preview: "Переглянути",
   },
   stage: {
+    volume: "Гучність",
+    bigVideo: "Більше / менше відео",
     modeSinger: "🎤 З голосом",
     modeMinus: "🎵 Мінус",
     modeSingerHint: "Оригінальний запис із голосом виконавця — текст збігається точно.",

@@ -4,6 +4,11 @@ import { useEffect, useRef, useState } from "react";
 /* Minimal typings for the YouTube IFrame Player API (https://developers.google.com/youtube/iframe_api_reference) */
 type YTPlayer = {
   playVideo(): void;
+  setVolume(v: number): void;
+  getVolume(): number;
+  mute(): void;
+  unMute(): void;
+  isMuted(): boolean;
   pauseVideo(): void;
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   getCurrentTime(): number;
@@ -173,7 +178,18 @@ export function useYouTubePlayer(mountRef: React.RefObject<HTMLDivElement | null
     durationMs: () => safe(() => ready()?.getDuration() ?? 0, 0) * 1000,
   };
 
-  return { status, errorCode, duration, clock };
+  const setVolume = (v: number) =>
+    safe(() => {
+      const p = ready();
+      if (!p) return;
+      const vol = Math.max(0, Math.min(100, Math.round(v)));
+      p.setVolume(vol);
+      if (vol === 0) p.mute();
+      else if (p.isMuted()) p.unMute();
+    }, undefined);
+  const getVolume = () => safe(() => (ready()?.isMuted() ? 0 : (ready()?.getVolume() ?? 100)), 100);
+
+  return { status, errorCode, duration, clock, setVolume, getVolume };
 }
 
 /** Fallback when there is no embeddable video: a plain stopwatch. */
