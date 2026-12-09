@@ -66,7 +66,13 @@ export default async function AdminApplicationPage({
       <Link href="/admin/applications" className="text-sm text-muted hover:text-text">
         {x.back}
       </Link>
-      <PageHeader title={initial.id ? x.editTitle : x.newTitle} />
+      <PageHeader title={initial.id ? x.editTitle : x.newTitle}>
+        {initial.id && (
+          <Link href={`/karaoke/${initial.id}`} className="text-sm text-accent hover:underline">
+            {t.karaoke.open} →
+          </Link>
+        )}
+      </PageHeader>
       <AdminApplicationForm initial={initial} t={t} />
     </div>
   );

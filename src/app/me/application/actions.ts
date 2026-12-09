@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { mapApplicationDbError, parseApplication, type ApplicationErrors } from "@/lib/domain/application";
+import { applyVersion } from "@/lib/karaoke/apply";
 
 export type ApplicationFormState =
   | { status: "idle" }
@@ -28,7 +29,7 @@ export async function saveApplication(_prev: ApplicationFormState, formData: For
 
   const v = parsed.data;
   const supabase = await createClient();
-  const { error } = await supabase.rpc("save_my_application", {
+  const { data: perfId, error } = await supabase.rpc("save_my_application", {
     p_event_id: v.event_id,
     p_performance_type: v.performance_type,
     p_song_title: v.song_title,
@@ -44,6 +45,15 @@ export async function saveApplication(_prev: ApplicationFormState, formData: For
       status: "error",
       errors: key === "participants" ? { participants: `participants:${v.performance_type}` } : { form: key },
     };
+  }
+
+  // Song versions picked in the SongPicker: original recording + its synced lyrics, karaoke video
+  if (perfId) {
+    const originalUrl = String(formData.get("original_url") ?? "") || null;
+    const lrclibId = Number(formData.get("lrclib_id")) || null;
+    const minusHasLyrics = formData.get("video_has_lyrics") === "1";
+    if (originalUrl || lrclibId) await applyVersion(supabase, perfId, { originalUrl, lrclibId });
+    await supabase.rpc("set_video_has_lyrics", { p_performance_id: perfId, p_value: minusHasLyrics });
   }
 
   revalidatePath("/", "layout");

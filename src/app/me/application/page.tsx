@@ -5,7 +5,7 @@ import { getActiveEvent } from "@/lib/data/events";
 import { getQueue } from "@/lib/data/queue";
 import { createClient } from "@/lib/supabase/server";
 import { format } from "@/lib/i18n/config";
-import { Badge, Card, PageHeader } from "@/components/ui";
+import { Badge, ButtonLink, Card, PageHeader } from "@/components/ui";
 import { ApplicationForm, type ApplicationInitial } from "./application-form";
 import { CancelApplicationButton } from "./cancel-button";
 
@@ -80,6 +80,11 @@ export default async function MyApplicationPage() {
           </Badge>
           {mine.application_status === "approved" && <Badge tone="violet">{t.queueStatus[mine.queue_status]}</Badge>}
           {position && <span className="text-sm">{format(a.yourPosition, { n: position })}</span>}
+          {mine.application_status === "approved" && (
+            <ButtonLink href={`/karaoke/${mine.id}`} size="sm" className="ml-auto">
+              {t.karaoke.open}
+            </ButtonLink>
+          )}
         </Card>
       )}
 
