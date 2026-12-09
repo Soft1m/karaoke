@@ -8,7 +8,6 @@ export type AdminScoreRow = {
   participants: string[];
   song_title: string;
   artist: string;
-  average_rating: number;
   vote_count: number;
   total_points: number;
   votes: { id: string; rating: number; voter: string | null; updated_at: string }[];
@@ -46,7 +45,6 @@ export async function getAdminScores(eventId: string): Promise<AdminScoreRow[]> 
         participants: p.performance_participants.map((x) => x.display_name),
         song_title: p.song_title,
         artist: p.artist,
-        average_rating: Number(s?.average_rating ?? 0),
         vote_count: s?.vote_count ?? 0,
         total_points: s?.total_points ?? 0,
         votes: (votes ?? [])

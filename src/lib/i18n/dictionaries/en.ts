@@ -285,7 +285,6 @@ export const en = {
     reset: "Reset all votes",
     resetConfirm: "Click again to delete ALL votes",
     confirm: "Click again to confirm",
-    average: "Average",
     votes: "Votes",
     total: "Total",
     showVotes: "Show votes",

@@ -287,7 +287,6 @@ export const uk: Dictionary = {
     reset: "Скинути всі голоси",
     resetConfirm: "Натисніть ще раз, щоб видалити ВСІ голоси",
     confirm: "Натисніть ще раз для підтвердження",
-    average: "Середня",
     votes: "Голосів",
     total: "Сума",
     showVotes: "Показати голоси",

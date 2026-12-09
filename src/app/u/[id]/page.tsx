@@ -19,7 +19,7 @@ async function loadProfile(id: string) {
     supabase.from("profile_contacts").select("contact_information").eq("user_id", id).maybeSingle(),
     supabase
       .from("performances")
-      .select("id, song_title, artist, performance_type, events(name, starts_at)")
+      .select("id, song_title, artist, performance_type, events!performances_event_id_fkey(name, starts_at)")
       .eq("owner_user_id", id)
       .eq("application_status", "approved")
       .order("created_at", { ascending: false })
