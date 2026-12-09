@@ -12,14 +12,18 @@ export async function SiteHeader() {
   const links = [
     { href: "/", label: t.nav.event },
     { href: "/queue", label: t.nav.queue },
-    { href: "/leaderboard", label: t.nav.leaderboard },
     ...(current
       ? [
           { href: "/me/application", label: t.application.title },
           { href: "/me/votes", label: t.myVotes.nav },
         ]
       : []),
-    ...(current?.isAdmin ? [{ href: "/admin", label: t.nav.admin }] : []),
+    ...(current?.isAdmin
+      ? [
+          { href: "/leaderboard", label: t.nav.leaderboard },
+          { href: "/admin", label: t.nav.admin },
+        ]
+      : []),
   ];
 
   return (

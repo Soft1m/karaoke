@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getDictionary } from "@/lib/i18n/server";
 import { getActiveEvent } from "@/lib/data/events";
+import { requireAdmin } from "@/lib/data/session";
 import { getPublicLeaderboard } from "@/lib/data/votes";
 import { Avatar, Badge, Card, PageHeader } from "@/components/ui";
 import { LeaderboardList } from "@/components/features/leaderboard-list";
@@ -12,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function LeaderboardPage() {
-  const [{ t }, event] = await Promise.all([getDictionary(), getActiveEvent()]);
+  const [{ t }, event] = await Promise.all([getDictionary(), getActiveEvent(), requireAdmin()]);
   if (!event) {
     return (
       <div>
@@ -63,7 +64,6 @@ export default async function LeaderboardPage() {
       ) : (
         <LeaderboardList rows={rows} t={t} final={final} />
       )}
-      <p className="text-center text-sm text-muted">{t.leaderboard.hiddenScores}</p>
     </div>
   );
 }

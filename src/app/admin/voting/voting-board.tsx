@@ -110,7 +110,6 @@ export function VotingBoard({
               <tr>
                 <th className="px-3 py-3">#</th>
                 <th className="px-3 py-3">{t.leaderboard.performer}</th>
-                <th className="px-3 py-3 text-right">{v.average}</th>
                 <th className="px-3 py-3 text-right">{v.votes}</th>
                 <th className="px-3 py-3 text-right">{v.total}</th>
                 <th className="px-3 py-3" />
@@ -130,7 +129,6 @@ export function VotingBoard({
                         {r.song_title} — {r.artist}
                       </p>
                     </td>
-                    <td className="px-3 py-3 text-right font-mono">{r.average_rating.toFixed(2)}</td>
                     <td className="px-3 py-3 text-right font-mono">{r.vote_count}</td>
                     <td className="px-3 py-3 text-right font-mono text-base font-semibold text-accent">{r.total_points}</td>
                     <td className="px-3 py-3 text-right">
