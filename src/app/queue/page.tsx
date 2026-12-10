@@ -7,6 +7,7 @@ import { getMyVotes } from "@/lib/data/votes";
 import { Card, PageHeader } from "@/components/ui";
 import { QueueSections } from "@/components/features/queue-sections";
 import { RealtimeRefresh } from "@/components/features/realtime-refresh";
+import { YourTurnBanner } from "@/components/features/your-turn-banner";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getDictionary();
@@ -34,6 +35,9 @@ export default async function QueuePage() {
       <PageHeader title={t.queue.title}>
         <span className="text-sm text-muted">{event.name}</span>
       </PageHeader>
+      <div className="mb-6">
+        <YourTurnBanner items={items} userId={current?.id} t={t} />
+      </div>
       <QueueSections
         items={items}
         t={t}

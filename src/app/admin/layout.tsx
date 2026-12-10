@@ -15,6 +15,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           { href: "/admin", label: t.adminNav.dashboard },
           { href: "/admin/event", label: t.adminNav.event },
           { href: "/admin/queue", label: t.adminNav.queue },
+          { href: "/admin/stage", label: t.adminNav.stage },
           { href: "/admin/applications", label: t.adminNav.applications },
           { href: "/admin/voting", label: t.adminNav.voting },
           { href: "/admin/media", label: t.adminNav.media },

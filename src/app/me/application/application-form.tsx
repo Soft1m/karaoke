@@ -6,6 +6,7 @@ import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { format } from "@/lib/i18n/config";
 import { PARTICIPANT_LIMITS, PERFORMANCE_TYPES, type PerformanceType } from "@/lib/domain/application";
 import { saveApplication, searchMembers, type ApplicationFormState, type MemberOption } from "./actions";
+import { SongPicker, type SongSelection } from "@/components/karaoke/song-picker";
 
 type Participant = { user_id: string | null; display_name: string };
 
@@ -33,6 +34,10 @@ export function ApplicationForm({
   const [state, action, pending] = useActionState<ApplicationFormState, FormData>(saveApplication, { status: "idle" });
   const [type, setType] = useState<PerformanceType>(initial.performance_type);
   const [participants, setParticipants] = useState<Participant[]>(initial.participants);
+  const [selection, setSelection] = useState<SongSelection | null>(null);
+  const songRef = useRef<HTMLInputElement>(null);
+  const artistRef = useRef<HTMLInputElement>(null);
+  const urlRef = useRef<HTMLInputElement>(null);
   const errors = state.status === "error" ? state.errors : {};
   const limits = PARTICIPANT_LIMITS[type];
 
@@ -54,6 +59,9 @@ export function ApplicationForm({
       <input type="hidden" name="event_id" value={eventId} />
       <input type="hidden" name="performance_type" value={type} />
       <input type="hidden" name="participants" value={JSON.stringify(participants)} />
+      <input type="hidden" name="video_has_lyrics" value={selection?.minus ? "1" : ""} />
+      <input type="hidden" name="original_url" value={selection?.original?.url ?? ""} />
+      <input type="hidden" name="lrclib_id" value={selection?.lrclibId ?? ""} />
 
       <Card className="space-y-5">
         <fieldset>
@@ -79,14 +87,15 @@ export function ApplicationForm({
 
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label={a.songTitle} htmlFor="song_title" error={msg(errors.song_title)}>
-            <Input id="song_title" name="song_title" required maxLength={200} defaultValue={initial.song_title} aria-invalid={!!errors.song_title} />
+            <Input ref={songRef} id="song_title" name="song_title" required maxLength={200} defaultValue={initial.song_title} aria-invalid={!!errors.song_title} />
           </Field>
           <Field label={a.artist} htmlFor="artist" error={msg(errors.artist)}>
-            <Input id="artist" name="artist" required maxLength={200} defaultValue={initial.artist} aria-invalid={!!errors.artist} />
+            <Input ref={artistRef} id="artist" name="artist" required maxLength={200} defaultValue={initial.artist} aria-invalid={!!errors.artist} />
           </Field>
         </div>
         <Field label={a.trackUrl} htmlFor="track_url" hint={a.trackUrlHint} error={msg(errors.track_url)}>
           <Input
+            ref={urlRef}
             id="track_url"
             name="track_url"
             type="url"
@@ -97,6 +106,15 @@ export function ApplicationForm({
             aria-invalid={!!errors.track_url}
           />
         </Field>
+        <SongPicker
+          t={t.songPicker}
+          getQuery={() => ({ artist: artistRef.current?.value ?? "", title: songRef.current?.value ?? "" })}
+          onSelect={(sel) => {
+            setSelection(sel);
+            const main = sel.minus ?? sel.original;
+            if (main && urlRef.current) urlRef.current.value = main.url;
+          }}
+        />
       </Card>
 
       {type !== "solo" && (

@@ -63,3 +63,21 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Karaoke: each word of the active line fills left to right; --p is set per word by LyricsView.
+   Per-word fill keeps wrapped lines correct (the 2nd row never lights up early). */
+.karaoke-word {
+  --p: 0%;
+  background-image: linear-gradient(
+    90deg,
+    var(--color-accent) 0%,
+    var(--color-accent) var(--p),
+    rgb(238 242 248 / 0.95) var(--p),
+    rgb(238 242 248 / 0.95) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}

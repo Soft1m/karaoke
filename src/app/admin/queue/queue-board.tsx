@@ -189,6 +189,9 @@ function Row({
             {item.song_title} <span className="text-muted">— {item.artist}</span>{" "}
             <a href={item.track_url} target="_blank" rel="noopener noreferrer" className="whitespace-nowrap text-accent hover:underline">
               {q.openTrack} ↗
+            </a>{" "}
+            <a href={`/karaoke/${item.id}`} className="whitespace-nowrap text-accent-3 hover:underline">
+              🎤 {t.karaoke.title}
             </a>
           </p>
           {item.additional_notes && <p className="text-sm italic text-muted">“{item.additional_notes}”</p>}
