@@ -97,7 +97,8 @@ export function HostStage({ t, k }: { t: Dictionary["live"]; k: Dictionary["kara
   const [settings, setSettings] = useState<HostSettings>(DEFAULTS);
   const [lines, setLines] = useState<LyricLine[] | null>(null);
   const [info, setInfo] = useState<Pos | null>(null);
-  const [hasScreen, setHasScreen] = useState(false);
+  const [screenTrack, setScreenTrack] = useState<RemoteTrack | null>(null);
+  const hasScreen = !!screenTrack;
   const roomRef = useRef<Room | null>(null);
   const mixer = useRef<Mixer | null>(null);
   const audioBox = useRef<HTMLDivElement>(null);
@@ -143,8 +144,8 @@ export function HostStage({ t, k }: { t: Dictionary["live"]; k: Dictionary["kara
   const onSubscribed = (track: RemoteTrack, pub: RemoteTrackPublication, room: Room) => {
     const m = mixer.current;
     if (track.kind === Track.Kind.Video) {
-      if (videoRef.current) track.attach(videoRef.current);
-      setHasScreen(true);
+      // The <video> may not be mounted yet (tracks arrive while connecting) — attached in an effect below.
+      setScreenTrack(track);
     } else if (m) {
       // Chrome only feeds remote WebRTC audio into Web Audio while it's attached to a media element.
       const el = track.attach();
@@ -161,7 +162,7 @@ export function HostStage({ t, k }: { t: Dictionary["live"]; k: Dictionary["kara
   const onUnsubscribed = (track: RemoteTrack, pub: RemoteTrackPublication, room: Room) => {
     if (track.kind === Track.Kind.Video) {
       track.detach();
-      setHasScreen(false);
+      setScreenTrack((cur) => (cur === track ? null : cur));
     } else {
       const s = mixer.current?.sources.get(pub.trackSid);
       if (s) {
@@ -233,7 +234,7 @@ export function HostStage({ t, k }: { t: Dictionary["live"]; k: Dictionary["kara
     setLive([]);
     setLines(null);
     setInfo(null);
-    setHasScreen(false);
+    setScreenTrack(null);
     lyricsFor.current = null;
     pos.current = null;
     setStatus("idle");
@@ -284,6 +285,17 @@ export function HostStage({ t, k }: { t: Dictionary["live"]; k: Dictionary["kara
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [status]);
+
+  // Attach the performer's picture once both the track and the <video> element exist
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!screenTrack || !el) return;
+    screenTrack.attach(el);
+    void el.play().catch(() => {});
+    return () => {
+      screenTrack.detach(el);
+    };
+  }, [screenTrack, status]);
 
   // Lyric clock: last reported position, run forward only while playing and reports keep coming
   const getMs = useCallback(() => {
@@ -384,6 +396,7 @@ export function HostStage({ t, k }: { t: Dictionary["live"]; k: Dictionary["kara
             {autoScreen && <span className="text-xs text-muted">{t.autoScreenNote}</span>}
           </div>
 
+          {settings.view === "screen" && !hasScreen && current && <Card className="text-center text-sm text-muted">{t.noScreen}</Card>}
           <div className={cn("relative overflow-hidden rounded-lg border border-border bg-black", !showScreen && "hidden")}>
             <video ref={videoRef} autoPlay playsInline muted className="aspect-video w-full object-contain" />
           </div>

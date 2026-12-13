@@ -521,6 +521,7 @@ export const en = {
     modeMinusVideo: "🎵 Minus (lyrics in video)",
     playing: "playing",
     paused: "paused / stopped",
+    noScreen: "The performer's screen isn't coming through yet. Ask them to stop and go live again.",
     lyricsDelay: "Lyrics delay (match to what you hear)",
     musicLevel: "Music",
     ownSettings: "These settings are yours and remembered in this browser; the host has their own.",
