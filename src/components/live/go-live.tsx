@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { AudioPresets, Room, RoomEvent, Track } from "livekit-client";
+import { AudioPresets, Room, Track } from "livekit-client";
 import { Button, cn } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { getPerformerLiveToken } from "@/app/live-actions";
@@ -10,48 +10,74 @@ type Rig = {
   room: Room;
   ctx: AudioContext;
   streams: MediaStream[];
-  trackDelay: DelayNode;
-  micGain: GainNode;
-  trackGain: GainNode;
-  micMeter: AnalyserNode;
-  outMeter: AnalyserNode;
+  musicDelay: DelayNode;
+  voiceGain: GainNode;
+  musicGain: GainNode;
+  voiceMeter: AnalyserNode;
+  musicMeter: AnalyserNode;
 };
 
 const RAW_AUDIO = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+const STORAGE_KEY = "karaoke.live.performer.v1";
 
 /** What the performer's screen reports to the host every 250 ms. */
 export type StageState = { lyricMs: number; playing: boolean; mode: "singer" | "minus"; videoHasLyrics: boolean; trackMs: number; durationMs: number };
-/** Mix settings, adjustable by the performer or remotely by the host. */
+/** Performer's own mix settings (remembered in this browser). */
 export type MixSettings = { micVol: number; trackVol: number; delayMs: number };
+
+const DEFAULTS: MixSettings = { micVol: 150, trackVol: 80, delayMs: -1 }; // -1 = use the auto-suggested delay
+
+function loadSettings(): MixSettings {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (raw) return { ...DEFAULTS, ...(JSON.parse(raw) as Partial<MixSettings>) };
+  } catch {
+    /* storage unavailable */
+  }
+  return DEFAULTS;
+}
+function saveSettings(s: MixSettings) {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
+  } catch {
+    /* storage unavailable */
+  }
+}
 
 /**
  * Performer side of the live stage.
- * Captures this tab's audio (the karaoke track) + the microphone, mixes them in the browser
- * and publishes ONE audio track. Voice and music travel together, so listeners hear them in sync.
- * Also sends the current lyric position so the host can show the lyrics.
+ * Captures this tab (the karaoke track + what's on screen) and the microphone and publishes
+ * three tracks: voice, music and the stage picture. Voice and music are captured on the same
+ * audio clock, so the host can mix them in sync with their OWN settings, independent of ours.
  */
 export function GoLive({
   performanceId,
   getState,
+  getCropElement,
   t,
 }: {
   performanceId: string;
   getState: () => StageState;
+  /** The part of the page to show to the host (video + lyrics). */
+  getCropElement?: () => HTMLElement | null;
   t: Dictionary["live"];
 }) {
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string | null>(null);
-  const [delayMs, setDelayMs] = useState(80);
-  const [micVol, setMicVol] = useState(150);
-  const [trackVol, setTrackVol] = useState(80);
+  const [settings, setSettings] = useState<MixSettings>(DEFAULTS);
   const rig = useRef<Rig | null>(null);
-  const micBar = useRef<HTMLDivElement>(null);
-  const outBar = useRef<HTMLDivElement>(null);
+  const voiceBar = useRef<HTMLDivElement>(null);
+  const musicBar = useRef<HTMLDivElement>(null);
   const getStateRef = useRef(getState);
   getStateRef.current = getState;
-  const settingsRef = useRef<MixSettings>({ micVol, trackVol, delayMs });
-  settingsRef.current = { micVol, trackVol, delayMs };
-  const [remoteNote, setRemoteNote] = useState(false);
+
+  useEffect(() => setSettings(loadSettings()), []);
+  const update = (patch: Partial<MixSettings>) =>
+    setSettings((s) => {
+      const next = { ...s, ...patch };
+      saveSettings(next);
+      return next;
+    });
 
   const stop = async () => {
     const r = rig.current;
@@ -71,9 +97,9 @@ export function GoLive({
       const tok = await getPerformerLiveToken(performanceId);
       if (!tok.ok) throw new Error(tok.error === "notConfigured" ? t.notConfigured : t.forbidden);
 
-      // 1) This tab's audio = the karaoke track. Chrome/Edge desktop only.
+      // 1) This tab: its sound is the karaoke track, its picture is what the host may show. Chrome/Edge desktop.
       const tab = await navigator.mediaDevices.getDisplayMedia({
-        video: true,
+        video: { frameRate: { ideal: 24, max: 30 }, width: { ideal: 1280 }, height: { ideal: 720 } },
         audio: { ...RAW_AUDIO, suppressLocalAudioPlayback: false },
         preferCurrentTab: true,
         selfBrowserSurface: "include",
@@ -83,96 +109,95 @@ export function GoLive({
       } as DisplayMediaStreamOptions);
       streams.push(tab);
       if (tab.getAudioTracks().length === 0) throw new Error(t.noTabAudio);
-      tab.getVideoTracks().forEach((v) => (v.enabled = false)); // we only need the sound
+      const video = tab.getVideoTracks()[0];
+      // Show only the stage (video + lyrics), not the whole page — Region Capture, Chrome only.
+      try {
+        const el = getCropElement?.();
+        const CT = (window as unknown as { CropTarget?: { fromElement(e: Element): Promise<unknown> } }).CropTarget;
+        if (el && CT && video && "cropTo" in video) await (video as unknown as { cropTo(c: unknown): Promise<void> }).cropTo(await CT.fromElement(el));
+      } catch {
+        /* whole tab is fine too */
+      }
+      if (video) video.contentHint = "detail";
 
-      // 2) Microphone, unprocessed (noise suppression would eat the singing).
+      // 2) Microphone, unprocessed by the browser (its noise suppression would eat the singing).
       const mic = await navigator.mediaDevices.getUserMedia({ audio: RAW_AUDIO });
       streams.push(mic);
 
-      // 3) Mix: track → delay → gain ─┐
-      //         mic           → gain ─┴→ one stereo output
+      // 3) Two chains on one AudioContext (one clock):
+      //    voice: mono → compressor → makeup → volume → limiter → voice track
+      //    music: delay (aligns it with the late voice) → volume → limiter → music track
       const ctx = new AudioContext({ latencyHint: "interactive" });
       await ctx.resume();
-      const out = ctx.createMediaStreamDestination();
-      out.channelCount = 2;
-      const trackSrc = ctx.createMediaStreamSource(new MediaStream(tab.getAudioTracks()));
-      const micSrc = ctx.createMediaStreamSource(mic);
-      // The singer hears the track after the output latency and their voice reaches us after the input
-      // latency, so the voice lags the captured track by roughly both. Delay the track to line them up.
+      const s = loadSettings();
       const suggested = Math.round(((ctx.outputLatency || 0.02) + (ctx.baseLatency || 0.01)) * 1000 + 40);
-      const trackDelay = ctx.createDelay(1);
-      trackDelay.delayTime.value = suggested / 1000;
-      const trackGain = ctx.createGain();
-      trackGain.gain.value = trackVol / 100;
-      // Voice chain: force mono (many USB mics put the voice in the left channel only) →
-      // compressor (evens out quiet and loud singing) → makeup gain → volume.
+      const delayMs = s.delayMs >= 0 ? s.delayMs : suggested;
+
+      const voiceOut = ctx.createMediaStreamDestination();
       const micMono = ctx.createGain();
       micMono.channelCount = 1;
       micMono.channelCountMode = "explicit";
       micMono.channelInterpretation = "speakers";
-      const micComp = ctx.createDynamicsCompressor();
-      micComp.threshold.value = -30;
-      micComp.knee.value = 10;
-      micComp.ratio.value = 4;
-      micComp.attack.value = 0.005;
-      micComp.release.value = 0.2;
-      const micMakeup = ctx.createGain();
-      micMakeup.gain.value = 2.5; // ≈ +8 dB after compression
-      const micGain = ctx.createGain();
-      micGain.gain.value = micVol / 100;
-      // Master limiter so a loud voice + loud music never clip
-      const limiter = ctx.createDynamicsCompressor();
-      limiter.threshold.value = -2;
-      limiter.knee.value = 0;
-      limiter.ratio.value = 20;
-      limiter.attack.value = 0.002;
-      limiter.release.value = 0.1;
-      limiter.connect(out);
-      const micMeter = ctx.createAnalyser();
-      const outMeter = ctx.createAnalyser();
-      trackSrc.connect(trackDelay).connect(trackGain).connect(limiter);
-      micSrc.connect(micMono).connect(micComp).connect(micMakeup).connect(micGain).connect(limiter);
-      micGain.connect(micMeter);
-      trackGain.connect(outMeter);
-      micGain.connect(outMeter);
-      setDelayMs(suggested);
-      settingsRef.current = { ...settingsRef.current, delayMs: suggested };
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -30;
+      comp.knee.value = 10;
+      comp.ratio.value = 4;
+      comp.attack.value = 0.005;
+      comp.release.value = 0.2;
+      const makeup = ctx.createGain();
+      makeup.gain.value = 2.5;
+      const voiceGain = ctx.createGain();
+      voiceGain.gain.value = s.micVol / 100;
+      const voiceLimiter = limiter(ctx);
+      const voiceMeter = ctx.createAnalyser();
+      ctx.createMediaStreamSource(mic).connect(micMono).connect(comp).connect(makeup).connect(voiceGain).connect(voiceLimiter).connect(voiceOut);
+      voiceLimiter.connect(voiceMeter);
 
-      // 4) Publish
+      const musicOut = ctx.createMediaStreamDestination();
+      musicOut.channelCount = 2;
+      const musicDelay = ctx.createDelay(1);
+      musicDelay.delayTime.value = delayMs / 1000;
+      const musicGain = ctx.createGain();
+      musicGain.gain.value = s.trackVol / 100;
+      const musicLimiter = limiter(ctx);
+      const musicMeter = ctx.createAnalyser();
+      ctx.createMediaStreamSource(new MediaStream(tab.getAudioTracks())).connect(musicDelay).connect(musicGain).connect(musicLimiter).connect(musicOut);
+      musicLimiter.connect(musicMeter);
+      update({ ...s, delayMs });
+
+      // 4) Publish voice, music and the picture
       const room = new Room({ adaptiveStream: false, dynacast: false });
-      // The host can adjust this mix remotely (for sound checks and the Discord demo).
-      room.on(RoomEvent.DataReceived, (payload, participant, _kind, topic) => {
-        if (topic !== "ctl" || !participant?.identity.startsWith("host:")) return;
-        try {
-          const m = JSON.parse(new TextDecoder().decode(payload)) as Partial<MixSettings> & { type?: string; performanceId?: string };
-          if (m.type !== "set" || m.performanceId !== performanceId) return;
-          const clamp = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : null);
-          const mv = clamp(m.micVol, 0, 400);
-          const tv = clamp(m.trackVol, 0, 150);
-          const dm = clamp(m.delayMs, 0, 500);
-          if (mv !== null) setMicVol(mv);
-          if (tv !== null) setTrackVol(tv);
-          if (dm !== null) setDelayMs(dm);
-          setRemoteNote(true);
-        } catch {
-          /* ignore malformed */
-        }
-      });
       await room.connect(tok.url, tok.token, { autoSubscribe: false });
-      await room.localParticipant.publishTrack(out.stream.getAudioTracks()[0], {
-        name: "karaoke-mix",
+      const lp = room.localParticipant;
+      await lp.publishTrack(voiceOut.stream.getAudioTracks()[0], {
+        name: "voice",
         source: Track.Source.Microphone,
+        audioPreset: AudioPresets.music,
+        dtx: false,
+        red: true,
+      });
+      await lp.publishTrack(musicOut.stream.getAudioTracks()[0], {
+        name: "music",
+        source: Track.Source.ScreenShareAudio,
         audioPreset: AudioPresets.musicHighQualityStereo,
         forceStereo: true,
         dtx: false,
         red: true,
       });
-      tab.getVideoTracks()[0]?.addEventListener("ended", () => void stop());
+      if (video) {
+        await lp.publishTrack(video, {
+          name: "stage",
+          source: Track.Source.ScreenShare,
+          simulcast: false,
+          videoEncoding: { maxBitrate: 1_500_000, maxFramerate: 24 },
+        });
+        video.addEventListener("ended", () => void stop());
+      }
 
-      rig.current = { room, ctx, streams, trackDelay, micGain, trackGain, micMeter, outMeter };
+      rig.current = { room, ctx, streams, musicDelay, voiceGain, musicGain, voiceMeter, musicMeter };
       setStatus("live");
     } catch (e) {
-      streams.forEach((s) => s.getTracks().forEach((tr) => tr.stop()));
+      streams.forEach((st) => st.getTracks().forEach((tr) => tr.stop()));
       const msg = e instanceof Error ? e.message : String(e);
       setError(/denied|NotAllowed/i.test(msg) ? t.permissionDenied : msg);
       setStatus("error");
@@ -181,16 +206,14 @@ export function GoLive({
 
   // Live controls
   useEffect(() => {
-    if (rig.current) rig.current.trackDelay.delayTime.value = delayMs / 1000;
-  }, [delayMs]);
-  useEffect(() => {
-    if (rig.current) rig.current.micGain.gain.value = micVol / 100;
-  }, [micVol]);
-  useEffect(() => {
-    if (rig.current) rig.current.trackGain.gain.value = trackVol / 100;
-  }, [trackVol]);
+    const r = rig.current;
+    if (!r) return;
+    if (settings.delayMs >= 0) r.musicDelay.delayTime.value = settings.delayMs / 1000;
+    r.voiceGain.gain.value = settings.micVol / 100;
+    r.musicGain.gain.value = settings.trackVol / 100;
+  }, [settings]);
 
-  // Meters + lyric position for the host
+  // Meters + stage state for the host
   useEffect(() => {
     if (status !== "live") return;
     const buf = new Float32Array(1024);
@@ -204,8 +227,8 @@ export function GoLive({
     const draw = () => {
       const r = rig.current;
       if (r) {
-        if (micBar.current) micBar.current.style.width = `${level(r.micMeter) * 100}%`;
-        if (outBar.current) outBar.current.style.width = `${level(r.outMeter) * 100}%`;
+        if (voiceBar.current) voiceBar.current.style.width = `${level(r.voiceMeter) * 100}%`;
+        if (musicBar.current) musicBar.current.style.width = `${level(r.musicMeter) * 100}%`;
       }
       raf = requestAnimationFrame(draw);
     };
@@ -230,7 +253,6 @@ export function GoLive({
           videoHasLyrics: st.videoHasLyrics,
           trackMs: Math.round(st.trackMs),
           durationMs: Math.round(st.durationMs),
-          settings: settingsRef.current,
         }),
       );
       r.room.localParticipant.publishData(payload, { reliable: false, topic: "pos" }).catch(() => {});
@@ -265,7 +287,6 @@ export function GoLive({
         )}
       </div>
       {error && <p className="text-xs text-danger">{error}</p>}
-      {status === "live" && remoteNote && <p className="text-xs text-muted">{t.remoteAdjusted}</p>}
       {status !== "live" && (
         <ol className="list-decimal space-y-0.5 pl-5 text-xs text-muted">
           <li>{t.step1}</li>
@@ -275,13 +296,14 @@ export function GoLive({
       )}
       {status === "live" && (
         <div className="grid gap-3 sm:grid-cols-2">
-          <Meter label={t.micLevel} barRef={micBar} />
-          <Meter label={t.outLevel} barRef={outBar} />
-          <Slider label={t.micVolume} value={micVol} min={0} max={400} step={10} onChange={setMicVol} suffix="%" />
-          <Slider label={t.trackVolume} value={trackVol} min={0} max={150} onChange={setTrackVol} suffix="%" />
+          <Meter label={t.micLevel} barRef={voiceBar} />
+          <Meter label={t.musicLevel} barRef={musicBar} />
+          <Slider label={t.micVolume} value={settings.micVol} min={0} max={400} step={10} onChange={(v) => update({ micVol: v })} suffix="%" />
+          <Slider label={t.trackVolume} value={settings.trackVol} min={0} max={150} onChange={(v) => update({ trackVol: v })} suffix="%" />
           <div className="sm:col-span-2">
-            <Slider label={t.syncDelay} value={delayMs} min={0} max={500} step={10} onChange={setDelayMs} suffix=" ms" />
+            <Slider label={t.syncDelay} value={Math.max(0, settings.delayMs)} min={0} max={500} step={10} onChange={(v) => update({ delayMs: v })} suffix=" ms" />
             <p className="mt-1 text-xs text-muted">{t.syncHint}</p>
+            <p className="mt-1 text-xs text-muted">{t.ownSettings}</p>
           </div>
         </div>
       )}
@@ -289,7 +311,17 @@ export function GoLive({
   );
 }
 
-function Meter({ label, barRef }: { label: string; barRef: React.RefObject<HTMLDivElement | null> }) {
+function limiter(ctx: AudioContext) {
+  const l = ctx.createDynamicsCompressor();
+  l.threshold.value = -2;
+  l.knee.value = 0;
+  l.ratio.value = 20;
+  l.attack.value = 0.002;
+  l.release.value = 0.1;
+  return l;
+}
+
+export function Meter({ label, barRef }: { label: string; barRef: React.RefObject<HTMLDivElement | null> }) {
   return (
     <div>
       <p className="mb-1 text-xs text-muted">{label}</p>
@@ -300,7 +332,7 @@ function Meter({ label, barRef }: { label: string; barRef: React.RefObject<HTMLD
   );
 }
 
-function Slider({
+export function Slider({
   label,
   value,
   min,

@@ -54,6 +54,7 @@ export function KaraokeStage(props: Props) {
   const s = t.stage;
   const router = useRouter();
   const stageRef = useRef<HTMLDivElement>(null);
+  const showRef = useRef<HTMLDivElement>(null);
   const mountRef = useRef<HTMLDivElement>(null);
 
   // --- Versions & mode -----------------------------------------------------------------------
@@ -302,6 +303,7 @@ export function KaraokeStage(props: Props) {
           trackMs: clock.getMs(),
           durationMs: clock.durationMs(),
         })}
+        getCropElement={() => showRef.current}
         t={t.live}
       />
 
@@ -418,7 +420,7 @@ export function KaraokeStage(props: Props) {
       )}
 
       {/* ── Stage ────────────────────────────────────────────────────── */}
-      <div className={cn("grid gap-3", showOurLyrics && (bigVideo ? "lg:grid-cols-[1fr_1fr]" : "lg:grid-cols-[1fr_26rem]"))}>
+      <div ref={showRef} className={cn("grid gap-3", showOurLyrics && (bigVideo ? "lg:grid-cols-[1fr_1fr]" : "lg:grid-cols-[1fr_26rem]"))}>
         {showOurLyrics && (
           <div className="order-2 min-h-[60vh] rounded-lg border border-accent/30 bg-[radial-gradient(ellipse_at_center,rgb(109_108_247/0.12),transparent_70%)] lg:order-1 lg:min-h-[72vh]">
             {editing ? (
