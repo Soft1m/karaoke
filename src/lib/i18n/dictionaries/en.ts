@@ -542,6 +542,13 @@ export const en = {
     gateClosed: "closed",
     gateThreshold: "Gate threshold",
     gateHint: "Stay silent: the gate should show “closed”. Sing: it should open. If room noise still gets through, move the threshold right; if quiet singing gets cut, move it left.",
+    nowSinging: "Now singing",
+    openOutput: "Stage window",
+    outputActive: "Stage window is on air",
+    outputActiveHint: "Sound and picture are playing in the stage window — this page is muted and works as the remote: your sliders control the window.",
+    outputTitle: "Stage window",
+    startOutput: "Start the stage",
+    outputHint: "Click once to start the picture and sound. Then share THIS window to Discord (Go Live) with sound on. Settings are controlled from the Stage page.",
   },
   stage: {
     volume: "Volume",

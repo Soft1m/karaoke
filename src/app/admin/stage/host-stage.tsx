@@ -39,6 +39,7 @@ type Mixer = {
 const STORAGE_KEY = "karaoke.live.host.v2"; // v2: absolute settings (performer sends unmixed audio)
 const DEFAULTS: HostSettings = { volume: 100, voiceVol: 100, musicVol: 80, syncMs: 80, lyricsDelay: 150, view: "auto" };
 const STALE_MS = 1500;
+const OUTPUT_CHANNEL = "karaoke-stage-output";
 const mmss = (ms: number) => {
   const s = Math.max(0, Math.floor(ms / 1000));
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
@@ -91,7 +92,7 @@ function buildMixer(): Mixer {
  * Host side: receives the performer's voice, music and stage picture and mixes them HERE with the
  * host's own settings. Share THIS tab with sound to Discord (Go Live) to broadcast the performance.
  */
-export function HostStage({ t, k }: { t: Dictionary["live"]; k: Dictionary["karaoke"] }) {
+export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]; k: Dictionary["karaoke"]; variant?: "control" | "output" }) {
   const [status, setStatus] = useState<"idle" | "connecting" | "connected" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
   const [live, setLive] = useState<Live[]>([]);
@@ -112,6 +113,55 @@ export function HostStage({ t, k }: { t: Dictionary["live"]; k: Dictionary["kara
   settingsRef.current = settings;
 
   useEffect(() => setSettings(loadSettings()), []);
+  // Settings changed in another window (the control page drives the output window)
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEY) setSettings(loadSettings());
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  // Output window ⇄ control page: while the output window plays, the control page stays silent
+  const [outputAlive, setOutputAlive] = useState(false);
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+    const ch = new BroadcastChannel(OUTPUT_CHANNEL);
+    if (variant === "output") {
+      if (status !== "connected") return () => ch.close();
+      const ping = () => ch.postMessage("alive");
+      const bye = () => ch.postMessage("closed");
+      ping();
+      const id = setInterval(ping, 1500);
+      window.addEventListener("pagehide", bye);
+      return () => {
+        clearInterval(id);
+        bye();
+        window.removeEventListener("pagehide", bye);
+        ch.close();
+      };
+    }
+    let last = 0;
+    ch.onmessage = (e) => {
+      if (e.data === "alive") {
+        last = performance.now();
+        setOutputAlive(true);
+      } else if (e.data === "closed") {
+        last = 0;
+        setOutputAlive(false);
+      }
+    };
+    const id = setInterval(() => {
+      if (last && performance.now() - last > 4000) {
+        last = 0;
+        setOutputAlive(false);
+      }
+    }, 1000);
+    return () => {
+      clearInterval(id);
+      ch.close();
+    };
+  }, [variant, status]);
   const update = (patch: Partial<HostSettings>) =>
     setSettings((s) => {
       const next = { ...s, ...patch };
@@ -127,13 +177,13 @@ export function HostStage({ t, k }: { t: Dictionary["live"]; k: Dictionary["kara
   useEffect(() => {
     const m = mixer.current;
     if (!m) return;
-    m.master.gain.value = settings.volume / 100;
+    m.master.gain.value = variant === "control" && outputAlive ? 0 : settings.volume / 100;
     m.voiceBus.gain.value = settings.voiceVol / 100;
     m.musicBus.gain.value = settings.musicVol / 100;
     // + : voice arrives late → hold the music back; − : music late → hold the voice back
     m.musicDelay.delayTime.value = Math.max(0, settings.syncMs) / 1000;
     m.voiceDelay.delayTime.value = Math.max(0, -settings.syncMs) / 1000;
-  }, [settings, status]);
+  }, [settings, status, outputAlive, variant]);
 
   const refreshLive = (room: Room) =>
     setLive(
@@ -319,6 +369,52 @@ export function HostStage({ t, k }: { t: Dictionary["live"]; k: Dictionary["kara
   const autoScreen = !!info && info.mode === "minus" && info.videoHasLyrics;
   const showScreen = hasScreen && (settings.view === "screen" || (settings.view === "auto" && (autoScreen || !lines?.length)));
 
+  const stageVisual = (fill: boolean) => (
+    <div
+      className={cn(
+        "relative overflow-hidden bg-black",
+        fill ? "h-full w-full" : "rounded-lg border border-border",
+        !showScreen && "bg-[radial-gradient(ellipse_at_center,rgb(109_108_247/0.14),transparent_70%)]",
+      )}
+    >
+      <video
+        ref={videoRef}
+        autoPlay
+        playsInline
+        muted
+        className={cn("w-full object-contain", fill ? "h-full" : "aspect-video", !showScreen && "hidden")}
+      />
+      {!showScreen &&
+        (lines?.length ? (
+          <LyricsView lines={lines} getMs={getMs} labels={{ getReady: k.getReady, end: k.end }} className={fill ? "h-full" : "h-[60vh]"} />
+        ) : (
+          <div className={cn("flex items-center justify-center px-6 text-center text-muted", fill ? "h-full text-xl" : "h-40 text-sm")}>
+            {current ? (settings.view === "screen" ? t.noScreen : t.noLyrics) : t.waiting}
+          </div>
+        ))}
+      {current && <Caption performers={current.performers} song={current.song} label={t.nowSinging} big={fill} />}
+    </div>
+  );
+
+  if (variant === "output") {
+    return (
+      <div className="fixed inset-0 z-[100] bg-black text-text">
+        {status === "connected" ? (
+          stageVisual(true)
+        ) : (
+          <div className="flex h-full flex-col items-center justify-center gap-4 p-6">
+            <Button size="lg" onClick={() => void connect()} disabled={status === "connecting"}>
+              ▶ {status === "connecting" ? t.starting : t.startOutput}
+            </Button>
+            <p className="max-w-md text-center text-sm text-muted">{t.outputHint}</p>
+            {error && <p className="text-sm text-danger">{error}</p>}
+          </div>
+        )}
+        <div ref={audioBox} className="hidden" />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       <Card className="space-y-3">
@@ -332,9 +428,16 @@ export function HostStage({ t, k }: { t: Dictionary["live"]; k: Dictionary["kara
               🎧 {status === "connecting" ? t.starting : t.listen}
             </Button>
           )}
+          <Button
+            variant="secondary"
+            onClick={() => window.open("/admin/stage/output", "karaoke-stage-output", "popup=yes,width=1280,height=760")}
+          >
+            🪟 {t.openOutput}
+          </Button>
+          {outputAlive && <Badge tone="success">{t.outputActive}</Badge>}
         </div>
         {error && <p className="text-sm text-danger">{error}</p>}
-        <p className="text-sm text-muted">{t.hostHint}</p>
+        <p className="text-sm text-muted">{outputAlive ? t.outputActiveHint : t.hostHint}</p>
       </Card>
 
       {status === "connected" && (
@@ -412,27 +515,30 @@ export function HostStage({ t, k }: { t: Dictionary["live"]; k: Dictionary["kara
             {autoScreen && <span className="text-xs text-muted">{t.autoScreenNote}</span>}
           </div>
 
-          {settings.view === "screen" && !hasScreen && current && <Card className="text-center text-sm text-muted">{t.noScreen}</Card>}
-          <div className={cn("relative overflow-hidden rounded-lg border border-border bg-black", !showScreen && "hidden")}>
-            <video ref={videoRef} autoPlay playsInline muted className="aspect-video w-full object-contain" />
-          </div>
+          {stageVisual(false)}
           {!showScreen && (
-            <>
-              <div className="rounded-lg border border-accent/30 bg-[radial-gradient(ellipse_at_center,rgb(109_108_247/0.12),transparent_70%)]">
-                {lines?.length ? (
-                  <LyricsView lines={lines} getMs={getMs} labels={{ getReady: k.getReady, end: k.end }} className="h-[60vh]" />
-                ) : (
-                  <div className="flex h-40 items-center justify-center text-sm text-muted">{current ? t.noLyrics : ""}</div>
-                )}
-              </div>
-              <div className="max-w-sm">
-                <Slider label={t.lyricsDelay} value={settings.lyricsDelay} min={-500} max={1500} step={25} suffix=" ms" onChange={(v) => update({ lyricsDelay: v })} />
-              </div>
-            </>
+            <div className="max-w-sm">
+              <Slider label={t.lyricsDelay} value={settings.lyricsDelay} min={-500} max={1500} step={25} suffix=" ms" onChange={(v) => update({ lyricsDelay: v })} />
+            </div>
           )}
         </div>
       )}
       <div ref={audioBox} className="hidden" />
+    </div>
+  );
+}
+
+function Caption({ performers, song, label, big }: { performers: string; song: string; label: string; big: boolean }) {
+  return (
+    <div
+      className={cn(
+        "pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent text-white",
+        big ? "px-10 pb-8 pt-20" : "px-5 pb-4 pt-12",
+      )}
+    >
+      <p className={cn("font-semibold uppercase tracking-[0.3em] text-accent", big ? "text-sm" : "text-[0.65rem]")}>🎤 {label}</p>
+      <p className={cn("font-bold leading-tight", big ? "text-4xl sm:text-5xl" : "text-xl sm:text-2xl")}>{performers}</p>
+      {song && <p className={cn("text-white/80", big ? "text-xl sm:text-2xl" : "text-sm sm:text-base")}>{song}</p>}
     </div>
   );
 }
