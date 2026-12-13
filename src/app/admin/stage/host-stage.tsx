@@ -19,6 +19,7 @@ type Pos = {
   videoHasLyrics: boolean;
   trackMs: number;
   durationMs: number;
+  latencyMs: number | null;
 };
 type View = "auto" | "lyrics" | "screen";
 /** The host's own settings — independent of the performer's, remembered in this browser. */
@@ -35,8 +36,8 @@ type Mixer = {
   sources: Map<string, { node: MediaStreamAudioSourceNode; el: HTMLMediaElement }>;
 };
 
-const STORAGE_KEY = "karaoke.live.host.v1";
-const DEFAULTS: HostSettings = { volume: 100, voiceVol: 100, musicVol: 100, syncMs: 0, lyricsDelay: 150, view: "auto" };
+const STORAGE_KEY = "karaoke.live.host.v2"; // v2: absolute settings (performer sends unmixed audio)
+const DEFAULTS: HostSettings = { volume: 100, voiceVol: 100, musicVol: 80, syncMs: 80, lyricsDelay: 150, view: "auto" };
 const STALE_MS = 1500;
 const mmss = (ms: number) => {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -209,6 +210,7 @@ export function HostStage({ t, k }: { t: Dictionary["live"]; k: Dictionary["kara
               videoHasLyrics: !!m.videoHasLyrics,
               trackMs: Number(m.trackMs) || 0,
               durationMs: Number(m.durationMs) || 0,
+              latencyMs: typeof m.latencyMs === "number" ? m.latencyMs : null,
             };
           } catch {
             /* ignore */
@@ -364,12 +366,20 @@ export function HostStage({ t, k }: { t: Dictionary["live"]; k: Dictionary["kara
             <div className="grid gap-3 sm:grid-cols-2">
               <Meter label={t.micLevel} barRef={voiceBar} />
               <Meter label={t.musicLevel} barRef={musicBar} />
-              <Slider label={t.micVolume} value={settings.voiceVol} min={0} max={300} step={10} suffix="%" onChange={(v) => update({ voiceVol: v })} />
-              <Slider label={t.trackVolume} value={settings.musicVol} min={0} max={200} step={5} suffix="%" onChange={(v) => update({ musicVol: v })} />
+              <Slider label={t.micVolume} value={settings.voiceVol} min={0} max={400} step={10} suffix="%" onChange={(v) => update({ voiceVol: v })} />
+              <Slider label={t.trackVolume} value={settings.musicVol} min={0} max={300} step={5} suffix="%" onChange={(v) => update({ musicVol: v })} />
               <Slider label={t.hostSync} value={settings.syncMs} min={-300} max={500} step={10} suffix=" ms" onChange={(v) => update({ syncMs: v })} />
               <Slider label={t.masterVolume} value={settings.volume} min={0} max={150} step={5} suffix="%" onChange={(v) => update({ volume: v })} />
             </div>
             <p className="text-xs text-muted">{t.hostSyncHint}</p>
+            {info?.latencyMs != null && info.latencyMs !== settings.syncMs && (
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="text-muted">{t.latencyHint.replace("{ms}", String(info.latencyMs))}</span>
+                <Button size="sm" variant="secondary" onClick={() => update({ syncMs: info.latencyMs! })}>
+                  {t.applyLatency}
+                </Button>
+              </div>
+            )}
           </Card>
 
           <div className="flex flex-wrap items-center gap-2">
