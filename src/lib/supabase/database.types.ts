@@ -158,6 +158,76 @@ export type Database = {
         }
         Relationships: []
       }
+      lyrics: {
+        Row: {
+          id: string
+          performance_id: string
+          source_type: string
+          lyrics_status: Database["public"]["Enums"]["lyrics_status"]
+          synchronization_level: string
+          offset_ms: number
+          updated_by: string | null
+          external_id: string | null
+          source_title: string | null
+          source_duration_ms: number | null
+          rate: number
+          created_at: string
+          updated_at: string
+        }
+        Insert: { performance_id: string; [key: string]: unknown }
+        Update: { [key: string]: unknown }
+        Relationships: [
+          {
+            foreignKeyName: "lyrics_performance_id_fkey"
+            columns: ["performance_id"]
+            isOneToOne: true
+            referencedRelation: "performances"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lyrics_lines: {
+        Row: {
+          id: string
+          lyrics_id: string
+          line_text: string
+          start_time_ms: number | null
+          end_time_ms: number | null
+          display_order: number
+        }
+        Insert: { lyrics_id: string; line_text: string; display_order: number; [key: string]: unknown }
+        Update: { [key: string]: unknown }
+        Relationships: [
+          {
+            foreignKeyName: "lyrics_lines_lyrics_id_fkey"
+            columns: ["lyrics_id"]
+            isOneToOne: false
+            referencedRelation: "lyrics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lyrics_words: {
+        Row: {
+          id: string
+          line_id: string
+          word_text: string
+          start_time_ms: number
+          end_time_ms: number | null
+          display_order: number
+        }
+        Insert: { line_id: string; word_text: string; start_time_ms: number; display_order: number; [key: string]: unknown }
+        Update: { [key: string]: unknown }
+        Relationships: [
+          {
+            foreignKeyName: "lyrics_words_line_id_fkey"
+            columns: ["line_id"]
+            isOneToOne: false
+            referencedRelation: "lyrics_lines"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       leaderboard_positions: {
         Row: {
           event_id: string
@@ -293,8 +363,12 @@ export type Database = {
           source_platform: string
           track_url: string
           updated_at: string
+          video_has_lyrics: boolean
+          original_url: string | null
         }
         Insert: {
+          video_has_lyrics?: boolean
+          original_url?: string | null
           additional_notes?: string | null
           application_status?: Database["public"]["Enums"]["application_status"]
           artist: string
@@ -329,6 +403,7 @@ export type Database = {
           source_platform?: string
           track_url?: string
           updated_at?: string
+          video_has_lyrics?: boolean
         }
         Relationships: [
           {
@@ -513,6 +588,38 @@ export type Database = {
           p_participants?: Json
         }
         Returns: string
+      }
+      save_lyrics: {
+        Args: {
+          p_performance_id: string
+          p_lines: Json
+          p_offset_ms?: number
+          p_status?: Database["public"]["Enums"]["lyrics_status"]
+          p_source_type?: string
+        }
+        Returns: undefined
+      }
+      delete_lyrics: { Args: { p_performance_id: string }; Returns: undefined }
+      set_lyrics_offset: { Args: { p_performance_id: string; p_offset_ms: number }; Returns: undefined }
+      set_video_has_lyrics: { Args: { p_performance_id: string; p_value: boolean }; Returns: undefined }
+      set_lyrics_source: {
+        Args: {
+          p_performance_id: string
+          p_source_type: string
+          p_external_id: string
+          p_source_title: string
+          p_source_duration_ms?: number | null
+        }
+        Returns: undefined
+      }
+      set_lyrics_timing: {
+        Args: { p_performance_id: string; p_offset_ms: number; p_rate: number }
+        Returns: undefined
+      }
+      set_original_url: { Args: { p_performance_id: string; p_url: string | null }; Returns: undefined }
+      set_track_url: {
+        Args: { p_performance_id: string; p_track_url: string; p_source_platform: string }
+        Returns: undefined
       }
       cast_vote: { Args: { p_performance_id: string; p_rating: number }; Returns: undefined }
       set_voting_open: { Args: { p_event_id: string; p_open: boolean }; Returns: undefined }

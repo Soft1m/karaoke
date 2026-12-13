@@ -2,6 +2,8 @@ import { z } from "zod";
 import { detectSourcePlatform, normalizeTrackUrl, type SourcePlatform } from "./media";
 
 export const PERFORMANCE_TYPES = ["solo", "duet", "group"] as const;
+/** Duets and groups were dropped — applications are solo only (the DB still knows the old types). */
+export const ALLOWED_PERFORMANCE_TYPES = ["solo"] as const;
 export type PerformanceType = (typeof PERFORMANCE_TYPES)[number];
 
 /** Additional performers allowed per type (agreed: duet = 1, group = 2–9). */
@@ -20,7 +22,7 @@ export type ParticipantInput = z.input<typeof participantSchema>;
 export const applicationSchema = z
   .object({
     event_id: z.string().uuid(),
-    performance_type: z.enum(PERFORMANCE_TYPES),
+    performance_type: z.enum(ALLOWED_PERFORMANCE_TYPES),
     song_title: z.string().trim().min(1, { message: "required" }).max(200, { message: "tooLong:200" }),
     artist: z.string().trim().min(1, { message: "required" }).max(200, { message: "tooLong:200" }),
     track_url: z
@@ -43,7 +45,7 @@ export const applicationSchema = z
     participants: z.array(participantSchema),
   })
   .superRefine((val, ctx) => {
-    const { min, max } = PARTICIPANT_LIMITS[val.performance_type];
+    const { min, max } = PARTICIPANT_LIMITS[val.performance_type as PerformanceType];
     const n = val.participants.length;
     if (n < min || n > max) {
       ctx.addIssue({ code: "custom", path: ["participants"], message: `participants:${val.performance_type}` });

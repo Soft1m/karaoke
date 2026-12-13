@@ -3,7 +3,6 @@ import { mapApplicationDbError, parseApplication } from "./application";
 import { parseEvent } from "./event";
 
 const EVENT = "10000000-0000-4000-8000-000000000001";
-const USER = "00000000-0000-4000-8000-00000000000c";
 const base = {
   event_id: EVENT,
   performance_type: "solo",
@@ -24,27 +23,14 @@ describe("application validation", () => {
     }
   });
 
-  it("enforces participant counts per type", () => {
-    expect(parseApplication({ ...base, performance_type: "duet" }).ok).toBe(false);
-    expect(parseApplication({ ...base, performance_type: "duet", participants: [{ user_id: null, display_name: "Max" }] }).ok).toBe(true);
-    const group1 = parseApplication({ ...base, performance_type: "group", participants: [{ user_id: null, display_name: "A" }] });
-    expect(group1.ok).toBe(false);
-    if (!group1.ok) expect(group1.errors.participants).toBe("participants:group");
-    const ten = Array.from({ length: 10 }, (_, i) => ({ user_id: null, display_name: `P${i}` }));
-    expect(parseApplication({ ...base, performance_type: "group", participants: ten }).ok).toBe(false);
+  it("accepts solo only, without extra performers", () => {
+    expect(parseApplication({ ...base, performance_type: "duet", participants: [{ user_id: null, display_name: "Max" }] }).ok).toBe(false);
+    expect(parseApplication({ ...base, performance_type: "group", participants: [] }).ok).toBe(false);
     expect(parseApplication({ ...base, participants: [{ user_id: null, display_name: "X" }] }).ok).toBe(false);
+    expect(parseApplication({ ...base, performance_type: "solo" }).ok).toBe(true);
   });
 
   it("rejects duplicate members and bad links", () => {
-    const dup = parseApplication({
-      ...base,
-      performance_type: "group",
-      participants: [
-        { user_id: USER, display_name: "C" },
-        { user_id: USER, display_name: "C" },
-      ],
-    });
-    expect(dup.ok).toBe(false);
     const bad = parseApplication({ ...base, track_url: "javascript:alert(1)" });
     expect(bad.ok).toBe(false);
     if (!bad.ok) expect(bad.errors.track_url).toBe("invalidTrackUrl");

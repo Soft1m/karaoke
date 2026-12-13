@@ -1,0 +1,215 @@
+"use client";
+import { useState, useTransition } from "react";
+import { Badge, Button, cn } from "@/components/ui";
+import type { Dictionary } from "@/lib/i18n/dictionaries/en";
+import { formatTime } from "@/lib/domain/lyrics";
+import type { TrackVideo } from "@/lib/youtube/match";
+import type { SongVersions } from "@/lib/karaoke/versions";
+import { findSongVersionsAction } from "@/app/song-actions";
+
+export type SongSelection = {
+  original: TrackVideo | null;
+  lrclibId: number | null;
+  minus: TrackVideo | null;
+};
+
+const mmss = (ms: number) => formatTime(ms).slice(0, 5);
+
+/**
+ * One step to set up a song: finds synced lyrics + the official recording they were
+ * timed for (→ "with voice", always in sync) and karaoke videos (→ "minus").
+ */
+export function SongPicker({
+  getQuery,
+  t,
+  onSelect,
+  applyLabel,
+  busy,
+}: {
+  /** Returns the current artist/title (read lazily from the form). */
+  getQuery: () => { artist: string; title: string };
+  t: Dictionary["songPicker"];
+  onSelect: (s: SongSelection) => void;
+  /** When set, shows an explicit apply button instead of reporting every change. */
+  applyLabel?: string;
+  busy?: boolean;
+}) {
+  const [versions, setVersions] = useState<SongVersions | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [original, setOriginal] = useState<TrackVideo | null>(null);
+  const [minus, setMinus] = useState<TrackVideo | null>(null);
+  const [pending, start] = useTransition();
+
+  const emit = (o: TrackVideo | null, m: TrackVideo | null, v = versions) => {
+    if (!applyLabel) onSelect({ original: o, lrclibId: o ? (v?.lyrics?.id ?? null) : null, minus: m });
+  };
+
+  const find = () => {
+    const { artist, title } = getQuery();
+    if (!artist.trim() && !title.trim()) {
+      setError(t.needArtistTitle);
+      return;
+    }
+    start(async () => {
+      const r = await findSongVersionsAction(artist, title);
+      if (!r.ok) {
+        setError(t.needArtistTitle);
+        return;
+      }
+      setError(null);
+      setVersions(r.versions);
+      const o = r.versions.originals[0] ?? null;
+      const m = r.versions.karaoke[0] ?? null;
+      setOriginal(o);
+      setMinus(m);
+      emit(o, m, r.versions);
+    });
+  };
+
+  return (
+    <div className="space-y-3">
+      <Button type="button" variant={versions ? "secondary" : "primary"} onClick={find} disabled={pending}>
+        {pending ? t.searching : versions ? t.refind : t.find}
+      </Button>
+      {error && <p className="text-sm text-warning">{error}</p>}
+
+      {versions && !pending && (
+        <div className="grid gap-3 lg:grid-cols-2">
+          {/* With the singer's voice */}
+          <section className="space-y-2 rounded-lg border border-accent/40 bg-surface p-3">
+            <h3 className="font-semibold">{t.singerTitle}</h3>
+            {!versions.lyrics ? (
+              <p className="text-sm text-muted">{t.noLyrics}</p>
+            ) : !versions.youtube ? (
+              <p className="text-sm text-warning">{t.notConfigured}</p>
+            ) : versions.originals.length === 0 ? (
+              <p className="text-sm text-warning">{t.singerNoMatch}</p>
+            ) : (
+              <>
+                <p className="text-xs text-muted">{t.singerHint.replace("{len}", mmss(versions.lyrics.durationSec * 1000))}</p>
+                <VideoChoices
+                  videos={versions.originals}
+                  selected={original}
+                  noneLabel={t.none}
+                  previewLabel={t.preview}
+                  badge={() => <Badge tone="success">✅</Badge>}
+                  onChange={(v) => {
+                    setOriginal(v);
+                    emit(v, minus);
+                  }}
+                />
+              </>
+            )}
+          </section>
+
+          {/* Minus */}
+          <section className="space-y-2 rounded-lg border border-border bg-surface p-3">
+            <h3 className="font-semibold">{t.minusTitle}</h3>
+            {!versions.youtube ? (
+              <p className="text-sm text-warning">{t.notConfigured}</p>
+            ) : versions.karaoke.length === 0 ? (
+              <p className="text-sm text-muted">{t.noKaraoke}</p>
+            ) : (
+              <>
+                <p className="text-xs text-muted">{t.minusHint}</p>
+                <VideoChoices
+                  videos={versions.karaoke}
+                  selected={minus}
+                  noneLabel={t.none}
+                  previewLabel={t.preview}
+                  onChange={(v) => {
+                    setMinus(v);
+                    emit(original, v);
+                  }}
+                />
+              </>
+            )}
+          </section>
+        </div>
+      )}
+
+      {versions && applyLabel && (
+        <Button
+          type="button"
+          disabled={busy || (!original && !minus)}
+          onClick={() => onSelect({ original, lrclibId: original ? (versions.lyrics?.id ?? null) : null, minus })}
+        >
+          {applyLabel}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function VideoChoices({
+  videos,
+  selected,
+  noneLabel,
+  previewLabel,
+  badge,
+  onChange,
+}: {
+  videos: TrackVideo[];
+  selected: TrackVideo | null;
+  noneLabel: string;
+  previewLabel: string;
+  badge?: (v: TrackVideo) => React.ReactNode;
+  onChange: (v: TrackVideo | null) => void;
+}) {
+  return (
+    <ul className="max-h-80 space-y-1 overflow-y-auto" role="radiogroup">
+      {videos.map((v) => {
+        const active = selected?.videoId === v.videoId;
+        return (
+          <li key={v.videoId}>
+            <div
+              role="radio"
+              aria-checked={active}
+              tabIndex={0}
+              onClick={() => onChange(v)}
+              onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onChange(v))}
+              className={cn(
+                "flex cursor-pointer items-center gap-3 rounded-md border p-1.5 transition-colors",
+                active ? "border-accent bg-accent/10" : "border-transparent hover:bg-surface-2",
+              )}
+            >
+              {v.thumbnail ? (
+                // eslint-disable-next-line @next/next/no-img-element -- YouTube thumbnail
+                <img src={v.thumbnail} alt="" width={80} height={45} className="h-[45px] w-20 shrink-0 rounded object-cover" />
+              ) : (
+                <span className="h-[45px] w-20 shrink-0 rounded bg-border" />
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="line-clamp-2 text-sm">{v.title}</p>
+                <p className="flex items-center gap-1.5 text-xs text-muted">
+                  <span className="truncate">{v.channel}</span>· <span className="font-mono">{mmss(v.durationMs)}</span>
+                  {badge?.(v)}
+                </p>
+              </div>
+              <a
+                href={v.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="shrink-0 text-xs text-muted hover:text-text"
+                aria-label={previewLabel}
+              >
+                ↗
+              </a>
+            </div>
+          </li>
+        );
+      })}
+      <li>
+        <button
+          type="button"
+          onClick={() => onChange(null)}
+          className={cn("w-full rounded-md px-2 py-1.5 text-left text-xs", !selected ? "text-accent" : "text-muted hover:text-text")}
+        >
+          {!selected ? "● " : "○ "}
+          {noneLabel}
+        </button>
+      </li>
+    </ul>
+  );
+}

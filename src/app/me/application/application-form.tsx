@@ -1,11 +1,12 @@
 "use client";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
-import { Avatar, Button, Card, CardTitle, Field, Input, Textarea, cn } from "@/components/ui";
+import { Avatar, Button, Card, Field, Input, Textarea } from "@/components/ui";
 import { submitWith } from "@/components/ui/use-form-submit";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { format } from "@/lib/i18n/config";
-import { PARTICIPANT_LIMITS, PERFORMANCE_TYPES, type PerformanceType } from "@/lib/domain/application";
+import type { PerformanceType } from "@/lib/domain/application";
 import { saveApplication, searchMembers, type ApplicationFormState, type MemberOption } from "./actions";
+import { SongPicker, type SongSelection } from "@/components/karaoke/song-picker";
 
 type Participant = { user_id: string | null; display_name: string };
 
@@ -31,10 +32,11 @@ export function ApplicationForm({
 }) {
   const a = t.application;
   const [state, action, pending] = useActionState<ApplicationFormState, FormData>(saveApplication, { status: "idle" });
-  const [type, setType] = useState<PerformanceType>(initial.performance_type);
-  const [participants, setParticipants] = useState<Participant[]>(initial.participants);
+  const [selection, setSelection] = useState<SongSelection | null>(null);
+  const songRef = useRef<HTMLInputElement>(null);
+  const artistRef = useRef<HTMLInputElement>(null);
+  const urlRef = useRef<HTMLInputElement>(null);
   const errors = state.status === "error" ? state.errors : {};
-  const limits = PARTICIPANT_LIMITS[type];
 
   const msg = (key?: string) => {
     if (!key) return undefined;
@@ -44,49 +46,27 @@ export function ApplicationForm({
     return a.errors[k] ?? a.errors.generic;
   };
 
-  function changeType(next: PerformanceType) {
-    setType(next);
-    setParticipants((p) => p.slice(0, PARTICIPANT_LIMITS[next].max));
-  }
-
   return (
     <form onSubmit={submitWith(action)} className="space-y-6" noValidate>
       <input type="hidden" name="event_id" value={eventId} />
-      <input type="hidden" name="performance_type" value={type} />
-      <input type="hidden" name="participants" value={JSON.stringify(participants)} />
+      <input type="hidden" name="performance_type" value="solo" />
+      <input type="hidden" name="participants" value="[]" />
+      <input type="hidden" name="video_has_lyrics" value={selection?.minus ? "1" : ""} />
+      <input type="hidden" name="original_url" value={selection?.original?.url ?? ""} />
+      <input type="hidden" name="lrclib_id" value={selection?.lrclibId ?? ""} />
 
       <Card className="space-y-5">
-        <fieldset>
-          <legend className="mb-2 text-sm font-medium">{a.typeLabel}</legend>
-          <div className="grid grid-cols-3 gap-2" role="radiogroup">
-            {PERFORMANCE_TYPES.map((pt) => (
-              <button
-                key={pt}
-                type="button"
-                role="radio"
-                aria-checked={type === pt}
-                onClick={() => changeType(pt)}
-                className={cn(
-                  "h-12 rounded-md border text-sm font-semibold transition-colors",
-                  type === pt ? "border-accent bg-accent/10 text-accent glow" : "border-border text-muted hover:text-text",
-                )}
-              >
-                {t.performanceType[pt]}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label={a.songTitle} htmlFor="song_title" error={msg(errors.song_title)}>
-            <Input id="song_title" name="song_title" required maxLength={200} defaultValue={initial.song_title} aria-invalid={!!errors.song_title} />
+            <Input ref={songRef} id="song_title" name="song_title" required maxLength={200} defaultValue={initial.song_title} aria-invalid={!!errors.song_title} />
           </Field>
           <Field label={a.artist} htmlFor="artist" error={msg(errors.artist)}>
-            <Input id="artist" name="artist" required maxLength={200} defaultValue={initial.artist} aria-invalid={!!errors.artist} />
+            <Input ref={artistRef} id="artist" name="artist" required maxLength={200} defaultValue={initial.artist} aria-invalid={!!errors.artist} />
           </Field>
         </div>
         <Field label={a.trackUrl} htmlFor="track_url" hint={a.trackUrlHint} error={msg(errors.track_url)}>
           <Input
+            ref={urlRef}
             id="track_url"
             name="track_url"
             type="url"
@@ -97,45 +77,16 @@ export function ApplicationForm({
             aria-invalid={!!errors.track_url}
           />
         </Field>
+        <SongPicker
+          t={t.songPicker}
+          getQuery={() => ({ artist: artistRef.current?.value ?? "", title: songRef.current?.value ?? "" })}
+          onSelect={(sel) => {
+            setSelection(sel);
+            const main = sel.minus ?? sel.original;
+            if (main && urlRef.current) urlRef.current.value = main.url;
+          }}
+        />
       </Card>
-
-      {type !== "solo" && (
-        <Card className="space-y-4">
-          <div>
-            <CardTitle>{a.participants}</CardTitle>
-            <p className="mt-1 text-sm text-muted">{type === "duet" ? a.participantsHintDuet : a.participantsHintGroup}</p>
-          </div>
-          {participants.length > 0 && (
-            <ul className="space-y-2">
-              {participants.map((p, i) => (
-                <li key={`${p.user_id ?? "g"}-${i}`} className="flex items-center gap-3 rounded-md border border-border bg-bg/40 px-3 py-2">
-                  <span className="min-w-0 flex-1 truncate">{p.display_name}</span>
-                  <span className="text-xs text-muted">{p.user_id ? a.registered : a.guest}</span>
-                  <button
-                    type="button"
-                    onClick={() => setParticipants((list) => list.filter((_, j) => j !== i))}
-                    className="min-h-9 rounded px-2 text-sm text-danger hover:bg-danger/10"
-                  >
-                    {a.remove}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {participants.length < limits.max && (
-            <ParticipantPicker
-              t={a}
-              exclude={participants.map((p) => p.user_id).filter((x): x is string => !!x)}
-              onAdd={(p) => setParticipants((list) => [...list, p])}
-            />
-          )}
-          {errors.participants && (
-            <p className="text-sm text-danger" role="alert">
-              {msg(errors.participants)}
-            </p>
-          )}
-        </Card>
-      )}
 
       <Card>
         <Field label={a.notes} htmlFor="additional_notes" optionalLabel={t.common.optional} error={msg(errors.additional_notes)}>
