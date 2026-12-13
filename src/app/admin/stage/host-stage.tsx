@@ -148,10 +148,16 @@ export function HostStage({ t, k }: { t: Dictionary["live"]; k: Dictionary["kara
       // The <video> may not be mounted yet (tracks arrive while connecting) — attached in an effect below.
       setScreenTrack(track);
     } else if (m) {
-      // Chrome only feeds remote WebRTC audio into Web Audio while it's attached to a media element.
-      const el = track.attach();
+      // Chrome only feeds remote WebRTC audio into Web Audio while the stream also plays in a media
+      // element. Use our OWN silent element, not track.attach(): LiveKit's startAudio() un-mutes every
+      // attached element, which made each track play twice (once here, once through the mixer).
+      const el = document.createElement("audio");
+      el.srcObject = new MediaStream([track.mediaStreamTrack]);
       el.muted = true;
+      el.volume = 0;
+      el.autoplay = true;
       audioBox.current?.appendChild(el);
+      void el.play().catch(() => {});
       const node = m.ctx.createMediaStreamSource(new MediaStream([track.mediaStreamTrack]));
       const isMusic = pub.trackName === "music" || pub.source === Track.Source.ScreenShareAudio;
       node.connect(isMusic ? m.musicBus : m.voiceBus);
@@ -168,10 +174,10 @@ export function HostStage({ t, k }: { t: Dictionary["live"]; k: Dictionary["kara
       const s = mixer.current?.sources.get(pub.trackSid);
       if (s) {
         s.node.disconnect();
+        (s.el as HTMLMediaElement).srcObject = null;
         s.el.remove();
         mixer.current?.sources.delete(pub.trackSid);
       }
-      track.detach().forEach((el) => el.remove());
     }
     refreshLive(room);
   };
