@@ -275,7 +275,7 @@ export function HostStage({ t, k }: { t: Dictionary["live"]; k: Dictionary["kara
                 <p className="text-xs text-muted">{t.mixHint}</p>
               </div>
               <div className="grid gap-3 sm:grid-cols-3">
-                <HostSlider label={t.micVolume} value={mix.micVol} min={0} max={200} step={5} suffix="%" onChange={(v) => changeMix({ micVol: v })} />
+                <HostSlider label={t.micVolume} value={mix.micVol} min={0} max={400} step={10} suffix="%" onChange={(v) => changeMix({ micVol: v })} />
                 <HostSlider label={t.trackVolume} value={mix.trackVol} min={0} max={150} step={5} suffix="%" onChange={(v) => changeMix({ trackVol: v })} />
                 <HostSlider label={t.syncDelay} value={mix.delayMs} min={0} max={500} step={10} suffix=" ms" onChange={(v) => changeMix({ delayMs: v })} />
               </div>

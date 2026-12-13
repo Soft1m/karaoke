@@ -42,7 +42,7 @@ export function GoLive({
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string | null>(null);
   const [delayMs, setDelayMs] = useState(80);
-  const [micVol, setMicVol] = useState(100);
+  const [micVol, setMicVol] = useState(150);
   const [trackVol, setTrackVol] = useState(80);
   const rig = useRef<Rig | null>(null);
   const micBar = useRef<HTMLDivElement>(null);
@@ -104,12 +104,34 @@ export function GoLive({
       trackDelay.delayTime.value = suggested / 1000;
       const trackGain = ctx.createGain();
       trackGain.gain.value = trackVol / 100;
+      // Voice chain: force mono (many USB mics put the voice in the left channel only) →
+      // compressor (evens out quiet and loud singing) → makeup gain → volume.
+      const micMono = ctx.createGain();
+      micMono.channelCount = 1;
+      micMono.channelCountMode = "explicit";
+      micMono.channelInterpretation = "speakers";
+      const micComp = ctx.createDynamicsCompressor();
+      micComp.threshold.value = -30;
+      micComp.knee.value = 10;
+      micComp.ratio.value = 4;
+      micComp.attack.value = 0.005;
+      micComp.release.value = 0.2;
+      const micMakeup = ctx.createGain();
+      micMakeup.gain.value = 2.5; // ≈ +8 dB after compression
       const micGain = ctx.createGain();
       micGain.gain.value = micVol / 100;
+      // Master limiter so a loud voice + loud music never clip
+      const limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.value = -2;
+      limiter.knee.value = 0;
+      limiter.ratio.value = 20;
+      limiter.attack.value = 0.002;
+      limiter.release.value = 0.1;
+      limiter.connect(out);
       const micMeter = ctx.createAnalyser();
       const outMeter = ctx.createAnalyser();
-      trackSrc.connect(trackDelay).connect(trackGain).connect(out);
-      micSrc.connect(micGain).connect(out);
+      trackSrc.connect(trackDelay).connect(trackGain).connect(limiter);
+      micSrc.connect(micMono).connect(micComp).connect(micMakeup).connect(micGain).connect(limiter);
       micGain.connect(micMeter);
       trackGain.connect(outMeter);
       micGain.connect(outMeter);
@@ -125,7 +147,7 @@ export function GoLive({
           const m = JSON.parse(new TextDecoder().decode(payload)) as Partial<MixSettings> & { type?: string; performanceId?: string };
           if (m.type !== "set" || m.performanceId !== performanceId) return;
           const clamp = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : null);
-          const mv = clamp(m.micVol, 0, 200);
+          const mv = clamp(m.micVol, 0, 400);
           const tv = clamp(m.trackVol, 0, 150);
           const dm = clamp(m.delayMs, 0, 500);
           if (mv !== null) setMicVol(mv);
@@ -255,7 +277,7 @@ export function GoLive({
         <div className="grid gap-3 sm:grid-cols-2">
           <Meter label={t.micLevel} barRef={micBar} />
           <Meter label={t.outLevel} barRef={outBar} />
-          <Slider label={t.micVolume} value={micVol} min={0} max={200} onChange={setMicVol} suffix="%" />
+          <Slider label={t.micVolume} value={micVol} min={0} max={400} step={10} onChange={setMicVol} suffix="%" />
           <Slider label={t.trackVolume} value={trackVol} min={0} max={150} onChange={setTrackVol} suffix="%" />
           <div className="sm:col-span-2">
             <Slider label={t.syncDelay} value={delayMs} min={0} max={500} step={10} onChange={setDelayMs} suffix=" ms" />
