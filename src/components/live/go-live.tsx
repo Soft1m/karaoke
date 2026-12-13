@@ -4,6 +4,7 @@ import { AudioPresets, Room, Track } from "livekit-client";
 import { Button, cn } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { getPerformerLiveToken } from "@/app/live-actions";
+import { createNoiseGate } from "./noise-gate";
 
 type Status = "idle" | "starting" | "live" | "error";
 type Rig = {
@@ -11,11 +12,26 @@ type Rig = {
   ctx: AudioContext;
   streams: MediaStream[];
   latencyMs: number;
+  micTrack: MediaStreamTrack;
+  gate: Awaited<ReturnType<typeof createNoiseGate>>;
   voiceMeter: AnalyserNode;
   musicMeter: AnalyserNode;
 };
 
 const RAW_AUDIO = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+const MIC_KEY = "karaoke.live.mic.v1";
+type MicSettings = { cleanup: boolean; gate: boolean; gateDb: number };
+const MIC_DEFAULTS: MicSettings = { cleanup: true, gate: true, gateDb: -45 };
+const micConstraints = (cleanup: boolean) => ({ echoCancellation: cleanup, noiseSuppression: cleanup, autoGainControl: false });
+function loadMic(): MicSettings {
+  try {
+    const raw = window.localStorage.getItem(MIC_KEY);
+    if (raw) return { ...MIC_DEFAULTS, ...(JSON.parse(raw) as Partial<MicSettings>) };
+  } catch {
+    /* storage unavailable */
+  }
+  return MIC_DEFAULTS;
+}
 
 /** What the performer's screen reports to the host every 250 ms. */
 export type StageState = { lyricMs: number; playing: boolean; mode: "singer" | "minus"; videoHasLyrics: boolean; trackMs: number; durationMs: number };
@@ -41,6 +57,23 @@ export function GoLive({
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string | null>(null);
   const rig = useRef<Rig | null>(null);
+  const [mic, setMic] = useState<MicSettings>(MIC_DEFAULTS);
+  const [gateOpen, setGateOpen] = useState(false);
+  useEffect(() => setMic(loadMic()), []);
+  const updateMic = (patch: Partial<MicSettings>) => {
+    const next = { ...mic, ...patch };
+    setMic(next);
+    try {
+      window.localStorage.setItem(MIC_KEY, JSON.stringify(next));
+    } catch {
+      /* storage unavailable */
+    }
+    const r = rig.current;
+    if (!r) return;
+    if (patch.gate !== undefined) r.gate.setEnabled(next.gate);
+    if (patch.gateDb !== undefined) r.gate.setThreshold(next.gateDb);
+    if (patch.cleanup !== undefined) void r.micTrack.applyConstraints(micConstraints(next.cleanup)).catch(() => {});
+  };
   const voiceBar = useRef<HTMLDivElement>(null);
   const musicBar = useRef<HTMLDivElement>(null);
   const getStateRef = useRef(getState);
@@ -89,12 +122,13 @@ export function GoLive({
       if (video) video.contentHint = "detail";
 
       // 2) Microphone, unprocessed by the browser (its noise suppression would eat the singing).
-      const mic = await navigator.mediaDevices.getUserMedia({ audio: RAW_AUDIO });
+      const ms = loadMic();
+      const mic = await navigator.mediaDevices.getUserMedia({ audio: micConstraints(ms.cleanup) });
       streams.push(mic);
 
       // 3) Two chains on one AudioContext (one clock). No volumes or delays are applied here —
       //    the host mixes with their own absolute settings.
-      //    voice: mono → compressor → fixed makeup → limiter → voice track (evened-out level)
+      //    voice: mono → noise gate → gentle compressor → fixed makeup → limiter → voice track
       //    music: as captured → music track
       const ctx = new AudioContext({ latencyHint: "interactive" });
       await ctx.resume();
@@ -108,16 +142,18 @@ export function GoLive({
       micMono.channelCountMode = "explicit";
       micMono.channelInterpretation = "speakers";
       const comp = ctx.createDynamicsCompressor();
-      comp.threshold.value = -30;
+      comp.threshold.value = -24;
       comp.knee.value = 10;
-      comp.ratio.value = 4;
+      comp.ratio.value = 3;
       comp.attack.value = 0.005;
       comp.release.value = 0.2;
       const makeup = ctx.createGain();
-      makeup.gain.value = 3;
+      makeup.gain.value = 2;
+      const gate = await createNoiseGate(ctx, ms.gateDb, setGateOpen);
+      gate.setEnabled(ms.gate);
       const voiceLimiter = limiter(ctx);
       const voiceMeter = ctx.createAnalyser();
-      ctx.createMediaStreamSource(mic).connect(micMono).connect(comp).connect(makeup).connect(voiceLimiter).connect(voiceOut);
+      ctx.createMediaStreamSource(mic).connect(micMono).connect(gate.node).connect(comp).connect(makeup).connect(voiceLimiter).connect(voiceOut);
       voiceLimiter.connect(voiceMeter);
 
       const musicOut = ctx.createMediaStreamDestination();
@@ -156,7 +192,7 @@ export function GoLive({
         video.addEventListener("ended", () => void stop());
       }
 
-      rig.current = { room, ctx, streams, latencyMs, voiceMeter, musicMeter };
+      rig.current = { room, ctx, streams, latencyMs, voiceMeter, musicMeter, micTrack: mic.getAudioTracks()[0], gate };
       setStatus("live");
     } catch (e) {
       streams.forEach((st) => st.getTracks().forEach((tr) => tr.stop()));
@@ -252,6 +288,25 @@ export function GoLive({
         <div className="grid gap-3 sm:grid-cols-2">
           <Meter label={t.micLevel} barRef={voiceBar} />
           <Meter label={t.musicLevel} barRef={musicBar} />
+          <div className="space-y-2 sm:col-span-2">
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" className="size-4 accent-[var(--color-accent)]" checked={mic.cleanup} onChange={(e) => updateMic({ cleanup: e.target.checked })} />
+              {t.noiseCleanup}
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" className="size-4 accent-[var(--color-accent)]" checked={mic.gate} onChange={(e) => updateMic({ gate: e.target.checked })} />
+              {t.noiseGate}
+              {mic.gate && (
+                <span className={cn("ml-1 rounded px-1.5 text-xs", gateOpen ? "bg-success/15 text-success" : "bg-border text-muted")}>
+                  {gateOpen ? t.gateOpen : t.gateClosed}
+                </span>
+              )}
+            </label>
+            {mic.gate && (
+              <Slider label={t.gateThreshold} value={mic.gateDb} min={-70} max={-20} step={1} suffix=" dB" onChange={(v) => updateMic({ gateDb: v })} />
+            )}
+            <p className="text-xs text-muted">{t.gateHint}</p>
+          </div>
           <p className="text-xs text-muted sm:col-span-2">{t.hostMixes}</p>
         </div>
       )}
