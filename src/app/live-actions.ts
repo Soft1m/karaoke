@@ -49,7 +49,7 @@ export async function getPerformerLiveToken(performanceId: string): Promise<Toke
     name: user.profile.display_name || data.performance.owner_display_name,
     metadata,
     canPublish: true,
-    canSubscribe: false,
+    canSubscribe: true, // needed to receive the host's mix adjustments; the performer client doesn't auto-subscribe to audio
   });
   return { ok: true, url: cfg.url, token, room };
 }

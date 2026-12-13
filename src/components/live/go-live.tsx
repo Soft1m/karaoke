@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { AudioPresets, Room, Track } from "livekit-client";
+import { AudioPresets, Room, RoomEvent, Track } from "livekit-client";
 import { Button, cn } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { getPerformerLiveToken } from "@/app/live-actions";
@@ -19,6 +19,11 @@ type Rig = {
 
 const RAW_AUDIO = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
 
+/** What the performer's screen reports to the host every 250 ms. */
+export type StageState = { lyricMs: number; playing: boolean; mode: "singer" | "minus"; videoHasLyrics: boolean; trackMs: number; durationMs: number };
+/** Mix settings, adjustable by the performer or remotely by the host. */
+export type MixSettings = { micVol: number; trackVol: number; delayMs: number };
+
 /**
  * Performer side of the live stage.
  * Captures this tab's audio (the karaoke track) + the microphone, mixes them in the browser
@@ -27,13 +32,11 @@ const RAW_AUDIO = { echoCancellation: false, noiseSuppression: false, autoGainCo
  */
 export function GoLive({
   performanceId,
-  getLyricMs,
-  isPlaying,
+  getState,
   t,
 }: {
   performanceId: string;
-  getLyricMs: () => number;
-  isPlaying: () => boolean;
+  getState: () => StageState;
   t: Dictionary["live"];
 }) {
   const [status, setStatus] = useState<Status>("idle");
@@ -44,10 +47,11 @@ export function GoLive({
   const rig = useRef<Rig | null>(null);
   const micBar = useRef<HTMLDivElement>(null);
   const outBar = useRef<HTMLDivElement>(null);
-  const getLyricMsRef = useRef(getLyricMs);
-  getLyricMsRef.current = getLyricMs;
-  const isPlayingRef = useRef(isPlaying);
-  isPlayingRef.current = isPlaying;
+  const getStateRef = useRef(getState);
+  getStateRef.current = getState;
+  const settingsRef = useRef<MixSettings>({ micVol, trackVol, delayMs });
+  settingsRef.current = { micVol, trackVol, delayMs };
+  const [remoteNote, setRemoteNote] = useState(false);
 
   const stop = async () => {
     const r = rig.current;
@@ -110,10 +114,29 @@ export function GoLive({
       trackGain.connect(outMeter);
       micGain.connect(outMeter);
       setDelayMs(suggested);
+      settingsRef.current = { ...settingsRef.current, delayMs: suggested };
 
       // 4) Publish
       const room = new Room({ adaptiveStream: false, dynacast: false });
-      await room.connect(tok.url, tok.token);
+      // The host can adjust this mix remotely (for sound checks and the Discord demo).
+      room.on(RoomEvent.DataReceived, (payload, participant, _kind, topic) => {
+        if (topic !== "ctl" || !participant?.identity.startsWith("host:")) return;
+        try {
+          const m = JSON.parse(new TextDecoder().decode(payload)) as Partial<MixSettings> & { type?: string; performanceId?: string };
+          if (m.type !== "set" || m.performanceId !== performanceId) return;
+          const clamp = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : null);
+          const mv = clamp(m.micVol, 0, 200);
+          const tv = clamp(m.trackVol, 0, 150);
+          const dm = clamp(m.delayMs, 0, 500);
+          if (mv !== null) setMicVol(mv);
+          if (tv !== null) setTrackVol(tv);
+          if (dm !== null) setDelayMs(dm);
+          setRemoteNote(true);
+        } catch {
+          /* ignore malformed */
+        }
+      });
+      await room.connect(tok.url, tok.token, { autoSubscribe: false });
       await room.localParticipant.publishTrack(out.stream.getAudioTracks()[0], {
         name: "karaoke-mix",
         source: Track.Source.Microphone,
@@ -169,13 +192,25 @@ export function GoLive({
     const id = setInterval(() => {
       const r = rig.current;
       if (!r) return;
-      let ms = 0;
+      let st: StageState = { lyricMs: 0, playing: false, mode: "minus", videoHasLyrics: false, trackMs: 0, durationMs: 0 };
       try {
-        ms = getLyricMsRef.current();
+        st = getStateRef.current();
       } catch {
         /* player not ready */
       }
-      const payload = enc.encode(JSON.stringify({ type: "pos", performanceId, ms: Math.round(ms), playing: isPlayingRef.current() }));
+      const payload = enc.encode(
+        JSON.stringify({
+          type: "pos",
+          performanceId,
+          ms: Math.round(st.lyricMs),
+          playing: st.playing,
+          mode: st.mode,
+          videoHasLyrics: st.videoHasLyrics,
+          trackMs: Math.round(st.trackMs),
+          durationMs: Math.round(st.durationMs),
+          settings: settingsRef.current,
+        }),
+      );
       r.room.localParticipant.publishData(payload, { reliable: false, topic: "pos" }).catch(() => {});
     }, 250);
     return () => {
@@ -208,6 +243,7 @@ export function GoLive({
         )}
       </div>
       {error && <p className="text-xs text-danger">{error}</p>}
+      {status === "live" && remoteNote && <p className="text-xs text-muted">{t.remoteAdjusted}</p>}
       {status !== "live" && (
         <ol className="list-decimal space-y-0.5 pl-5 text-xs text-muted">
           <li>{t.step1}</li>

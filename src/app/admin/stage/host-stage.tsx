@@ -1,11 +1,30 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Room, RoomEvent, Track, type RemoteParticipant, type RemoteTrack } from "livekit-client";
-import { Button, Card, cn } from "@/components/ui";
+import { Badge, Button, Card, cn } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import type { LyricLine } from "@/lib/domain/lyrics";
 import { LyricsView } from "@/components/karaoke/lyrics-view";
 import { getHostLiveToken, getStageLyrics } from "@/app/live-actions";
+import type { MixSettings } from "@/components/live/go-live";
+
+type Pos = {
+  performanceId: string;
+  identity: string;
+  ms: number;
+  at: number;
+  playing: boolean;
+  mode: "singer" | "minus";
+  videoHasLyrics: boolean;
+  trackMs: number;
+  durationMs: number;
+  settings: MixSettings | null;
+};
+const STALE_MS = 1500;
+const mmss = (ms: number) => {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+};
 
 type Live = { identity: string; name: string; song: string; performers: string; performanceId: string | null };
 
@@ -34,7 +53,11 @@ export function HostStage({ t, k }: { t: Dictionary["live"]; k: Dictionary["kara
   const audioBox = useRef<HTMLDivElement>(null);
   const meterBar = useRef<HTMLDivElement>(null);
   const analyser = useRef<{ ctx: AudioContext; node: AnalyserNode } | null>(null);
-  const pos = useRef<{ performanceId: string; ms: number; at: number; playing: boolean } | null>(null);
+  const pos = useRef<Pos | null>(null);
+  const [info, setInfo] = useState<Pos | null>(null);
+  const [mix, setMix] = useState<MixSettings | null>(null);
+  const lastTouch = useRef(0);
+  const sendTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lyricsFor = useRef<string | null>(null);
   const delayRef = useRef(lyricsDelay);
   delayRef.current = lyricsDelay;
@@ -75,14 +98,29 @@ export function HostStage({ t, k }: { t: Dictionary["live"]; k: Dictionary["kara
           refreshLive(room);
         })
         .on(RoomEvent.ParticipantConnected, () => refreshLive(room))
-        .on(RoomEvent.ParticipantDisconnected, () => refreshLive(room))
+        .on(RoomEvent.ParticipantDisconnected, (p) => {
+          if (pos.current?.identity === p.identity) pos.current = null;
+          refreshLive(room);
+        })
         .on(RoomEvent.TrackPublished, () => refreshLive(room))
         .on(RoomEvent.Disconnected, () => setStatus("idle"))
-        .on(RoomEvent.DataReceived, (payload, _p, _kind, topic) => {
-          if (topic !== "pos") return;
+        .on(RoomEvent.DataReceived, (payload, participant, _kind, topic) => {
+          if (topic !== "pos" || !participant) return;
           try {
             const m = JSON.parse(new TextDecoder().decode(payload));
-            if (m.type === "pos") pos.current = { performanceId: m.performanceId, ms: m.ms, at: performance.now(), playing: m.playing };
+            if (m.type === "pos")
+              pos.current = {
+                performanceId: m.performanceId,
+                identity: participant.identity,
+                ms: m.ms,
+                at: performance.now(),
+                playing: !!m.playing,
+                mode: m.mode === "singer" ? "singer" : "minus",
+                videoHasLyrics: !!m.videoHasLyrics,
+                trackMs: Number(m.trackMs) || 0,
+                durationMs: Number(m.durationMs) || 0,
+                settings: m.settings ?? null,
+              };
           } catch {
             /* ignore */
           }
@@ -118,6 +156,7 @@ export function HostStage({ t, k }: { t: Dictionary["live"]; k: Dictionary["kara
     if (status !== "connected") return;
     const buf = new Float32Array(1024);
     let raf = 0;
+    let lastInfo = 0;
     const tick = () => {
       const a = analyser.current;
       if (a && meterBar.current) {
@@ -125,6 +164,13 @@ export function HostStage({ t, k }: { t: Dictionary["live"]; k: Dictionary["kara
         let peak = 0;
         for (const v of buf) peak = Math.max(peak, Math.abs(v));
         meterBar.current.style.width = `${Math.min(1, peak) * 100}%`;
+      }
+      const now = performance.now();
+      if (now - lastInfo >= 250) {
+        lastInfo = now;
+        const p = pos.current;
+        setInfo(p ? { ...p, playing: p.playing && now - p.at < STALE_MS } : null);
+        if (p?.settings && now - lastTouch.current > 2000) setMix((cur) => (cur && sameMix(cur, p.settings!) ? cur : p.settings));
       }
       const id = pos.current?.performanceId;
       if (id && lyricsFor.current !== id) {
@@ -144,11 +190,28 @@ export function HostStage({ t, k }: { t: Dictionary["live"]; k: Dictionary["kara
   const getMs = useCallback(() => {
     const p = pos.current;
     if (!p) return -1;
-    const elapsed = p.playing ? performance.now() - p.at : 0;
+    const since = performance.now() - p.at;
+    // Only run the clock forward while the performer says it's playing AND reports keep arriving;
+    // never extrapolate more than one report interval (prevents lyrics running on after a stop).
+    const elapsed = p.playing && since < STALE_MS ? Math.min(since, 400) : 0;
     return p.ms + elapsed - delayRef.current;
   }, []);
 
-  const current = live[0];
+  const changeMix = (patch: Partial<MixSettings>) => {
+    if (!mix || !info) return;
+    const next = { ...mix, ...patch };
+    lastTouch.current = performance.now();
+    setMix(next);
+    if (sendTimer.current) clearTimeout(sendTimer.current);
+    const target = info.identity;
+    const performanceId = info.performanceId;
+    sendTimer.current = setTimeout(() => {
+      const data = new TextEncoder().encode(JSON.stringify({ type: "set", performanceId, ...next }));
+      roomRef.current?.localParticipant.publishData(data, { reliable: true, topic: "ctl", destinationIdentities: [target] }).catch(() => {});
+    }, 120);
+  };
+
+  const current = live.find((l) => l.identity === info?.identity) ?? live[0];
 
   return (
     <div className="space-y-4">
@@ -188,10 +251,36 @@ export function HostStage({ t, k }: { t: Dictionary["live"]; k: Dictionary["kara
               </span>
               <span className="font-semibold">{current.performers}</span>
               <span className="text-muted">{current.song}</span>
+              {info && (
+                <>
+                  <Badge tone={info.mode === "singer" ? "success" : "accent"}>
+                    {info.mode === "singer" ? t.modeSinger : info.videoHasLyrics ? t.modeMinusVideo : t.modeMinus}
+                  </Badge>
+                  <Badge>{info.playing ? `▶ ${t.playing}` : `⏸ ${t.paused}`}</Badge>
+                  <span className="font-mono text-xs text-muted">
+                    {mmss(info.trackMs)}
+                    {info.durationMs > 0 && ` / ${mmss(info.durationMs)}`}
+                  </span>
+                </>
+              )}
               {live.length > 1 && <span className="text-xs text-warning">{t.multipleLive.replace("{n}", String(live.length))}</span>}
             </div>
           ) : (
             <Card className="text-center text-muted">{t.waiting}</Card>
+          )}
+          {current && mix && (
+            <Card className="space-y-3">
+              <div>
+                <h3 className="font-semibold">{t.mixTitle}</h3>
+                <p className="text-xs text-muted">{t.mixHint}</p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <HostSlider label={t.micVolume} value={mix.micVol} min={0} max={200} step={5} suffix="%" onChange={(v) => changeMix({ micVol: v })} />
+                <HostSlider label={t.trackVolume} value={mix.trackVol} min={0} max={150} step={5} suffix="%" onChange={(v) => changeMix({ trackVol: v })} />
+                <HostSlider label={t.syncDelay} value={mix.delayMs} min={0} max={500} step={10} suffix=" ms" onChange={(v) => changeMix({ delayMs: v })} />
+              </div>
+              <p className="text-xs text-muted">{t.syncHint}</p>
+            </Card>
           )}
           <div className={cn("rounded-lg border border-accent/30 bg-[radial-gradient(ellipse_at_center,rgb(109_108_247/0.12),transparent_70%)]")}>
             {lines?.length ? (
@@ -211,5 +300,38 @@ export function HostStage({ t, k }: { t: Dictionary["live"]; k: Dictionary["kara
       )}
       <div ref={audioBox} className="hidden" />
     </div>
+  );
+}
+
+const sameMix = (a: MixSettings, b: MixSettings) => a.micVol === b.micVol && a.trackVol === b.trackVol && a.delayMs === b.delayMs;
+
+function HostSlider({
+  label,
+  value,
+  min,
+  max,
+  step,
+  suffix,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  suffix: string;
+  onChange: (v: number) => void;
+}) {
+  return (
+    <label className="block text-xs text-muted">
+      <span className="mb-1 flex justify-between">
+        {label}
+        <span className="font-mono">
+          {value}
+          {suffix}
+        </span>
+      </span>
+      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-[var(--color-accent)]" />
+    </label>
   );
 }

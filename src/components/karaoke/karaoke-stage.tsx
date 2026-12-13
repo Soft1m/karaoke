@@ -143,6 +143,8 @@ export function KaraokeStage(props: Props) {
   const playing = videoId && yt.status !== "error" ? yt.status === "playing" || yt.status === "buffering" : manual.running;
   const playingRef = useRef(playing);
   playingRef.current = !!playing;
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.code !== "Space" || (e.target as HTMLElement)?.closest("input, textarea, button, [role=radio]")) return;
@@ -290,7 +292,18 @@ export function KaraokeStage(props: Props) {
         </Button>
       </div>
 
-      <GoLive performanceId={performanceId} getLyricMs={getMs} isPlaying={() => playingRef.current} t={t.live} />
+      <GoLive
+        performanceId={performanceId}
+        getState={() => ({
+          lyricMs: getMs(),
+          playing: playingRef.current,
+          mode: modeRef.current,
+          videoHasLyrics: props.videoHasLyrics,
+          trackMs: clock.getMs(),
+          durationMs: clock.durationMs(),
+        })}
+        t={t.live}
+      />
 
       {/* ── Settings drawer ──────────────────────────────────────────── */}
       {panel === "settings" && (
