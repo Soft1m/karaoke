@@ -26,13 +26,15 @@ with sync_playwright() as p:
         pg = ctx.new_page()
         pg.goto("http://localhost:3100" + path, wait_until="networkidle", timeout=120000)
         pg.add_style_tag(content="nextjs-portal{display:none!important}")
-        pg.wait_for_timeout(1200)
+        pg.wait_for_timeout(2400)
         for f in flags:
             if f.startswith("--click="):
                 # Local UI state only (e.g. open the vote picker). Guarded to preview routes with fake ids.
                 assert path.startswith("/design-preview/"), "clicks allowed only on preview routes"
                 pg.get_by_role("button", name=f.split("=", 1)[1]).first.click()
                 pg.wait_for_timeout(500)
+                pg.evaluate("window.scrollTo(0, 0)")
+                pg.wait_for_timeout(300)
         full = "--viewport" not in flags
         pg.screenshot(path=f"{OUT}/{name}-{label}.png", full_page=full)
         print("saved", f"{OUT}/{name}-{label}.png")

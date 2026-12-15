@@ -10,9 +10,9 @@ const wobble = () => FROZEN_MS + (Math.floor(performance.now() / 100) % 2) * 40;
 
 export function StageWindowView({ t, k, performers, song }: { t: Dictionary["live"]; k: Dictionary["karaoke"]; performers: string; song: string }) {
   return (
-    <div className="fixed inset-0 z-[100] bg-black text-text">
-      <div className="relative h-full w-full overflow-hidden bg-black bg-[radial-gradient(ellipse_at_center,rgb(109_108_247/0.14),transparent_70%)]">
-        <LyricsView lines={fakeLines} getMs={wobble} labels={{ getReady: k.getReady, end: k.end }} className="h-full" />
+    <div className="fixed inset-0 z-[100] bg-stage text-stage-text">
+      <div className="stage-surface relative h-full w-full overflow-hidden bg-stage bg-[image:var(--stage-backdrop)] text-stage-text">
+        <LyricsView lines={fakeLines} getMs={wobble} labels={{ getReady: k.getReady, end: k.end }} className="h-[calc(100%-8rem)] sm:h-[calc(100%-11rem)]" />
         <Caption performers={performers} song={song} label={t.nowSinging} big />
       </div>
     </div>
