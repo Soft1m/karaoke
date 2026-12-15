@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { groupQueue, type QueueItem } from "@/lib/data/queue";
 import { SectionTitle } from "@/components/ui";
+import { format } from "@/lib/i18n/config";
 import { QueueCard } from "./queue-card";
 import { VoteControl } from "./vote-control";
 
@@ -15,7 +16,7 @@ export type VotingContext = {
 
 function Section({ title, count, live, children }: { title: string; count?: number; live?: boolean; children: ReactNode }) {
   return (
-    <section className="space-y-3">
+    <section className="queue-section space-y-3">
       <SectionTitle count={count} live={live}>
         {title}
       </SectionTitle>
@@ -72,7 +73,20 @@ export function QueueSections({
       {showPerforming && (
         <Section title={t.queue.nowPerforming} live={!!g.performing}>
           {g.performing ? (
-            <QueueCard item={g.performing} t={t} variant="hero" highlightMine={mine(g.performing)} />
+            <QueueCard
+              item={g.performing}
+              t={t}
+              variant="hero"
+              highlightMine={mine(g.performing)}
+              meta={
+                <>
+                  <span className="sr-only">{format(t.queue.trackOf, { n: g.done.length + 1, total: items.length })}</span>
+                  <span aria-hidden>
+                    {g.done.length + 1}/{items.length}
+                  </span>
+                </>
+              }
+            />
           ) : (
             <p className="empty-state rounded-lg border border-dashed border-border-strong p-5 text-center text-muted">{t.queue.nobodyOnStage}</p>
           )}

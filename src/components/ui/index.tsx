@@ -173,6 +173,43 @@ export function SectionTitle({ children, count, live }: { children: ReactNode; c
   );
 }
 
+/* ---------------------------------------------------------------- Icons
+   One set: 16px, 1.5 stroke, current text colour. Transport glyphs are the icon language. */
+const iconPaths = {
+  play: <path d="M7 4.5v15l12-7.5z" />,
+  next: (
+    <>
+      <path d="M5 5v14l10-7z" />
+      <path d="M19 5v14" />
+    </>
+  ),
+  star: <path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" />,
+  mic: (
+    <>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
+    </>
+  ),
+};
+export function Icon({ name, size = 16, className }: { name: keyof typeof iconPaths; size?: number; className?: string }) {
+  return (
+    <svg
+      aria-hidden
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5 * (24 / size)}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={cn("icon shrink-0", className)}
+    >
+      {iconPaths[name]}
+    </svg>
+  );
+}
+
 /** Pulsing "on air" dot. Decorative; pair it with text. */
 export function LiveDot({ className }: { className?: string }) {
   return (

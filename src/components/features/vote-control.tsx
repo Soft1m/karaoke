@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import { Button, cn } from "@/components/ui";
+import { Button, Icon, cn } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { format } from "@/lib/i18n/config";
 import { castVote } from "@/app/vote-actions";
@@ -53,9 +53,7 @@ export function VoteControl({
           </>
         ) : (
           <Button size="sm" onClick={() => setOpen(true)}>
-            <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" />
-            </svg>
+            <Icon name="star" />
             {t.rate}
           </Button>
         )}

@@ -20,6 +20,8 @@
   --color-live: var(--color-live);
   --color-stage: var(--color-stage);
   --color-stage-text: var(--color-stage-text);
+  --color-lcd: var(--color-lcd);
+  --color-lcd-text: var(--color-lcd-text);
   --color-success: var(--color-success);
   --color-warning: var(--color-warning);
   --color-danger: var(--color-danger);
@@ -29,6 +31,7 @@
   --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-display), ui-sans-serif, system-ui, sans-serif;
   --font-lyrics: var(--font-lyrics), ui-sans-serif, system-ui, sans-serif;
+  --font-lcd: var(--font-lcd), ui-monospace, monospace;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 

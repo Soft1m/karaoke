@@ -179,6 +179,7 @@ export const en = {
     live: "Live",
     seeFull: "Full queue",
     you: "You",
+    trackOf: "Performance {n} of {total}",
   },
   adminNav: {
     dashboard: "Dashboard",
@@ -242,7 +243,7 @@ export const en = {
     change: "Change",
     submit: "Submit rating",
     update: "Update rating",
-    saved: "Rating saved — thank you!",
+    saved: "Rating saved",
     loginToVote: "Log in to rate",
     ownPerformance: "Your performance",
     pickHint: "Pick a score from {min} to {max}",
@@ -383,8 +384,8 @@ export const en = {
   },
   karaoke: {
     title: "Karaoke",
-    open: "🎤 Karaoke screen",
-    yourTurn: "It's your turn! Open the karaoke screen",
+    open: "Karaoke screen",
+    yourTurn: "Your turn — open the karaoke screen",
     forbidden: "Only the performers of this song and administrators can open its karaoke screen.",
     performing: "On stage now",
     play: "Play",

@@ -38,11 +38,15 @@
   --color-lyric-fill: var(--color-accent);
   --color-lyric-base: rgb(238 242 248 / 0.95);
   --stage-backdrop: radial-gradient(ellipse at center, rgb(109 108 247 / 0.14), transparent 70%);
+  /* LCD display (D directions; unused by the others) */
+  --color-lcd: #0d0f14;
+  --color-lcd-text: var(--color-accent);
 
   /* Type */
   --font-body: var(--font-geist-sans);
   --font-display: var(--font-geist-sans);
   --font-lyrics: var(--font-geist-sans);
+  --font-lcd: var(--font-geist-mono);
   --display-weight: 700;
   --display-tracking: -0.025em;
 
@@ -208,3 +212,106 @@
   --radius-lg: 1.125rem;
   --radius-button: 0.75rem;
 }
+
+/* ─────────────────────────────────────────────────────────────── D · Player (unslop pass)
+   A 2000s desktop media player as atmosphere: a quiet player body with hairline bevels, one small
+   lit LCD (now playing, position, time), transport glyphs, a playlist queue. Chrome stays neutral;
+   the LCD is the one bright element. Fonts: Geist (interface) + Geist Mono (LCD and figures), both
+   already installed and full Cyrillic. Shared shape/LCD rules live in directions.css ([data-design^="D"]). */
+
+/* D1 · dark graphite body, amber LCD */
+:root[data-design="D1"] {
+  --color-bg: #141415;
+  --color-surface: #1a1b1d;
+  --color-surface-2: #242528;
+  --color-border: rgb(236 236 236 / 0.09);
+  --color-border-strong: rgb(236 236 236 / 0.16);
+  --color-text: #ececec;            /* 15.6:1 on bg */
+  --color-text-muted: #a3a4a9;      /* secondary: 7.4:1 on bg, 6.2:1 on raised */
+  --color-text-inverse: #141415;
+  --color-accent: #f2a93b;          /* amber, 9.2:1 on bg; selection, key figure, focus */
+  --color-accent-hover: #f6bc63;
+  --color-accent-2: #8a8b90;        /* muted text role, 5.4:1 on bg */
+  --color-accent-3: #a3a4a9;
+  --color-live: #f2a93b;
+  --color-success: #4cc38a;
+  --color-warning: #d9a24a;
+  --color-danger: #e5484d;
+
+  --color-lcd: #100d08;
+  --color-lcd-text: #ffb84d;        /* 11.3:1 on the LCD */
+
+  --color-stage: #0f1011;
+  --color-stage-text: #ececec;      /* 16.1:1 */
+  --color-lyric-fill: #ffb84d;
+  --color-lyric-base: #ececec;
+  --stage-backdrop: none;
+
+  --font-body: var(--font-geist-sans);
+  --font-display: var(--font-geist-sans);
+  --font-lyrics: var(--font-geist-sans);
+  --font-lcd: var(--font-geist-mono);
+  --display-weight: 500;
+  --display-tracking: -0.02em;
+
+  --glow-accent: none;
+  --glow-accent-strong: none;
+  --gradient-brand: none;
+  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.04);
+  --shadow-button: inset 0 1px 0 rgb(255 255 255 / 0.5);
+  --page-backdrop: none;
+
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-button: 0.5rem;
+}
+
+/* D2 · light silver body, reflective grey-green LCD, cobalt selection */
+:root[data-design="D2"] {
+  --color-bg: #e6e7ea;
+  --color-surface: #f4f4f6;
+  --color-surface-2: #dadbdf;
+  --color-border: rgb(23 24 26 / 0.12);
+  --color-border-strong: rgb(23 24 26 / 0.22);
+  --color-text: #17181a;            /* 14.4:1 on bg */
+  --color-text-muted: #45474d;      /* secondary: 7.5:1 on bg, 6.7:1 on raised */
+  --color-text-inverse: #ffffff;
+  --color-accent: #2350c2;          /* cobalt, 5.7:1 on bg; white on it 7.0:1 */
+  --color-accent-hover: #1c43a6;
+  --color-accent-2: #5a5c62;        /* muted text role, 5.3:1 on bg */
+  --color-accent-3: #45474d;
+  --color-live: #2350c2;
+  --color-success: #16803f;
+  --color-warning: #8a5a00;
+  --color-danger: #c42b2b;
+
+  --color-lcd: #c3ccb0;
+  --color-lcd-text: #1a2212;        /* 9.8:1 on the LCD */
+
+  --color-stage: #e3e4e7;
+  --color-stage-text: #17181a;      /* 14.0:1 */
+  --color-lyric-fill: #2350c2;      /* 5.5:1 on the stage */
+  --color-lyric-base: #17181a;
+  --stage-backdrop: none;
+
+  --font-body: var(--font-geist-sans);
+  --font-display: var(--font-geist-sans);
+  --font-lyrics: var(--font-geist-sans);
+  --font-lcd: var(--font-geist-mono);
+  --display-weight: 500;
+  --display-tracking: -0.02em;
+
+  --glow-accent: none;
+  --glow-accent-strong: none;
+  --gradient-brand: none;
+  --shadow-card: inset 0 1px 0 #ffffff, 0 1px 2px rgb(0 0 0 / 0.05);
+  --shadow-button: inset 0 1px 0 rgb(255 255 255 / 0.16);
+  --page-backdrop: none;
+
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-button: 0.5rem;
+}
+:root[data-design="D2"] { color-scheme: light; }

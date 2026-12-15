@@ -1,4 +1,4 @@
-import { ButtonLink } from "@/components/ui";
+import { ButtonLink, Icon } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import type { QueueItem } from "@/lib/data/queue";
 
@@ -14,11 +14,11 @@ export function YourTurnBanner({ items, userId, t }: { items: QueueItem[]; userI
   return (
     <div className="your-turn flex flex-col items-start gap-3 rounded-lg border border-accent bg-accent/10 p-4 sm:flex-row sm:items-center sm:p-5">
       <p className="flex-1">
-        <span className="display-type block text-lg leading-snug">
-          {mine.queue_status === "performing" ? "🎤 " : "⏭ "}
+        <span className="display-type flex items-center gap-2 text-lg leading-snug">
+          <Icon name={mine.queue_status === "performing" ? "play" : "next"} className="your-turn-icon text-accent" />
           {t.karaoke.yourTurn}
         </span>
-        <span className="mt-0.5 block text-sm text-muted">
+        <span className="mt-1 block pl-6 text-sm text-muted">
           {mine.song_title} — {mine.artist}
         </span>
       </p>

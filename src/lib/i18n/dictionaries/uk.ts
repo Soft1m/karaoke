@@ -181,6 +181,7 @@ export const uk: Dictionary = {
     live: "Наживо",
     seeFull: "Уся черга",
     you: "Ви",
+    trackOf: "Виступ {n} з {total}",
   },
   adminNav: {
     dashboard: "Огляд",
@@ -244,7 +245,7 @@ export const uk: Dictionary = {
     change: "Змінити",
     submit: "Надіслати оцінку",
     update: "Оновити оцінку",
-    saved: "Оцінку збережено — дякуємо!",
+    saved: "Оцінку збережено",
     loginToVote: "Увійдіть, щоб оцінити",
     ownPerformance: "Ваш виступ",
     pickHint: "Оберіть оцінку від {min} до {max}",
@@ -385,8 +386,8 @@ export const uk: Dictionary = {
   },
   karaoke: {
     title: "Караоке",
-    open: "🎤 Караоке-екран",
-    yourTurn: "Ваша черга! Відкрийте караоке-екран",
+    open: "Караоке-екран",
+    yourTurn: "Ваша черга — відкрийте караоке-екран",
     forbidden: "Караоке-екран цієї пісні доступний лише її виконавцям та адміністраторам.",
     performing: "Зараз на сцені",
     play: "Грати",

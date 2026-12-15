@@ -1,11 +1,11 @@
 import Link from "next/link";
 import type { Tables } from "@/lib/supabase/database.types";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
-import type { Locale } from "@/lib/i18n/config";
+import { format, type Locale } from "@/lib/i18n/config";
 import { groupQueue, type QueueItem } from "@/lib/data/queue";
 import type { PublicLeaderboardRow } from "@/lib/data/votes";
 import { LeaderboardList } from "@/components/features/leaderboard-list";
-import { Avatar, ButtonLink, Card, LiveDot, SectionTitle, cn } from "@/components/ui";
+import { Avatar, ButtonLink, Card, Icon, LiveDot, SectionTitle, cn } from "@/components/ui";
 import { QueueSections } from "@/components/features/queue-sections";
 import { YourTurnBanner } from "@/components/features/your-turn-banner";
 
@@ -83,7 +83,7 @@ export function HomeView({
             </div>
           </div>
 
-          {stageInHero && <OnStagePanel performing={g.performing} next={g.next} t={t} />}
+          {stageInHero && <OnStagePanel performing={g.performing} next={g.next} track={g.performing ? { n: g.done.length + 1, total: items.length } : null} t={t} />}
         </div>
       </section>
 
@@ -130,15 +130,15 @@ export function HomeView({
 }
 
 /** The "spotlight" in the hero: who is singing now and who is next. */
-function OnStagePanel({ performing, next, t }: { performing: QueueItem | null; next: QueueItem | null; t: Dictionary }) {
+function OnStagePanel({ performing, next, track, t }: { performing: QueueItem | null; next: QueueItem | null; track: { n: number; total: number } | null; t: Dictionary }) {
   return (
     <div className="on-stage relative min-w-0 rounded-lg border border-border bg-bg/70 p-5 sm:p-6">
       <SectionTitle live={!!performing}>{t.queue.nowPerforming}</SectionTitle>
       {performing ? (
-        <div className="mt-4 flex items-center gap-4">
+        <div className="lcd mt-4 flex items-center gap-4">
           <Avatar url={performing.avatar_url} name={performing.owner_display_name} size={56} />
-          <div className="min-w-0">
-            <p className="on-stage-name display-type break-words text-xl leading-tight sm:text-3xl">
+          <div className="min-w-0 flex-1">
+            <p className="on-stage-name lcd-name display-type break-words text-xl leading-tight sm:text-3xl">
               {performing.owner_user_id ? (
                 <Link href={`/u/${performing.owner_user_id}`} className="hover:text-accent">
                   {performing.owner_display_name}
@@ -147,16 +147,25 @@ function OnStagePanel({ performing, next, t }: { performing: QueueItem | null; n
                 performing.owner_display_name
               )}
             </p>
-            <p className="mt-1 text-base text-text/90">
+            <p className="lcd-song mt-1 text-base text-text/90">
               {performing.song_title} <span className="text-muted">— {performing.artist}</span>
             </p>
           </div>
+          {track && (
+            <span className="lcd-meta self-start font-lcd text-xs tabular-nums text-muted">
+              <span className="sr-only">{format(t.queue.trackOf, track)}</span>
+              <span aria-hidden>
+                {track.n}/{track.total}
+              </span>
+            </span>
+          )}
         </div>
       ) : (
         <p className="mt-4 text-muted">{t.queue.nobodyOnStage}</p>
       )}
       {next && (
-        <p className="on-stage-next mt-5 flex min-w-0 items-baseline gap-2 border-t border-border pt-4 text-sm">
+        <p className="on-stage-next mt-5 flex min-w-0 items-center gap-2 border-t border-border pt-4 text-sm">
+          <Icon name="next" className="text-muted" />
           <span className="shrink-0 font-semibold text-muted">{t.queue.upNext}</span>
           <span className="truncate">
             <span className="font-semibold">{next.owner_display_name}</span>

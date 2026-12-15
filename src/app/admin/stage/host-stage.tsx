@@ -397,7 +397,15 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
             {current ? (settings.view === "screen" ? t.noScreen : t.noLyrics) : t.waiting}
           </div>
         ))}
-      {current && <Caption performers={current.performers} song={current.song} label={t.nowSinging} big={fill} />}
+      {current && (
+        <Caption
+          performers={current.performers}
+          song={current.song}
+          label={t.nowSinging}
+          big={fill}
+          time={info ? `${mmss(info.trackMs)}${info.durationMs > 0 ? ` / ${mmss(info.durationMs)}` : ""}` : undefined}
+        />
+      )}
     </div>
   );
 
@@ -533,18 +541,32 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
   );
 }
 
-export function Caption({ performers, song, label, big }: { performers: string; song: string; label: string; big: boolean }) {
+export function Caption({
+  performers,
+  song,
+  label,
+  big,
+  time,
+}: {
+  performers: string;
+  song: string;
+  label: string;
+  big: boolean;
+  /** Elapsed / total, e.g. "01:42 / 03:55", when the performer reports it. */
+  time?: string;
+}) {
   return (
-    <div className={cn("stage-caption pointer-events-none absolute inset-x-0 bottom-0", big ? "is-big px-6 pb-6 pt-24 sm:px-10 sm:pb-9" : "px-4 pb-4 pt-12 sm:px-5")}>
-      <div className="stage-caption-plate inline-block max-w-full">
-        <p className={cn("stage-caption-label flex items-center gap-2 font-semibold", big ? "text-sm sm:text-base" : "text-[0.7rem]")}>
+    <div className={cn("stage-caption pointer-events-none absolute inset-x-0 bottom-0", big ? "is-big px-6 pb-6 pt-24 sm:px-10 sm:pb-10" : "px-4 pb-4 pt-12 sm:px-5")}>
+      <div className="stage-caption-plate lcd inline-block max-w-full">
+        <p className={cn("stage-caption-label flex items-center gap-2 font-semibold", big ? "text-sm sm:text-base" : "text-xs")}>
           <LiveDot />
           {label}
+          {time && <span className="stage-caption-time ml-auto pl-6 font-lcd font-normal tabular-nums">{time}</span>}
         </p>
-        <p className={cn("stage-caption-name display-type break-words leading-[1.05]", big ? "text-4xl sm:text-6xl" : "text-xl sm:text-2xl")}>
+        <p className={cn("stage-caption-name lcd-name display-type break-words leading-[1.05]", big ? "text-4xl sm:text-6xl" : "text-xl sm:text-2xl")}>
           {performers}
         </p>
-        {song && <p className={cn("stage-caption-song mt-1", big ? "text-lg sm:text-2xl" : "text-sm sm:text-base")}>{song}</p>}
+        {song && <p className={cn("stage-caption-song lcd-song mt-1", big ? "text-lg sm:text-2xl" : "text-sm sm:text-base")}>{song}</p>}
       </div>
     </div>
   );
