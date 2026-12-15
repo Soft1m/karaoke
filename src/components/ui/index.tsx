@@ -197,6 +197,25 @@ const iconPaths = {
       <path d="M12 7.5V12l3 2" />
     </>
   ),
+  noteSolid: (
+    <path fill="currentColor" stroke="none" d="M9 4.5l11-2.2v13.2a3.2 3.2 0 1 1-2.2-3V6.9L11.2 8.2v9.3a3.2 3.2 0 1 1-2.2-3z" />
+  ),
+  clockSolid: (
+    <path
+      fill="currentColor"
+      stroke="none"
+      fillRule="evenodd"
+      d="M12 2.5a9.5 9.5 0 1 1 0 19 9.5 9.5 0 0 1 0-19zm-1.1 4.5v6l4.6 2.8 1-1.7-3.4-2V7z"
+    />
+  ),
+  playSolid: <path fill="currentColor" stroke="none" d="M6 3.5v17l14-8.5z" />,
+  micSolid: (
+    <>
+      <rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor" stroke="none" />
+      <path d="M5 11a7 7 0 0 0 14 0M12 18v3.5" />
+    </>
+  ),
+  speakerSolid: <path fill="currentColor" stroke="none" d="M3 9h4l6-5v16l-6-5H3zM16 8.5a5 5 0 0 1 0 7l-1.4-1.4a3 3 0 0 0 0-4.2z" />,
   mic: (
     <>
       <rect x="9" y="3" width="6" height="11" rx="3" />

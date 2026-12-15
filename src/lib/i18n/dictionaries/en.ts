@@ -540,6 +540,8 @@ export const en = {
     knobMusic: "Music",
     knobSync: "Sync",
     knobMaster: "Volume",
+    vuLow: "Quiet",
+    vuHigh: "Loud",
     viewAuto: "Auto",
     viewLyrics: "Lyrics",
     viewScreen: "Performer's screen",

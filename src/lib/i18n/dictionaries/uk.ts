@@ -542,6 +542,8 @@ export const uk: Dictionary = {
     knobMusic: "Музика",
     knobSync: "Синхрон",
     knobMaster: "Гучність",
+    vuLow: "Тихо",
+    vuHigh: "Гучно",
     viewAuto: "Авто",
     viewLyrics: "Текст",
     viewScreen: "Екран виконавця",

@@ -41,7 +41,7 @@ export function HostMixer({
             <LevelBar label={t.micLevel} />
           </div>
           <div className="e-only">
-            <VuMeter label={t.micLevel} />
+            <VuMeter label={t.micLevel} icon="micSolid" low={t.vuLow} high={t.vuHigh} />
           </div>
         </div>
         <div ref={musicRef} style={zero} className="mixer-meter mixer-meter--music">
@@ -49,7 +49,7 @@ export function HostMixer({
             <LevelBar label={t.musicLevel} />
           </div>
           <div className="e-only">
-            <VuMeter label={t.musicLevel} />
+            <VuMeter label={t.musicLevel} icon="noteSolid" low={t.vuLow} high={t.vuHigh} />
           </div>
         </div>
 
@@ -61,10 +61,10 @@ export function HostMixer({
         </div>
 
         <div className="e-only mixer-knobs">
-          <Knob label={t.knobVoice} ariaLabel={t.micVolume} value={settings.voiceVol} min={0} max={400} step={10} suffix="%" onChange={(v) => update({ voiceVol: v })} />
-          <Knob label={t.knobMusic} ariaLabel={t.trackVolume} value={settings.musicVol} min={0} max={300} step={5} suffix="%" onChange={(v) => update({ musicVol: v })} />
-          <Knob label={t.knobSync} ariaLabel={t.hostSync} value={settings.syncMs} min={-300} max={500} step={10} suffix=" ms" onChange={(v) => update({ syncMs: v })} />
-          <Knob label={t.knobMaster} ariaLabel={t.masterVolume} value={settings.volume} min={0} max={150} step={5} suffix="%" size="lg" onChange={(v) => update({ volume: v })} />
+          <Knob className="knob--voice" label={t.knobVoice} ariaLabel={t.micVolume} value={settings.voiceVol} min={0} max={400} step={10} suffix="%" onChange={(v) => update({ voiceVol: v })} />
+          <Knob className="knob--music" label={t.knobMusic} ariaLabel={t.trackVolume} value={settings.musicVol} min={0} max={300} step={5} suffix="%" onChange={(v) => update({ musicVol: v })} />
+          <Knob className="knob--sync" label={t.knobSync} ariaLabel={t.hostSync} value={settings.syncMs} min={-300} max={500} step={10} suffix=" ms" onChange={(v) => update({ syncMs: v })} />
+          <Knob className="knob--master" readoutIcon="speakerSolid" label={t.knobMaster} ariaLabel={t.masterVolume} value={settings.volume} min={0} max={150} step={5} suffix="%" size="lg" onChange={(v) => update({ volume: v })} />
         </div>
       </div>
 

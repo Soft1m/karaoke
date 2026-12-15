@@ -32,6 +32,7 @@ export function PlayerHero({
   const p = g.performing;
 
   return (
+    <>
     <section className="player e-only" aria-labelledby="player-title">
       <header className="player-titlebar">
         <span aria-hidden className="grip" />
@@ -52,7 +53,7 @@ export function PlayerHero({
             )}
             {p && (
               <span className="lcd-pair">
-                <Icon name="note" size={14} className="lcd-icon" />
+                <Icon name="noteSolid" size={16} className="lcd-icon" />
                 <span className="lcd-key">{t.player.track}</span>
                 <span className="lcd-num tabular-nums" data-ghost={ghostOf(`${g.done.length + 1}/${items.length}`)}>
                   {g.done.length + 1}/{items.length}
@@ -61,7 +62,7 @@ export function PlayerHero({
             )}
             {date && (
               <span className="lcd-date">
-                <Icon name="clock" size={14} className="lcd-icon" />
+                <Icon name="clockSolid" size={16} className="lcd-icon" />
                 <span className="lcd-num tabular-nums" data-ghost={ghostOf(date)}>
                   {date}
                 </span>
@@ -99,12 +100,14 @@ export function PlayerHero({
             </ButtonLink>
           )}
           <ButtonLink href="/queue" size="lg" variant={queueIsPrimary ? "primary" : "secondary"}>
-            <Icon name="play" />
+            <Icon name="playSolid" />
             {t.home.viewQueue}
           </ButtonLink>
         </div>
-        <p className="player-desc">{event?.description ?? t.home.heroBody}</p>
       </div>
     </section>
+    {/* Explanatory copy lives outside the device body */}
+    <p className="player-desc e-only">{event?.description ?? t.home.heroBody}</p>
+    </>
   );
 }

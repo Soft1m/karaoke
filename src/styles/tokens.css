@@ -471,13 +471,13 @@
    recessed teal/cyan backlit LCDs with ghost segments, warm backlit VU faces, metal knobs.
    Handjet only on LCDs and window titlebars; Geist everywhere else. Builds on the E structure. */
 :root[data-design="F"] {
-  --color-bg: #d6d5cf;              /* desk */
-  --color-surface: #dddbd3;
-  --color-surface-2: #cfcdc4;
+  --color-bg: #cfcbc2;              /* desk */
+  --color-surface: #d8d4cb;
+  --color-surface-2: #cbc7bd;
   --color-border: rgb(0 0 0 / 0.16);
   --color-border-strong: rgb(0 0 0 / 0.28);
   --color-text: #1f1e1b;            /* 11.3:1 desk, 10.8:1 chassis */
-  --color-text-muted: #45443e;      /* secondary: 6.6:1 desk, 6.3:1 chassis */
+  --color-text-muted: #45443e;      /* secondary: 5.4:1 on the darkest chassis tone */
   --color-text-inverse: #ffffff;
   --color-accent: #08544b;          /* teal ink on silver: 5.9:1 chassis; white on it 8.9:1 */
   --color-accent-hover: #0a6a5e;
@@ -488,9 +488,9 @@
   --color-warning: #7d5100;
   --color-danger: #a12b22;
 
-  --chassis-top: #e3e0d6;
-  --chassis-bottom: #bfbcb0;
-  --chassis-edge: #76746b;
+  --chassis-top: #e2ded5;
+  --chassis-bottom: #c4c0b6;
+  --chassis-edge: #7d796f;
   --chassis-texture:
     repeating-linear-gradient(90deg, rgb(255 255 255 / 0.16) 0 1px, rgb(0 0 0 / 0.035) 1px 2px, transparent 2px 3px),
     repeating-linear-gradient(90deg, transparent 0 7px, rgb(0 0 0 / 0.025) 7px 8px, transparent 8px 13px, rgb(255 255 255 / 0.12) 13px 14px);
@@ -503,26 +503,26 @@
   --knob-hi: rgb(255 255 255 / 0.95);
   --engrave: 0 1px 0 rgb(255 255 255 / 0.75);
 
-  --color-lcd: #054339;
-  --lcd-top: #075646;               /* backlight, brighter at the top like reference 1 */
-  --lcd-bottom: #033329;
-  --color-lcd-text: #4ff7ea;        /* 7.9:1 on the brightest LCD tone, 10.7:1 on the darkest */
-  --lcd-dim: #36d0bf;               /* 5.7:1 / 7.6:1 */
-  --lcd-ghost: rgb(67 245 228 / 0.09);
-  --lcd-cell: #0a5a4c;
-  --lcd-glow: rgb(67 245 228 / 0.45);
+  --color-lcd: #116a63;
+  --lcd-top: #137068;               /* backlight centre, reference-like saturated teal */
+  --lcd-bottom: #0b524c;            /* vignette edge */
+  --color-lcd-text: #7ffbf6;        /* 4.8:1 on the brightest LCD tone, 7.3:1 at the edges */
+  --lcd-dim: #7ffbf6;               /* status uses full brightness, like the reference */
+  --lcd-ghost: rgb(127 251 246 / 0.10);
+  --lcd-cell: #0e5f58;
+  --lcd-glow: rgb(127 251 246 / 0.55);
 
-  --meter-top: #ffe9b4;             /* warm backlit VU face */
-  --meter-bottom: #eaa64b;
-  --meter-ink: #3a2810;             /* 9.6:1 on the face */
-  --meter-hot: #c4361d;
+  --meter-top: #ffcf7a;             /* glowing centre */
+  --meter-bottom: #d98a2b;
+  --meter-ink: #2a1a0a;             /* 7.9:1 on the face centre */
+  --meter-hot: #d23a1e;
 
-  --pl-bg: #04372e;
-  --pl-text: #dffcf7;               /* 12.0:1 */
-  --pl-dim: #8fd8cc;                /* 8.0:1 */
-  --pl-sel-bg: #0e7466;
-  --pl-sel-text: #ffffff;           /* 5.7:1 */
-  --pl-current: #43f5e4;            /* 9.6:1 */
+  --pl-bg: #0a4a44;
+  --pl-text: #e8fffd;               /* 9.7:1 */
+  --pl-dim: #a5ebe4;                /* 7.5:1 */
+  --pl-sel-bg: #17796f;
+  --pl-sel-text: #ffffff;           /* 5.3:1 */
+  --pl-current: #7ffbf6;            /* 8.2:1 */
 
   --color-stage: #021a16;
   --color-stage-text: #e8fbf8;      /* 16.9:1 */
