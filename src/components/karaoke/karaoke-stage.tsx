@@ -422,7 +422,12 @@ export function KaraokeStage(props: Props) {
       {/* ── Stage ────────────────────────────────────────────────────── */}
       <div ref={showRef} className={cn("grid gap-3", showOurLyrics && (bigVideo ? "lg:grid-cols-[1fr_1fr]" : "lg:grid-cols-[1fr_26rem]"))}>
         {showOurLyrics && (
-          <div className="order-2 min-h-[60vh] rounded-lg border border-accent/30 bg-[radial-gradient(ellipse_at_center,rgb(109_108_247/0.12),transparent_70%)] lg:order-1 lg:min-h-[72vh]">
+          <div
+            className={cn(
+              "order-2 min-h-[60vh] overflow-hidden rounded-lg border border-accent/30 lg:order-1 lg:min-h-[72vh]",
+              !editing && lines && timed ? "stage-surface bg-stage bg-[image:var(--stage-backdrop)] text-stage-text" : "bg-surface/60",
+            )}
+          >
             {editing ? (
               <div className="flex h-[60vh] flex-col gap-2 p-3 lg:h-[72vh]">
                 <p className="text-xs text-muted">{s.editing}</p>

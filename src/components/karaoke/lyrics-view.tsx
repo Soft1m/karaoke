@@ -89,7 +89,7 @@ export function LyricsView({
     <div
       ref={containerRef}
       className={cn(
-        "relative overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,black_15%,black_85%,transparent)]",
+        "lyrics relative overflow-hidden font-lyrics text-stage-text [mask-image:linear-gradient(to_bottom,transparent,black_15%,black_85%,transparent)]",
         className,
       )}
     >
@@ -105,7 +105,7 @@ export function LyricsView({
                   {[3, 2, 1].map((n) => (
                     <span
                       key={n}
-                      className={cn("size-3 rounded-full transition-colors", n <= countdown ? "bg-accent glow" : "bg-border")}
+                      className={cn("size-3 rounded-full transition-colors", n <= countdown ? "bg-[var(--color-lyric-fill)]" : "bg-stage-text/20")}
                     />
                   ))}
                 </div>
@@ -119,10 +119,10 @@ export function LyricsView({
                   isActive
                     ? "text-2xl sm:text-3xl lg:text-4xl"
                     : isPast
-                      ? "text-lg text-muted/40 sm:text-2xl"
+                      ? "text-lg text-stage-text/30 sm:text-2xl"
                       : isNext
-                        ? "text-xl text-text/80 sm:text-2xl lg:text-3xl"
-                        : "text-lg text-text/40 sm:text-2xl",
+                        ? "text-xl text-stage-text/80 sm:text-2xl lg:text-3xl"
+                        : "text-lg text-stage-text/45 sm:text-2xl",
                 )}
               >
                 {isActive
@@ -136,10 +136,10 @@ export function LyricsView({
             </div>
           );
         })}
-        {finished && <p className="mt-6 text-2xl text-accent">{labels.end}</p>}
+        {finished && <p className="mt-6 text-2xl text-[var(--color-lyric-fill)]">{labels.end}</p>}
       </div>
       {active === -1 && countdown === null && !finished && (
-        <p className="pointer-events-none absolute inset-x-0 top-6 text-center text-sm uppercase tracking-[0.3em] text-muted">
+        <p className="pointer-events-none absolute inset-x-0 top-6 text-center text-sm font-semibold tracking-wide text-stage-text/70">
           {labels.getReady}
         </p>
       )}

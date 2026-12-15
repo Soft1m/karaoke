@@ -180,6 +180,7 @@ export const uk: Dictionary = {
     with: "разом з",
     live: "Наживо",
     seeFull: "Уся черга",
+    you: "Ви",
   },
   adminNav: {
     dashboard: "Огляд",
@@ -249,6 +250,7 @@ export const uk: Dictionary = {
     pickHint: "Оберіть оцінку від {min} до {max}",
     votingOpen: "Голосування відкрите — оцініть завершені виступи нижче.",
     votingClosed: "Голосування закрите.",
+    cancel: "Скасувати",
     errors: {
       closed: "Голосування закрите.",
       own: "Не можна оцінювати власний виступ.",

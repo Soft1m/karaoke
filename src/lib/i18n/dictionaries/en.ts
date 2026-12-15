@@ -178,6 +178,7 @@ export const en = {
     with: "with",
     live: "Live",
     seeFull: "Full queue",
+    you: "You",
   },
   adminNav: {
     dashboard: "Dashboard",
@@ -247,6 +248,7 @@ export const en = {
     pickHint: "Pick a score from {min} to {max}",
     votingOpen: "Voting is open — rate the finished performances below.",
     votingClosed: "Voting is closed.",
+    cancel: "Cancel",
     errors: {
       closed: "Voting is closed.",
       own: "You can't rate your own performance.",

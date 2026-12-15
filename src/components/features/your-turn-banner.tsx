@@ -12,15 +12,19 @@ export function YourTurnBanner({ items, userId, t }: { items: QueueItem[]; userI
   );
   if (!mine) return null;
   return (
-    <div className="flex flex-col items-start gap-3 rounded-lg border border-accent/60 bg-accent/10 p-4 glow sm:flex-row sm:items-center">
-      <p className="flex-1 font-semibold">
-        {mine.queue_status === "performing" ? "🎤 " : "⏭ "}
-        {t.karaoke.yourTurn}
-        <span className="block text-sm font-normal text-muted">
+    <div className="your-turn flex flex-col items-start gap-3 rounded-lg border border-accent bg-accent/10 p-4 sm:flex-row sm:items-center sm:p-5">
+      <p className="flex-1">
+        <span className="display-type block text-lg leading-snug">
+          {mine.queue_status === "performing" ? "🎤 " : "⏭ "}
+          {t.karaoke.yourTurn}
+        </span>
+        <span className="mt-0.5 block text-sm text-muted">
           {mine.song_title} — {mine.artist}
         </span>
       </p>
-      <ButtonLink href={`/karaoke/${mine.id}`}>{t.karaoke.open}</ButtonLink>
+      <ButtonLink href={`/karaoke/${mine.id}`} size="lg" className="w-full sm:w-auto">
+        {t.karaoke.open}
+      </ButtonLink>
     </div>
   );
 }

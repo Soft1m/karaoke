@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Room, RoomEvent, Track, type RemoteParticipant, type RemoteTrack, type RemoteTrackPublication } from "livekit-client";
-import { Badge, Button, Card, cn } from "@/components/ui";
+import { Badge, Button, Card, LiveDot, cn } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import type { LyricLine } from "@/lib/domain/lyrics";
 import { LyricsView } from "@/components/karaoke/lyrics-view";
@@ -372,9 +372,9 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
   const stageVisual = (fill: boolean) => (
     <div
       className={cn(
-        "relative overflow-hidden bg-black",
+        "stage-surface relative overflow-hidden bg-stage text-stage-text",
         fill ? "h-full w-full" : "rounded-lg border border-border",
-        !showScreen && "bg-[radial-gradient(ellipse_at_center,rgb(109_108_247/0.14),transparent_70%)]",
+        !showScreen && "bg-[image:var(--stage-backdrop)]",
       )}
     >
       <video
@@ -386,9 +386,14 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
       />
       {!showScreen &&
         (lines?.length ? (
-          <LyricsView lines={lines} getMs={getMs} labels={{ getReady: k.getReady, end: k.end }} className={fill ? "h-full" : "h-[60vh]"} />
+          <LyricsView
+            lines={lines}
+            getMs={getMs}
+            labels={{ getReady: k.getReady, end: k.end }}
+            className={fill ? (current ? "h-[calc(100%-8rem)] sm:h-[calc(100%-11rem)]" : "h-full") : "h-[60vh]"}
+          />
         ) : (
-          <div className={cn("flex items-center justify-center px-6 text-center text-muted", fill ? "h-full text-xl" : "h-40 text-sm")}>
+          <div className={cn("flex items-center justify-center px-6 text-center text-stage-text/70", fill ? "h-full text-xl" : "h-40 text-sm")}>
             {current ? (settings.view === "screen" ? t.noScreen : t.noLyrics) : t.waiting}
           </div>
         ))}
@@ -398,7 +403,7 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
 
   if (variant === "output") {
     return (
-      <div className="fixed inset-0 z-[100] bg-black text-text">
+      <div className="fixed inset-0 z-[100] bg-stage text-stage-text">
         {status === "connected" ? (
           stageVisual(true)
         ) : (
@@ -530,15 +535,17 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
 
 export function Caption({ performers, song, label, big }: { performers: string; song: string; label: string; big: boolean }) {
   return (
-    <div
-      className={cn(
-        "pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent text-white",
-        big ? "px-10 pb-8 pt-20" : "px-5 pb-4 pt-12",
-      )}
-    >
-      <p className={cn("font-semibold uppercase tracking-[0.3em] text-accent", big ? "text-sm" : "text-[0.65rem]")}>🎤 {label}</p>
-      <p className={cn("font-bold leading-tight", big ? "text-4xl sm:text-5xl" : "text-xl sm:text-2xl")}>{performers}</p>
-      {song && <p className={cn("text-white/80", big ? "text-xl sm:text-2xl" : "text-sm sm:text-base")}>{song}</p>}
+    <div className={cn("stage-caption pointer-events-none absolute inset-x-0 bottom-0", big ? "is-big px-6 pb-6 pt-24 sm:px-10 sm:pb-9" : "px-4 pb-4 pt-12 sm:px-5")}>
+      <div className="stage-caption-plate inline-block max-w-full">
+        <p className={cn("stage-caption-label flex items-center gap-2 font-semibold", big ? "text-sm sm:text-base" : "text-[0.7rem]")}>
+          <LiveDot />
+          {label}
+        </p>
+        <p className={cn("stage-caption-name display-type break-words leading-[1.05]", big ? "text-4xl sm:text-6xl" : "text-xl sm:text-2xl")}>
+          {performers}
+        </p>
+        {song && <p className={cn("stage-caption-song mt-1", big ? "text-lg sm:text-2xl" : "text-sm sm:text-base")}>{song}</p>}
+      </div>
     </div>
   );
 }

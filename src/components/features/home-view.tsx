@@ -1,10 +1,11 @@
+import Link from "next/link";
 import type { Tables } from "@/lib/supabase/database.types";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import type { Locale } from "@/lib/i18n/config";
-import type { QueueItem } from "@/lib/data/queue";
+import { groupQueue, type QueueItem } from "@/lib/data/queue";
 import type { PublicLeaderboardRow } from "@/lib/data/votes";
 import { LeaderboardList } from "@/components/features/leaderboard-list";
-import { Badge, ButtonLink, Card } from "@/components/ui";
+import { Avatar, ButtonLink, Card, LiveDot, SectionTitle, cn } from "@/components/ui";
 import { QueueSections } from "@/components/features/queue-sections";
 import { YourTurnBanner } from "@/components/features/your-turn-banner";
 
@@ -30,57 +31,69 @@ export function HomeView({
   const votingOpen = !!event?.voting_open && !event?.results_finalized_at;
   const dateFmt = new Intl.DateTimeFormat(locale === "uk" ? "uk-UA" : "en-GB", { dateStyle: "full", timeStyle: "short" });
   const registrationOpen = event?.status === "registration_open";
-  const showQueue = event && (event.status === "live" || items.length > 0);
+  const isLive = event?.status === "live";
+  const showQueue = event && (isLive || items.length > 0);
+  const g = groupQueue(items);
+  // The hero carries the stage while the event is live (or someone is performing).
+  const stageInHero = !!event && (isLive || !!g.performing);
+  // "View queue" becomes the main action when there is nothing else to do.
+  const queueIsPrimary = !registrationOpen && loggedIn;
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-10 sm:space-y-12">
       <YourTurnBanner items={items} userId={currentUserId} t={t} />
 
-      <section className="relative overflow-hidden rounded-lg border border-border bg-surface/70 px-6 py-10 sm:px-10 sm:py-14">
-        <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-accent-2/25 blur-3xl" />
-        <div aria-hidden className="pointer-events-none absolute -bottom-28 left-10 size-64 rounded-full bg-accent/15 blur-3xl" />
-        <div className="relative max-w-2xl space-y-4">
-          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-accent">{t.home.heroKicker}</p>
-          <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
-            {event ? event.name : <span className="text-gradient">{t.home.heroTitle}</span>}
-          </h1>
-          <p className="whitespace-pre-line text-lg text-muted">{event?.description ?? t.home.heroBody}</p>
-          {event && (
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <Badge tone={event.status === "live" ? "accent" : registrationOpen ? "success" : "neutral"}>
-                {event.status === "live" && <span className="size-1.5 animate-pulse rounded-full bg-accent" />}
-                {t.home.status[event.status]}
-              </Badge>
-              {event.starts_at && <span className="text-sm text-muted">{dateFmt.format(new Date(event.starts_at))}</span>}
+      <section className={cn("hero relative overflow-hidden rounded-lg border border-border bg-surface/70", stageInHero && "hero--live")}>
+        <div aria-hidden className="hero-light pointer-events-none absolute inset-0" />
+        <div className={cn("relative grid gap-8 px-5 py-8 sm:px-10 sm:py-12", stageInHero && "lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-center")}>
+          <div className="min-w-0 space-y-5">
+            {event ? (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+                <span
+                  className={cn(
+                    "status-pill inline-flex items-center gap-2 rounded-full border px-3 py-1 font-semibold",
+                    isLive ? "border-live/50 bg-live/10 text-live" : registrationOpen ? "border-success/40 bg-success/10 text-success" : "border-border bg-surface-2 text-muted",
+                  )}
+                >
+                  {isLive && <LiveDot />}
+                  {t.home.status[event.status]}
+                </span>
+                {event.starts_at && <span className="text-muted">{dateFmt.format(new Date(event.starts_at))}</span>}
+              </div>
+            ) : (
+              <p className="text-sm font-semibold text-accent">{t.home.heroKicker}</p>
+            )}
+            <h1 className="hero-title display-type text-balance text-4xl leading-[1.05] sm:text-6xl"><span className="hero-title-text">{event ? event.name : t.home.heroTitle}</span>
+            </h1>
+            <p className="max-w-xl whitespace-pre-line text-base text-muted sm:text-lg">{event?.description ?? t.home.heroBody}</p>
+            <div className="flex flex-wrap gap-3 pt-1">
+              {registrationOpen && (
+                <ButtonLink href={loggedIn ? "/me/application" : "/login?next=%2Fme%2Fapplication"} size="lg">
+                  {loggedIn ? t.application.navLabel : t.application.loginToApply}
+                </ButtonLink>
+              )}
+              {!registrationOpen && !loggedIn && (
+                <ButtonLink href="/login" size="lg">
+                  {t.home.getStarted}
+                </ButtonLink>
+              )}
+              <ButtonLink href="/queue" size="lg" variant={queueIsPrimary ? "primary" : "secondary"}>
+                {t.home.viewQueue}
+              </ButtonLink>
             </div>
-          )}
-          <div className="flex flex-wrap gap-3 pt-4">
-            {registrationOpen && (
-              <ButtonLink href={loggedIn ? "/me/application" : "/login?next=%2Fme%2Fapplication"} size="lg">
-                {loggedIn ? t.application.navLabel : t.application.loginToApply}
-              </ButtonLink>
-            )}
-            {!registrationOpen && !loggedIn && (
-              <ButtonLink href="/login" size="lg">
-                {t.home.getStarted}
-              </ButtonLink>
-            )}
-            <ButtonLink href="/queue" size="lg" variant="secondary">
-              {t.home.viewQueue}
-            </ButtonLink>
           </div>
+
+          {stageInHero && <OnStagePanel performing={g.performing} next={g.next} t={t} />}
         </div>
       </section>
 
       {event && ranking.length > 0 && (
         <section className="mx-auto max-w-3xl space-y-3">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted">
-            {event.results_finalized_at ? t.leaderboard.final : t.leaderboard.top}
-          </h2>
+          <SectionTitle>{event.results_finalized_at ? t.leaderboard.final : t.leaderboard.top}</SectionTitle>
           <LeaderboardList rows={ranking.slice(0, 3)} t={t} final={!!event.results_finalized_at} />
           <div className="text-center">
             <ButtonLink href="/leaderboard" variant="ghost">
-              {t.leaderboard.title} →
+              {t.leaderboard.title}
             </ButtonLink>
           </div>
         </section>
@@ -88,7 +101,7 @@ export function HomeView({
 
       {!event && (
         <Card className="text-center">
-          <h2 className="text-lg font-semibold">{t.home.noEventTitle}</h2>
+          <h2 className="display-type text-lg">{t.home.noEventTitle}</h2>
           <p className="mt-1 text-muted">{t.home.noEventBody}</p>
         </Card>
       )}
@@ -100,15 +113,59 @@ export function HomeView({
             t={t}
             limit={5}
             showDone={votingOpen}
+            showPerforming={!stageInHero}
+            showNext={!stageInHero}
             currentUserId={currentUserId}
             voting={event ? { open: votingOpen, min: event.rating_min, max: event.rating_max, myVotes, loggedIn } : undefined}
           />
           <div className="text-center">
             <ButtonLink href="/queue" variant="ghost">
-              {t.queue.seeFull} →
+              {t.queue.seeFull}
             </ButtonLink>
           </div>
         </div>
+      )}
+    </div>
+  );
+}
+
+/** The "spotlight" in the hero: who is singing now and who is next. */
+function OnStagePanel({ performing, next, t }: { performing: QueueItem | null; next: QueueItem | null; t: Dictionary }) {
+  return (
+    <div className="on-stage relative min-w-0 rounded-lg border border-border bg-bg/70 p-5 sm:p-6">
+      <SectionTitle live={!!performing}>{t.queue.nowPerforming}</SectionTitle>
+      {performing ? (
+        <div className="mt-4 flex items-center gap-4">
+          <Avatar url={performing.avatar_url} name={performing.owner_display_name} size={56} />
+          <div className="min-w-0">
+            <p className="on-stage-name display-type break-words text-xl leading-tight sm:text-3xl">
+              {performing.owner_user_id ? (
+                <Link href={`/u/${performing.owner_user_id}`} className="hover:text-accent">
+                  {performing.owner_display_name}
+                </Link>
+              ) : (
+                performing.owner_display_name
+              )}
+            </p>
+            <p className="mt-1 text-base text-text/90">
+              {performing.song_title} <span className="text-muted">— {performing.artist}</span>
+            </p>
+          </div>
+        </div>
+      ) : (
+        <p className="mt-4 text-muted">{t.queue.nobodyOnStage}</p>
+      )}
+      {next && (
+        <p className="on-stage-next mt-5 flex min-w-0 items-baseline gap-2 border-t border-border pt-4 text-sm">
+          <span className="shrink-0 font-semibold text-muted">{t.queue.upNext}</span>
+          <span className="truncate">
+            <span className="font-semibold">{next.owner_display_name}</span>
+            <span className="text-muted">
+              {" "}
+              — {next.song_title}
+            </span>
+          </span>
+        </p>
       )}
     </div>
   );

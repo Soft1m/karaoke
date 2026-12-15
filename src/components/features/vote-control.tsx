@@ -44,7 +44,7 @@ export function VoteControl({
       <div className="flex flex-wrap items-center gap-3">
         {saved !== null ? (
           <>
-            <span className="rounded-full border border-accent/40 bg-accent/10 px-3 py-1 text-sm font-semibold text-accent">
+            <span className="my-rating inline-flex items-center rounded-full border border-accent/50 bg-accent/10 px-3 py-1 text-sm font-semibold text-accent">
               {format(t.yourRating, { r: saved })}
             </span>
             <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>
@@ -53,7 +53,10 @@ export function VoteControl({
           </>
         ) : (
           <Button size="sm" onClick={() => setOpen(true)}>
-            ★ {t.rate}
+            <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6L2.5 9.4l6.6-.8z" />
+            </svg>
+            {t.rate}
           </Button>
         )}
         {message && (
@@ -66,7 +69,7 @@ export function VoteControl({
   }
 
   return (
-    <div className="space-y-3 rounded-md border border-accent/30 bg-bg/40 p-3">
+    <div className="vote-picker space-y-3 rounded-md border border-accent/40 bg-bg/60 p-3">
       <p className="text-sm text-muted">{format(t.pickHint, { min, max })}</p>
       <div role="radiogroup" aria-label={t.rate} className="grid grid-cols-5 gap-2 sm:grid-cols-10">
         {scores.map((n) => (
@@ -77,8 +80,8 @@ export function VoteControl({
             aria-checked={selected === n}
             onClick={() => setSelected(n)}
             className={cn(
-              "h-11 rounded-md border font-mono text-lg font-semibold transition-colors",
-              selected === n ? "border-accent bg-accent text-inverse glow" : "border-border hover:border-accent/60 hover:text-accent",
+              "vote-score h-11 rounded-md border text-lg font-bold tabular-nums transition-colors",
+              selected === n ? "is-selected border-accent bg-accent text-inverse" : "border-border-strong bg-surface hover:border-accent hover:text-accent",
             )}
           >
             {n}
@@ -90,7 +93,7 @@ export function VoteControl({
           {saved !== null ? t.update : t.submit}
         </Button>
         <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
-          ✕
+          {t.cancel}
         </Button>
         {message && !message.ok && (
           <span role="alert" className="text-sm text-danger">
