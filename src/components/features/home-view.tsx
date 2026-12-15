@@ -8,6 +8,8 @@ import { LeaderboardList } from "@/components/features/leaderboard-list";
 import { Avatar, ButtonLink, Card, Icon, LiveDot, SectionTitle, cn } from "@/components/ui";
 import { QueueSections } from "@/components/features/queue-sections";
 import { YourTurnBanner } from "@/components/features/your-turn-banner";
+import { PlayerHero } from "@/components/player/player-hero";
+import { PlaylistWindow } from "@/components/player/playlist-window";
 
 /** Presentational home/event page. All data is fetched by the route (src/app/page.tsx). */
 export function HomeView({
@@ -40,10 +42,12 @@ export function HomeView({
   const queueIsPrimary = !registrationOpen && loggedIn;
 
   return (
-    <div className="space-y-10 sm:space-y-12">
+    <div className="home-stack space-y-10 sm:space-y-12">
       <YourTurnBanner items={items} userId={currentUserId} t={t} />
 
-      <section className={cn("hero relative overflow-hidden rounded-lg border border-border bg-surface/70", stageInHero && "hero--live")}>
+      <PlayerHero locale={locale} t={t} event={event} items={items} loggedIn={loggedIn} />
+
+      <section className={cn("hero not-e relative overflow-hidden rounded-lg border border-border bg-surface/70", stageInHero && "hero--live")}>
         <div aria-hidden className="hero-light pointer-events-none absolute inset-0" />
         <div className={cn("relative grid gap-8 px-5 py-8 sm:px-10 sm:py-12", stageInHero && "lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-center")}>
           <div className="min-w-0 space-y-5">
@@ -107,7 +111,28 @@ export function HomeView({
       )}
 
       {showQueue && (
-        <div className="mx-auto max-w-3xl space-y-4">
+        <PlaylistWindow
+          items={items}
+          t={t}
+          title={t.queue.title}
+          limit={5}
+          showDone={votingOpen}
+          currentUserId={currentUserId}
+          voting={event ? { open: votingOpen, min: event.rating_min, max: event.rating_max, myVotes, loggedIn } : undefined}
+          links={[
+            { href: "/queue", label: t.queue.seeFull },
+            ...(loggedIn
+              ? [
+                  { href: "/me/application", label: t.application.title },
+                  { href: "/me/votes", label: t.myVotes.nav },
+                ]
+              : []),
+          ]}
+        />
+      )}
+
+      {showQueue && (
+        <div className="not-e mx-auto max-w-3xl space-y-4">
           <QueueSections
             items={items}
             t={t}

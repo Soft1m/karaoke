@@ -1,0 +1,126 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import type { Dictionary } from "@/lib/i18n/dictionaries/en";
+import { format } from "@/lib/i18n/config";
+import { groupQueue, type QueueItem } from "@/lib/data/queue";
+import { cn } from "@/components/ui";
+import type { VotingContext } from "@/components/features/queue-sections";
+import { VoteControl } from "@/components/features/vote-control";
+
+/**
+ * E directions: the queue as a playlist editor window. Same data and actions as QueueSections:
+ * numbered active rows (on stage, next, waiting), finished rows with voting, and a strip of real links.
+ */
+export function PlaylistWindow({
+  items,
+  t,
+  title,
+  limit,
+  showDone = true,
+  currentUserId,
+  voting,
+  links,
+}: {
+  items: QueueItem[];
+  t: Dictionary;
+  title: string;
+  limit?: number;
+  showDone?: boolean;
+  currentUserId?: string;
+  voting?: VotingContext;
+  links: { href: string; label: string }[];
+}) {
+  const g = groupQueue(items);
+  const waiting = limit ? g.waiting.slice(0, limit) : g.waiting;
+  const active = [g.performing, g.next, ...waiting].filter((i): i is QueueItem => !!i);
+  const mine = (i: QueueItem) =>
+    !!currentUserId && (i.owner_user_id === currentUserId || i.participants.some((p) => p.user_id === currentUserId));
+
+  const vote = (item: QueueItem): ReactNode => {
+    if (!voting?.open || item.queue_status !== "completed") return null;
+    if (mine(item)) return <span className="text-sm text-muted">{t.voting.ownPerformance}</span>;
+    if (!voting.loggedIn)
+      return (
+        <a href="/login?next=%2Fqueue" className="text-sm font-semibold text-accent hover:underline">
+          {t.voting.loginToVote}
+        </a>
+      );
+    return <VoteControl performanceId={item.id} current={voting.myVotes[item.id] ?? null} min={voting.min} max={voting.max} t={t.voting} />;
+  };
+
+  const row = (item: QueueItem, n: number | null, meta: ReactNode, sub?: ReactNode) => (
+    <li
+      key={item.id}
+      className={cn("pl-row", item.queue_status === "performing" && "is-current", mine(item) && "is-selected", item.queue_status === "skipped" && "is-skipped")}
+    >
+      <div className="pl-line">
+        <span className="pl-num tabular-nums">{item.queue_status === "performing" ? <span aria-hidden className="lcd-glyph-play" /> : n ? `${n}.` : ""}</span>
+        <span className="pl-title">
+          <span className="pl-name">
+            {item.owner_user_id ? <Link href={`/u/${item.owner_user_id}`}>{item.owner_display_name}</Link> : item.owner_display_name}
+            {item.participants.length > 0 && ` ${t.queue.with} ${item.participants.map((p) => p.display_name).join(", ")}`}
+          </span>
+          <span aria-hidden className="pl-sep">
+            {" "}
+            —{" "}
+          </span>
+          <span className="pl-song">
+            {item.song_title}
+            <span className="pl-artist"> — {item.artist}</span>
+          </span>
+        </span>
+        <span className="pl-meta">{meta}</span>
+      </div>
+      {sub && <div className="pl-sub">{sub}</div>}
+    </li>
+  );
+
+  const activeMeta = (item: QueueItem) =>
+    item.queue_status === "performing" ? t.queueStatus.performing : item.queue_status === "next" ? t.queueStatus.next : mine(item) ? t.queue.you : null;
+
+  return (
+    <section className="pl-window e-only" aria-label={title}>
+      <header className="player-titlebar">
+        <span aria-hidden className="grip" />
+        <h2 className="player-title">{title}</h2>
+        <span aria-hidden className="grip" />
+      </header>
+
+      <div className="pl-body">
+        {items.length === 0 ? (
+          <p className="pl-empty">{t.queue.empty}</p>
+        ) : (
+          <>
+            {!g.performing && <p className="pl-empty">{t.queue.nobodyOnStage}</p>}
+            <ol className="pl-list" aria-label={t.queue.waiting}>
+              {active.map((item, i) => row(item, i + 1, activeMeta(item)))}
+            </ol>
+            {showDone && g.done.length > 0 && (
+              <>
+                <div className="pl-divider">
+                  <span>{t.queue.done}</span>
+                  <span className="tabular-nums">{g.done.length}</span>
+                </div>
+                {voting?.open && <p className="pl-note">{t.voting.votingOpen}</p>}
+                <ul className="pl-list" aria-label={t.queue.done}>
+                  {g.done.map((item) => row(item, null, t.queueStatus[item.queue_status], vote(item)))}
+                </ul>
+              </>
+            )}
+          </>
+        )}
+      </div>
+
+      <footer className="pl-strip">
+        <nav className="flex flex-wrap gap-2" aria-label={title}>
+          {links.map((l) => (
+            <Link key={l.href} href={l.href} className="hw-btn">
+              {l.label}
+            </Link>
+          ))}
+        </nav>
+        <span className="lcd-readout tabular-nums">{format(t.player.total, { n: items.length })}</span>
+      </footer>
+    </section>
+  );
+}

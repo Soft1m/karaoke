@@ -315,3 +315,153 @@
   --radius-button: 0.5rem;
 }
 :root[data-design="D2"] { color-scheme: light; }
+
+/* ─────────────────────────────────────────────────────────────── E · Player hardware (owner refs)
+   A literal but modern media-player body: metal chassis, bevels, titlebars with grip lines, a
+   teal/mint backlit LCD (the one bright colour family), hardware buttons, knobs and VU meters.
+   Interface: Geist. LCD/display only: Handjet (OFL, full Ukrainian Cyrillic). Rules in directions.css. */
+
+/* E1 · gunmetal chassis, mint LCD */
+:root[data-design="E1"] {
+  --color-bg: #0d0e10;              /* the desk behind the windows */
+  --color-surface: #22252a;
+  --color-surface-2: #2c3036;
+  --color-border: rgb(255 255 255 / 0.08);
+  --color-border-strong: rgb(255 255 255 / 0.16);
+  --color-text: #e8eaed;            /* 12.8:1 on chassis */
+  --color-text-muted: #a7acb3;      /* secondary: 6.7:1 on chassis */
+  --color-text-inverse: #04110e;
+  --color-accent: #4ff0c8;          /* mint: 10.7:1 on chassis; dark text on it 13.4:1 */
+  --color-accent-hover: #7af5d7;
+  --color-accent-2: #8b9098;        /* muted role: 4.8:1 on chassis, 6.0:1 on desk */
+  --color-accent-3: #a7acb3;
+  --color-live: #ff7b6b;            /* toned coral, 6.1:1 on chassis */
+  --color-success: #5bd69a;
+  --color-warning: #e9b45a;
+  --color-danger: #f26b5e;
+
+  --chassis-top: #2d3035;
+  --chassis-bottom: #1d1f23;
+  --chassis-edge: #0a0b0d;
+  --chassis-texture: none;
+  --bevel-hi: rgb(255 255 255 / 0.09);
+  --bevel-lo: rgb(0 0 0 / 0.55);
+  --btn-top: #3a3e44;
+  --btn-bottom: #2a2d32;
+  --knob-a: #8d939b;
+  --knob-b: #4b5057;
+  --knob-hi: rgb(255 255 255 / 0.35);
+
+  --color-lcd: #061614;
+  --lcd-top: #08201c;
+  --lcd-bottom: #051210;
+  --color-lcd-text: #56f2cc;        /* 13.2:1 on the LCD */
+  --lcd-dim: #3fb89b;               /* 6.9:1 on the LCD */
+  --lcd-cell: #10302a;
+  --lcd-glow: rgb(86 242 204 / 0.35);
+
+  --pl-bg: #0a1110;
+  --pl-text: #dfe7e5;               /* 15.2:1 */
+  --pl-dim: #8fa39e;                /* 7.2:1 */
+  --pl-sel-bg: #163a33;
+  --pl-sel-text: #e9fffa;           /* 11.9:1 */
+  --pl-current: #56f2cc;            /* 13.6:1 */
+
+  --color-stage: #040b0a;
+  --color-stage-text: #e9f4f1;      /* 17.7:1 */
+  --color-lyric-fill: #56f2cc;      /* 14.2:1 */
+  --color-lyric-base: #e9f4f1;
+  --stage-backdrop: repeating-linear-gradient(0deg, rgb(255 255 255 / 0.018) 0 1px, transparent 1px 3px);
+
+  --font-body: var(--font-geist-sans);
+  --font-display: var(--font-geist-sans);
+  --font-lyrics: var(--font-geist-sans);
+  --font-lcd: "Handjet Variable", var(--font-geist-mono);
+  --display-weight: 500;
+  --display-tracking: -0.015em;
+
+  --glow-accent: none;
+  --glow-accent-strong: none;
+  --gradient-brand: none;
+  --shadow-card: inset 0 1px 0 var(--bevel-hi);
+  --shadow-button: none;
+  --page-backdrop: none;
+
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.625rem;
+  --radius-button: 0.375rem;
+}
+
+/* E2 · brushed-aluminium chassis, same LCD family, deep-teal accent for ink on metal */
+:root[data-design="E2"] {
+  --color-bg: #d3d7db;
+  --color-surface: #eceef0;
+  --color-surface-2: #dfe2e5;
+  --color-border: rgb(0 0 0 / 0.14);
+  --color-border-strong: rgb(0 0 0 / 0.24);
+  --color-text: #1b1e22;            /* 14.4:1 on chassis */
+  --color-text-muted: #474c53;      /* secondary: 7.4:1 */
+  --color-text-inverse: #ffffff;
+  --color-accent: #07655a;          /* deep teal: 6.0:1 on chassis; white on it 7.0:1 */
+  --color-accent-hover: #0a7a6c;
+  --color-accent-2: #5d636a;        /* muted role: 4.8:1 */
+  --color-accent-3: #474c53;
+  --color-live: #b8432f;
+  --color-success: #1d7a4c;
+  --color-warning: #8a5a00;
+  --color-danger: #b8322a;
+
+  --chassis-top: #f5f6f7;
+  --chassis-bottom: #d4d8dc;
+  --chassis-edge: #9da3a9;
+  --chassis-texture: repeating-linear-gradient(180deg, rgb(255 255 255 / 0.28) 0 1px, rgb(0 0 0 / 0.018) 1px 2px, transparent 2px 3px);
+  --bevel-hi: rgb(255 255 255 / 0.95);
+  --bevel-lo: rgb(0 0 0 / 0.22);
+  --btn-top: #fbfbfc;
+  --btn-bottom: #dcdfe3;
+  --knob-a: #f4f5f6;
+  --knob-b: #a9afb6;
+  --knob-hi: rgb(255 255 255 / 0.9);
+
+  --color-lcd: #0a2a27;
+  --lcd-top: #0d3430;
+  --lcd-bottom: #082220;
+  --color-lcd-text: #63f3d2;        /* 11.1:1 */
+  --lcd-dim: #45bfa3;               /* 6.7:1 */
+  --lcd-cell: #124540;
+  --lcd-glow: rgb(99 243 210 / 0.3);
+
+  --pl-bg: #f9fafb;
+  --pl-text: #1b1e22;               /* 16.0:1 */
+  --pl-dim: #5d636a;                /* 5.8:1 */
+  --pl-sel-bg: #cdeee6;
+  --pl-sel-text: #0b3a33;           /* 10.2:1 */
+  --pl-current: #07655a;            /* 6.7:1 */
+
+  --color-stage: #04100e;
+  --color-stage-text: #e9f4f1;
+  --color-lyric-fill: #63f3d2;
+  --color-lyric-base: #e9f4f1;
+  --stage-backdrop: repeating-linear-gradient(0deg, rgb(255 255 255 / 0.018) 0 1px, transparent 1px 3px);
+
+  --font-body: var(--font-geist-sans);
+  --font-display: var(--font-geist-sans);
+  --font-lyrics: var(--font-geist-sans);
+  --font-lcd: "Handjet Variable", var(--font-geist-mono);
+  --display-weight: 500;
+  --display-tracking: -0.015em;
+
+  --glow-accent: none;
+  --glow-accent-strong: none;
+  --gradient-brand: none;
+  --shadow-card: inset 0 1px 0 var(--bevel-hi);
+  --shadow-button: none;
+  --page-backdrop: none;
+
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.625rem;
+  --radius-button: 0.375rem;
+}
+:root[data-design="E2"] { color-scheme: light; }

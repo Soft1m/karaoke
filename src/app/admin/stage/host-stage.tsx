@@ -5,7 +5,8 @@ import { Badge, Button, Card, LiveDot, cn } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import type { LyricLine } from "@/lib/domain/lyrics";
 import { LyricsView } from "@/components/karaoke/lyrics-view";
-import { Meter, Slider } from "@/components/live/go-live";
+import { Slider } from "@/components/live/go-live";
+import { HostMixer } from "./host-mixer";
 import { getHostLiveToken, getStageLyrics } from "@/app/live-actions";
 
 type Live = { identity: string; song: string; performers: string; performanceId: string | null };
@@ -321,8 +322,9 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
     const tick = () => {
       const m = mixer.current;
       if (m) {
-        if (voiceBar.current) voiceBar.current.style.width = `${level(m.voiceMeter) * 100}%`;
-        if (musicBar.current) musicBar.current.style.width = `${level(m.musicMeter) * 100}%`;
+        // Meters read --level (0…1) in CSS: a bar width or a VU needle angle, depending on the design.
+        voiceBar.current?.style.setProperty("--level", level(m.voiceMeter).toFixed(3));
+        musicBar.current?.style.setProperty("--level", level(m.musicMeter).toFixed(3));
       }
       const now = performance.now();
       if (now - lastInfo >= 250) {
@@ -480,29 +482,7 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
             <Card className="text-center text-muted">{t.waiting}</Card>
           )}
 
-          <Card className="space-y-3">
-            <div>
-              <h3 className="font-semibold">{t.hostMixTitle}</h3>
-              <p className="text-xs text-muted">{t.hostMixHint}</p>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Meter label={t.micLevel} barRef={voiceBar} />
-              <Meter label={t.musicLevel} barRef={musicBar} />
-              <Slider label={t.micVolume} value={settings.voiceVol} min={0} max={400} step={10} suffix="%" onChange={(v) => update({ voiceVol: v })} />
-              <Slider label={t.trackVolume} value={settings.musicVol} min={0} max={300} step={5} suffix="%" onChange={(v) => update({ musicVol: v })} />
-              <Slider label={t.hostSync} value={settings.syncMs} min={-300} max={500} step={10} suffix=" ms" onChange={(v) => update({ syncMs: v })} />
-              <Slider label={t.masterVolume} value={settings.volume} min={0} max={150} step={5} suffix="%" onChange={(v) => update({ volume: v })} />
-            </div>
-            <p className="text-xs text-muted">{t.hostSyncHint}</p>
-            {info?.latencyMs != null && info.latencyMs !== settings.syncMs && (
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="text-muted">{t.latencyHint.replace("{ms}", String(info.latencyMs))}</span>
-                <Button size="sm" variant="secondary" onClick={() => update({ syncMs: info.latencyMs! })}>
-                  {t.applyLatency}
-                </Button>
-              </div>
-            )}
-          </Card>
+          <HostMixer t={t} settings={settings} update={update} voiceRef={voiceBar} musicRef={musicBar} latencyMs={info?.latencyMs ?? null} />
 
           <div className="flex flex-wrap items-center gap-2">
             <div role="radiogroup" className="flex rounded-md border border-border p-0.5">

@@ -51,6 +51,7 @@ export async function SiteHeader() {
           ))}
         </nav>
 
+        <span aria-hidden className="titlebar-grip e-only" />
         <div className="ml-auto flex items-center gap-2">
           <LocaleSwitcher locale={locale} label={t.nav.language} />
           {current ? (

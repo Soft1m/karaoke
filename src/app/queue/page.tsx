@@ -8,6 +8,7 @@ import { Card, PageHeader } from "@/components/ui";
 import { QueueSections } from "@/components/features/queue-sections";
 import { RealtimeRefresh } from "@/components/features/realtime-refresh";
 import { YourTurnBanner } from "@/components/features/your-turn-banner";
+import { PlaylistWindow } from "@/components/player/playlist-window";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getDictionary();
@@ -38,11 +39,21 @@ export default async function QueuePage() {
       <div className="mb-6">
         <YourTurnBanner items={items} userId={current?.id} t={t} />
       </div>
-      <QueueSections
+      <div className="not-e">
+        <QueueSections
+          items={items}
+          t={t}
+          currentUserId={current?.id}
+          voting={{ open: votingOpen, min: event.rating_min, max: event.rating_max, myVotes, loggedIn: !!current }}
+        />
+      </div>
+      <PlaylistWindow
         items={items}
         t={t}
+        title={event.name}
         currentUserId={current?.id}
-        voting={{ open: votingOpen, min: event.rating_min, max: event.rating_max, myVotes, loggedIn: !!current }}
+        voting={{ open: votingOpen, min: event.rating_min, max: event.rating_max, myVotes: myVotes, loggedIn: !!current }}
+        links={current ? [{ href: "/me/application", label: t.application.title }, { href: "/me/votes", label: t.myVotes.nav }] : []}
       />
     </div>
   );

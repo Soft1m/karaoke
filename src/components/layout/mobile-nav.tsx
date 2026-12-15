@@ -27,7 +27,7 @@ export function MobileNav({
         aria-expanded={open}
         aria-controls="mobile-menu"
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex size-11 items-center justify-center rounded-md border border-border text-text"
+        className="hw-icon-btn inline-flex size-11 items-center justify-center rounded-md border border-border text-text"
       >
         <span className="sr-only">{menuLabel}</span>
         <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.8">

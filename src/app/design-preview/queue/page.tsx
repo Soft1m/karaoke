@@ -3,6 +3,7 @@ import { getDictionary } from "@/lib/i18n/server";
 import { PageHeader } from "@/components/ui";
 import { QueueSections } from "@/components/features/queue-sections";
 import { YourTurnBanner } from "@/components/features/your-turn-banner";
+import { PlaylistWindow } from "@/components/player/playlist-window";
 import { fakeEvent, fakeMyVotes, fakeQueue, ME } from "../_data";
 
 export default async function QueuePreview({ searchParams }: { searchParams: Promise<{ turn?: string }> }) {
@@ -18,11 +19,21 @@ export default async function QueuePreview({ searchParams }: { searchParams: Pro
       <div className="mb-6">
         <YourTurnBanner items={fakeQueue} userId={userId} t={t} />
       </div>
-      <QueueSections
+      <div className="not-e">
+        <QueueSections
+          items={fakeQueue}
+          t={t}
+          currentUserId={userId}
+          voting={{ open: true, min: fakeEvent.rating_min, max: fakeEvent.rating_max, myVotes: fakeMyVotes, loggedIn: true }}
+        />
+      </div>
+      <PlaylistWindow
         items={fakeQueue}
         t={t}
+        title={fakeEvent.name}
         currentUserId={userId}
         voting={{ open: true, min: fakeEvent.rating_min, max: fakeEvent.rating_max, myVotes: fakeMyVotes, loggedIn: true }}
+        links={[{ href: "/me/application", label: t.application.title }, { href: "/me/votes", label: t.myVotes.nav }]}
       />
     </div>
   );
