@@ -1,7 +1,11 @@
 /*
  * Design tokens — the ONLY place where raw colors live.
- * Components use semantic Tailwind classes (bg-surface, text-accent, …) mapped in globals.css,
+ * Components use semantic Tailwind classes (bg-surface, text-accent, font-display, …) mapped in globals.css,
  * so the whole palette can be replaced here without touching components.
+ *
+ * DESIGN LAB (branch design-refresh): :root keeps the current production look. Three candidate
+ * directions override it via <html data-design="A|B|C">. After the owner picks one, its values
+ * move into :root and the other blocks are deleted.
  */
 :root {
   /* Surfaces */
@@ -21,20 +25,186 @@
   --color-accent-hover: #6ff0f7;
   --color-accent-2: #6d6cf7;      /* blue-violet — secondary */
   --color-accent-3: #b48cff;      /* soft purple — additional */
+  --color-live: #f87171;          /* "on air" / now performing tally */
 
   /* Feedback */
   --color-success: #34d399;
   --color-warning: #fbbf24;
   --color-danger: #f87171;
 
+  /* Stage (karaoke lyrics + broadcast window) */
+  --color-stage: #000000;
+  --color-stage-text: #ffffff;
+  --color-lyric-fill: var(--color-accent);
+  --color-lyric-base: rgb(238 242 248 / 0.95);
+  --stage-backdrop: radial-gradient(ellipse at center, rgb(109 108 247 / 0.14), transparent 70%);
+
+  /* Type */
+  --font-body: var(--font-geist-sans);
+  --font-display: var(--font-geist-sans);
+  --font-lyrics: var(--font-geist-sans);
+  --display-weight: 700;
+  --display-tracking: -0.025em;
+
   /* Effects (use sparingly) */
   --glow-accent: 0 0 0 1px rgb(34 228 240 / 0.45), 0 0 18px rgb(34 228 240 / 0.22);
   --glow-accent-strong: 0 0 0 1px rgb(34 228 240 / 0.8), 0 0 28px rgb(34 228 240 / 0.35);
   --gradient-brand: linear-gradient(120deg, var(--color-accent) 0%, var(--color-accent-2) 55%, var(--color-accent-3) 100%);
+  --shadow-card: none;
+  --shadow-button: var(--glow-accent);
+  --page-backdrop:
+    radial-gradient(60rem 30rem at 85% -10%, rgb(109 108 247 / 0.14), transparent 60%),
+    radial-gradient(40rem 24rem at -10% 10%, rgb(34 228 240 / 0.08), transparent 60%);
 
   /* Shape & spacing */
   --radius-sm: 0.5rem;
   --radius-md: 0.75rem;
   --radius-lg: 1.25rem;
+  --radius-button: var(--radius-md);
   --content-width: 72rem;
+}
+
+/* ─────────────────────────────────────────────────────────────── A · Prime Time / Прайм-тайм
+   A TV talent-show stage: plum-black house, warm spotlight gold, crimson on-air tally. */
+:root[data-design="A"] {
+  --color-bg: #140c18;
+  --color-surface: #1f1424;
+  --color-surface-2: #2b1d31;
+  --color-border: #3a2942;
+  --color-border-strong: #5a4463;
+  --color-text: #fff3e6;
+  --color-text-muted: #bca9bc;      /* 8.7:1 on bg, 8.1:1 on surface */
+  --color-text-inverse: #1b0f00;
+  --color-accent: #ffc53d;          /* spotlight gold — 12.2:1 on bg; inverse text on it 11.9:1 */
+  --color-accent-hover: #ffd670;
+  --color-accent-2: #ff4d6d;        /* crimson */
+  --color-accent-3: #d7b8ff;
+  --color-live: #ff4d6d;            /* 6.0:1 on bg */
+  --color-success: #5be0a0;
+  --color-warning: #ffb347;
+  --color-danger: #ff6b7f;
+
+  --color-stage: #0a0610;
+  --color-stage-text: #fff3e6;
+  --color-lyric-fill: #ffc53d;
+  --color-lyric-base: #fff3e6;
+  --stage-backdrop:
+    radial-gradient(ellipse 45% 85% at 50% -15%, rgb(255 197 61 / 0.20), transparent 70%),
+    radial-gradient(ellipse 70% 30% at 50% 105%, rgb(255 77 109 / 0.14), transparent 70%);
+
+  --font-body: "Golos Text Variable", var(--font-geist-sans);
+  --font-display: "Unbounded Variable", var(--font-geist-sans);
+  --font-lyrics: "Golos Text Variable", var(--font-geist-sans);
+  --display-weight: 700;
+  --display-tracking: -0.02em;
+
+  --glow-accent: 0 0 0 1px rgb(255 197 61 / 0.5), 0 0 22px rgb(255 197 61 / 0.18);
+  --glow-accent-strong: 0 0 0 1px rgb(255 197 61 / 0.85), 0 0 36px rgb(255 197 61 / 0.25);
+  --gradient-brand: linear-gradient(120deg, #ffc53d, #ff4d6d);
+  --shadow-card: 0 1px 0 rgb(255 243 230 / 0.04) inset;
+  --shadow-button: 0 6px 24px -8px rgb(255 197 61 / 0.55);
+  --page-backdrop: radial-gradient(70rem 36rem at 50% -18rem, rgb(255 197 61 / 0.10), transparent 70%);
+
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 1rem;
+  --radius-button: 999px;
+}
+
+/* ─────────────────────────────────────────────────────────────── B · Lyric Sheet / Текст пісні
+   Daylight and type-first: ink on cool paper, ultramarine fill borrowed from the karaoke lyric
+   sweep. The broadcast window flips to a full ultramarine stage with lemon fill. */
+:root[data-design="B"] {
+  --color-bg: #f2f3fa;
+  --color-surface: #ffffff;
+  --color-surface-2: #e8eaf6;
+  --color-border: #d6d9ea;
+  --color-border-strong: #aab0cf;
+  --color-text: #16123a;            /* 16.1:1 on bg */
+  --color-text-muted: #545879;      /* 6.2:1 on bg, 6.9:1 on white */
+  --color-text-inverse: #ffffff;
+  --color-accent: #3b28f0;          /* ultramarine — 6.9:1 on bg; white on it 7.6:1 */
+  --color-accent-hover: #2a17cf;
+  --color-accent-2: #cc1456;        /* hot pink — 5.0:1 on bg; white on it 5.5:1 */
+  --color-accent-3: #7b6cff;
+  --color-live: #cc1456;
+  --color-success: #0b7a52;         /* 4.8:1 on bg */
+  --color-warning: #8f5200;         /* 6.0:1 on bg */
+  --color-danger: #c0213f;
+
+  --color-stage: #3b28f0;
+  --color-stage-text: #ffffff;
+  --color-lyric-fill: #ffe14a;      /* lemon on ultramarine — 5.9:1 */
+  --color-lyric-base: #ffffff;
+  --stage-backdrop: radial-gradient(ellipse 80% 60% at 50% 40%, rgb(255 255 255 / 0.08), transparent 70%);
+
+  --font-body: "Geologica Variable", var(--font-geist-sans);
+  --font-display: "Geologica Variable", var(--font-geist-sans);
+  --font-lyrics: "Geologica Variable", var(--font-geist-sans);
+  --display-weight: 800;
+  --display-tracking: -0.035em;
+
+  --glow-accent: none;
+  --glow-accent-strong: 0 0 0 2px var(--color-accent);
+  --gradient-brand: linear-gradient(90deg, #3b28f0, #cc1456);
+  --shadow-card: 0 1px 2px rgb(22 18 58 / 0.06);
+  --shadow-button: none;
+  --page-backdrop: none;
+
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.875rem;
+  --radius-button: 0.5rem;
+}
+:root[data-design="B"] { color-scheme: light; }
+
+/* ─────────────────────────────────────────────────────────────── C · Karaoke Box / Караоке-бокс
+   A late-night karaoke-box room: deep violet walls, lemon/bubblegum/mint stickers with ink outlines
+   and hard offset shadows. Loud, playful, very Discord-community. */
+:root[data-design="C"] {
+  --color-bg: #1d1147;
+  --color-surface: #2a1a5e;
+  --color-surface-2: #36237a;
+  --color-border: #4b3699;
+  --color-border-strong: #6a54c2;
+  --color-text: #fff8f0;            /* 16.3:1 on bg */
+  --color-text-muted: #c6bcef;      /* 9.7:1 on bg, 8.4:1 on surface */
+  --color-text-inverse: #12082e;
+  --color-accent: #ffe14d;          /* lemon — 13.2:1 on bg; ink on it 14.7:1 */
+  --color-accent-hover: #fff07f;
+  --color-accent-2: #ff6fa8;        /* bubblegum — 6.6:1 on bg */
+  --color-accent-3: #48f0c0;        /* mint — 11.9:1 on bg */
+  --color-live: #ff6fa8;
+  --color-success: #48f0c0;
+  --color-warning: #ffb547;
+  --color-danger: #ff7a8a;
+  --color-ink: #0e0726;
+
+  --color-stage: #1d1147;
+  --color-stage-text: #fff8f0;
+  --color-lyric-fill: #ffe14d;
+  --color-lyric-base: #fff8f0;
+  --stage-backdrop:
+    radial-gradient(circle at 12% 18%, rgb(255 111 168 / 0.22), transparent 28%),
+    radial-gradient(circle at 88% 78%, rgb(72 240 192 / 0.16), transparent 30%);
+
+  --font-body: "Onest Variable", var(--font-geist-sans);
+  --font-display: "Dela Gothic One", var(--font-geist-sans);
+  --font-lyrics: "Onest Variable", var(--font-geist-sans);
+  --display-weight: 400;            /* Dela Gothic One ships a single heavy weight */
+  --display-tracking: 0;
+
+  --glow-accent: none;
+  --glow-accent-strong: none;
+  --gradient-brand: linear-gradient(120deg, #ffe14d, #ff6fa8);
+  --shadow-card: 4px 4px 0 var(--color-ink);
+  --shadow-button: 3px 3px 0 var(--color-ink);
+  --page-backdrop:
+    radial-gradient(circle at 8% 0%, rgb(255 111 168 / 0.16), transparent 32rem),
+    radial-gradient(circle at 100% 30%, rgb(72 240 192 / 0.10), transparent 28rem);
+
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1.125rem;
+  --radius-button: 0.75rem;
 }

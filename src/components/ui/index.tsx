@@ -11,11 +11,11 @@ type Size = "sm" | "md" | "lg";
 
 const variantClass: Record<Variant, string> = {
   primary:
-    "bg-accent text-inverse font-semibold hover:bg-accent-hover glow disabled:opacity-50 disabled:shadow-none",
+    "btn-primary bg-accent text-inverse font-semibold not-disabled:hover:bg-accent-hover shadow-[var(--shadow-button)] disabled:bg-surface-2 disabled:text-muted disabled:shadow-none",
   secondary:
-    "bg-surface-2 text-text border border-border-strong hover:border-accent/60 hover:text-accent disabled:opacity-50",
-  ghost: "text-muted hover:text-text hover:bg-surface-2 disabled:opacity-50",
-  danger: "bg-danger/10 text-danger border border-danger/40 hover:bg-danger/20 disabled:opacity-50",
+    "btn-secondary bg-surface-2 text-text font-medium border border-border-strong hover:border-accent hover:text-accent disabled:opacity-50",
+  ghost: "btn-ghost text-muted hover:text-text hover:bg-surface-2 disabled:opacity-50",
+  danger: "btn-danger bg-danger/10 text-danger border border-danger/40 hover:bg-danger/20 disabled:opacity-50",
 };
 const sizeClass: Record<Size, string> = {
   sm: "h-9 px-3 text-sm",
@@ -25,7 +25,7 @@ const sizeClass: Record<Size, string> = {
 
 export function buttonClass(variant: Variant = "primary", size: Size = "md", extra?: string) {
   return cn(
-    "inline-flex items-center justify-center gap-2 rounded-md transition-colors duration-150 select-none cursor-pointer disabled:cursor-not-allowed",
+    "btn inline-flex items-center justify-center gap-2 rounded-[var(--radius-button)] transition-[color,background-color,border-color,box-shadow,translate] duration-150 select-none cursor-pointer disabled:cursor-not-allowed",
     variantClass[variant],
     sizeClass[size],
     extra,
@@ -59,7 +59,7 @@ export function Card({
   return (
     <div
       className={cn(
-        "rounded-lg border border-border bg-surface/90 backdrop-blur-sm p-5 sm:p-6",
+        "card rounded-lg border border-border bg-surface/90 shadow-[var(--shadow-card)] backdrop-blur-sm p-5 sm:p-6",
         glow && "border-accent/50 glow",
         className,
       )}
@@ -69,12 +69,12 @@ export function Card({
 }
 
 export function CardTitle({ className, ...props }: ComponentProps<"h2">) {
-  return <h2 className={cn("text-lg font-semibold tracking-tight", className)} {...props} />;
+  return <h2 className={cn("display-type text-lg", className)} {...props} />;
 }
 
 /* ---------------------------------------------------------------- Form */
 const inputBase =
-  "w-full rounded-md border border-border bg-bg/60 px-3 text-text placeholder:text-muted/70 transition-colors focus:border-accent focus:outline-none aria-[invalid=true]:border-danger";
+  "w-full rounded-md border border-border-strong bg-bg/60 px-3 text-text placeholder:text-muted transition-[border-color,box-shadow] focus:border-accent focus:outline-none focus-visible:ring-3 focus-visible:ring-accent/35 aria-[invalid=true]:border-danger";
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
   return <input className={cn(inputBase, "h-11", className)} {...props} />;
@@ -141,7 +141,7 @@ export function Badge({ tone = "neutral", className, ...props }: ComponentProps<
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium",
+        "badge inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium",
         toneClass[tone],
         className,
       )}
@@ -153,10 +153,33 @@ export function Badge({ tone = "neutral", className, ...props }: ComponentProps<
 /* ---------------------------------------------------------------- Layout helpers */
 export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+      <h1 className="display-type text-2xl sm:text-3xl">{title}</h1>
       {children}
     </div>
+  );
+}
+
+/** Section heading for lists (queue groups etc.) with an optional count. */
+export function SectionTitle({ children, count, live }: { children: ReactNode; count?: number; live?: boolean }) {
+  return (
+    <h2 className="section-title flex items-center gap-2 text-sm font-semibold text-muted">
+      {live && <LiveDot />}
+      {children}
+      {count !== undefined && (
+        <span className="section-count rounded-full bg-surface-2 px-2 py-0.5 text-xs font-medium tabular-nums text-text">{count}</span>
+      )}
+    </h2>
+  );
+}
+
+/** Pulsing "on air" dot. Decorative; pair it with text. */
+export function LiveDot({ className }: { className?: string }) {
+  return (
+    <span aria-hidden className={cn("live-dot relative inline-flex size-2 shrink-0", className)}>
+      <span className="absolute inset-0 animate-ping rounded-full bg-live opacity-60 motion-reduce:hidden" />
+      <span className="relative inline-flex size-2 rounded-full bg-live" />
+    </span>
   );
 }
 
@@ -169,14 +192,14 @@ export function Avatar({ url, name, size = 40 }: { url: string | null; name: str
       alt=""
       width={size}
       height={size}
-      className="shrink-0 rounded-full border border-border object-cover"
+      className="avatar shrink-0 rounded-full border border-border object-cover"
       style={{ width: size, height: size }}
       referrerPolicy="no-referrer"
     />
   ) : (
     <span
       aria-hidden
-      className="inline-flex shrink-0 items-center justify-center rounded-full border border-accent-2/40 bg-accent-2/15 font-semibold text-accent-3"
+      className="avatar avatar-initials inline-flex shrink-0 items-center justify-center rounded-full border border-accent-2/40 bg-accent-2/15 font-semibold text-accent-3"
       style={{ width: size, height: size, fontSize: size * 0.36 }}
     >
       {initials}
