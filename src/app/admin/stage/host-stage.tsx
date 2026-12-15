@@ -528,7 +528,7 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
   );
 }
 
-function Caption({ performers, song, label, big }: { performers: string; song: string; label: string; big: boolean }) {
+export function Caption({ performers, song, label, big }: { performers: string; song: string; label: string; big: boolean }) {
   return (
     <div
       className={cn(
