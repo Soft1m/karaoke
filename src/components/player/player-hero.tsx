@@ -4,6 +4,7 @@ import type { Locale } from "@/lib/i18n/config";
 import { groupQueue, type QueueItem } from "@/lib/data/queue";
 import { ButtonLink, Icon } from "@/components/ui";
 import { Marquee } from "./marquee";
+import { ghostOf } from "./lcd";
 
 /** E directions: the home hero as the main player window (titlebar, LCD, readouts, deck). */
 export function PlayerHero({
@@ -51,13 +52,21 @@ export function PlayerHero({
             )}
             {p && (
               <span className="lcd-pair">
+                <Icon name="note" size={14} className="lcd-icon" />
                 <span className="lcd-key">{t.player.track}</span>
-                <span className="tabular-nums">
+                <span className="lcd-num tabular-nums" data-ghost={ghostOf(`${g.done.length + 1}/${items.length}`)}>
                   {g.done.length + 1}/{items.length}
                 </span>
               </span>
             )}
-            {date && <span className="lcd-date tabular-nums">{date}</span>}
+            {date && (
+              <span className="lcd-date">
+                <Icon name="clock" size={14} className="lcd-icon" />
+                <span className="lcd-num tabular-nums" data-ghost={ghostOf(date)}>
+                  {date}
+                </span>
+              </span>
+            )}
           </div>
           <p className="lcd-big">{p ? p.owner_display_name : event ? t.queue.nobodyOnStage : t.home.heroTitle}</p>
           {p && <Marquee className="lcd-line">{`${p.song_title} — ${p.artist}`}</Marquee>}
@@ -70,7 +79,9 @@ export function PlayerHero({
           </div>
           <div className="readout">
             <span className="readout-key">{t.queue.waiting}</span>
-            <span className="readout-value tabular-nums">{g.waiting.length}</span>
+            <span className="readout-value lcd-num tabular-nums" data-ghost={ghostOf(String(g.waiting.length))}>
+              {g.waiting.length}
+            </span>
           </div>
         </div>
       </div>

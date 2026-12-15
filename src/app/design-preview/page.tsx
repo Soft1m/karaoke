@@ -9,7 +9,7 @@ export default function DesignPreviewIndex() {
       {pages.map((p) => (
         <li key={p} className="flex gap-3">
           <span className="w-32">{p}</span>
-          {["", "A", "B", "C", "D1", "D2", "E1", "E2"].map((d) => (
+          {["", "A", "B", "C", "D1", "D2", "E1", "E2", "F"].map((d) => (
             <Link key={d} className="underline" href={`/design-preview/${p}${d ? `?design=${d}` : ""}`}>
               {d || "before"}
             </Link>

@@ -119,7 +119,9 @@ export function PlaylistWindow({
             </Link>
           ))}
         </nav>
-        <span className="lcd-readout tabular-nums">{format(t.player.total, { n: items.length })}</span>
+        <span className="lcd-readout tabular-nums">
+          {format(t.player.total, { n: items.length })}
+        </span>
       </footer>
     </section>
   );

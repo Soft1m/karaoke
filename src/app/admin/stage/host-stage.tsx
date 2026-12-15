@@ -7,6 +7,7 @@ import type { LyricLine } from "@/lib/domain/lyrics";
 import { LyricsView } from "@/components/karaoke/lyrics-view";
 import { Slider } from "@/components/live/go-live";
 import { HostMixer } from "./host-mixer";
+import { ghostOf } from "@/components/player/lcd";
 import { getHostLiveToken, getStageLyrics } from "@/app/live-actions";
 
 type Live = { identity: string; song: string; performers: string; performanceId: string | null };
@@ -541,7 +542,11 @@ export function Caption({
         <p className={cn("stage-caption-label flex items-center gap-2 font-semibold", big ? "text-sm sm:text-base" : "text-xs")}>
           <LiveDot />
           {label}
-          {time && <span className="stage-caption-time ml-auto pl-6 font-lcd font-normal tabular-nums">{time}</span>}
+          {time && (
+            <span className="stage-caption-time lcd-num ml-auto pl-6 font-lcd font-normal tabular-nums" data-ghost={ghostOf(time)}>
+              {time}
+            </span>
+          )}
         </p>
         <p className={cn("stage-caption-name lcd-name display-type break-words leading-[1.05]", big ? "text-4xl sm:text-6xl" : "text-xl sm:text-2xl")}>
           {performers}

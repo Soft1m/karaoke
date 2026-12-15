@@ -1,6 +1,7 @@
 "use client";
 import type { CSSProperties } from "react";
 import { cn } from "@/components/ui";
+import { ghostOf } from "./lcd";
 
 /**
  * Hardware-style controls for the E (player) directions. Every control is a native
@@ -50,7 +51,7 @@ export function Knob({
           className="knob-input"
         />
       </span>
-      <span className="knob-readout lcd-readout tabular-nums">
+      <span className="knob-readout lcd-readout lcd-num tabular-nums" data-ghost={ghostOf(`${value}${suffix}`)}>
         {value}
         {suffix}
       </span>
@@ -83,6 +84,9 @@ export function VuMeter({ label }: { label: string }) {
         <g className="vu-needle">
           <line x1="60" y1="62" x2="60" y2="14" />
         </g>
+        <text className="vu-num" x="33" y="49" textAnchor="middle">−20</text>
+        <text className="vu-num" x="77" y="39" textAnchor="middle">0</text>
+        <text className="vu-num vu-num-hot" x="88" y="49" textAnchor="middle">+3</text>
         <circle className="vu-pivot" cx="60" cy="62" r="4" />
       </svg>
       <figcaption className="vu-label">{label}</figcaption>
