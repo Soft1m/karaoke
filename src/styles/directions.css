@@ -1655,3 +1655,141 @@
   /* below 24px the engraved labels go bold so they still count as large text (3:1) */
   [data-design="F"] .knob-label, [data-design="F"] .vu-label { font-size: 1.1875rem; font-weight: 700; }
 }
+
+/* ───────────────────────────────────────────────────────────── F v3 · module wells + nested frames
+   Every functional group sits in a recessed well cut into the metal: dark line on the top/left inner
+   edge, light line on the bottom/right outer edge, a slightly darker grained floor, a top inner shadow.
+   Small LCDs get the well as box-shadow rings around their light bezel (no layout change). */
+:root[data-design="F"] {
+  --well-dark: #5e5a51;            /* top/left inner edge */
+  --well-light: #fdfcf8;           /* bottom/right outer edge */
+  --well-floor: #c3bfb4;
+  --well-shade: inset 0 3px 6px rgb(0 0 0 / 0.28);
+  /* rings: light bezel (frame) → well floor → crisp well edges */
+  --f-bezel-well:
+    0 0 0 5px #ebe8e1, 0 0 0 6px #8f8b81,
+    0 0 0 13px var(--well-floor),
+    -1px -1px 0 13px var(--well-dark),
+    1px 1px 0 13px var(--well-light);
+}
+/* Real wells (containers) */
+[data-design="F"] .player-deck,
+[data-design="F"] .pl-strip,
+[data-design="F"] .header-tray,
+[data-design="F"] .f-well {
+  border: 1px solid;
+  border-color: var(--well-dark) var(--well-light) var(--well-light) var(--well-dark);
+  border-radius: 0.75rem;
+  background: var(--f-noise), linear-gradient(180deg, #b9b5aa, var(--well-floor));
+  box-shadow: var(--well-shade), inset 1px 1px 0 rgb(0 0 0 / 0.18);
+}
+[data-design="F"] .player-deck { padding: 0.5rem; }
+[data-design="F"] .pl-strip { padding: 0.5rem; margin: 1.25rem 0.875rem 0.875rem; }
+[data-design="F"] .header-tray { padding: 0.25rem; border-radius: 0.5rem; }
+[data-design="F"] .header-tray .hw-icon-btn { height: 2.25rem; width: 2.25rem; }
+
+/* Ring wells around framed LCDs */
+[data-design="F"] .lcd-screen,
+[data-design="F"] .readout,
+[data-design="F"] .your-turn,
+[data-design="F"] .pl-body,
+[data-design="F"] .knob-readout,
+[data-design="F"] .pl-strip .lcd-readout {
+  box-shadow: var(--f-lcd-recess), var(--f-bezel-well);
+}
+[data-design="F"] .player-main { gap: 2rem; margin: 0.5rem; padding: 1.25rem; border: 0; box-shadow: none; }
+[data-design="F"] .player-side { gap: 2rem; }
+[data-design="F"] .player-deck { margin: 0 1.25rem 1.25rem; }
+[data-design="F"] .pl-body { margin: 1.25rem 1.25rem 0; }
+[data-design="F"] .your-turn { margin: 14px; }
+[data-design="F"] .knob-readout { margin-top: 1.125rem; }
+/* Strip readout: no well ring inside a tray (the tray is the well) */
+[data-design="F"] .pl-strip .lcd-readout { box-shadow: var(--f-lcd-recess), 0 0 0 4px #ebe8e1, 0 0 0 5px #8f8b81; margin-right: 6px; }
+
+/* Your-turn: the silver key sits in its own small tray */
+[data-design="F"] .your-turn .btn {
+  box-shadow:
+    inset 0 1px 0 #fff, inset 0 -2px 0 rgb(0 0 0 / 0.1), 0 1px 2px rgb(0 0 0 / 0.35),
+    0 0 0 6px var(--well-floor), -1px -1px 0 6px var(--well-dark), 1px 1px 0 6px var(--well-light);
+  margin: 7px;
+}
+
+/* VU: well around the dark meter frame; label engraved below, outside the well */
+[data-design="F"] .vu-face {
+  box-shadow:
+    inset 0 3px 8px rgb(0 0 0 / 0.65),
+    0 0 0 1px #000,
+    0 0 0 10px var(--well-floor),
+    -1px -1px 0 10px var(--well-dark),
+    1px 1px 0 10px var(--well-light),
+    0 3px 6px 10px rgb(0 0 0 / 0.05);
+}
+[data-design="F"] .vu { padding: 11px; }
+[data-design="F"] .vu-label { margin-top: 0.75rem; }
+
+/* Stage caption plate: set into a frame cut in the metal bezel */
+[data-design="F"] .stage-caption-plate {
+  box-shadow:
+    var(--f-lcd-recess),
+    0 0 0 6px #ebe8e1, 0 0 0 7px #8f8b81,
+    0 0 0 14px var(--well-floor),
+    -1px -1px 0 14px var(--well-dark),
+    1px 1px 0 14px var(--well-light),
+    0 16px 32px 14px rgb(0 0 0 / 0.55);
+}
+[data-design="F"] .stage-caption { padding-left: 2.5rem; padding-bottom: 2.5rem; }
+
+/* Mobile: reference-style slider slots — deep dark groove, engraved scale, glossy teal cap */
+@media (max-width: 639px) {
+  [data-design="F"] .knob-body {
+    height: 3rem;
+    background:
+      repeating-linear-gradient(90deg, #5e5a51 0 1px, transparent 1px 10%) 0 100% / 100% 5px no-repeat;
+  }
+  [data-design="F"] .knob-input::-webkit-slider-runnable-track {
+    height: 0.5rem;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #0f0e0c, #2a2824);
+    box-shadow: inset 0 2px 3px rgb(0 0 0 / 0.9), 0 -1px 0 var(--well-dark), 0 1px 0 var(--well-light);
+  }
+  [data-design="F"] .knob-input::-moz-range-track {
+    height: 0.5rem;
+    border-radius: 999px;
+    background: #1a1916;
+  }
+  [data-design="F"] .knob-input::-webkit-slider-thumb {
+    width: 1.5rem;
+    height: 1.5rem;
+    margin-top: -0.5rem;
+    border: 1px solid #0b5a52;
+    border-radius: 50%;
+    background: radial-gradient(circle at 38% 32%, #ffffff 0 12%, #8ff6ef 25%, #23c6ba 60%, #0d7f76 100%);
+    box-shadow: 0 0 8px rgb(56 230 220 / 0.7), 0 2px 3px rgb(0 0 0 / 0.5);
+  }
+  [data-design="F"] .knob-input::-moz-range-thumb {
+    width: 1.5rem;
+    height: 1.5rem;
+    border: 1px solid #0b5a52;
+    border-radius: 50%;
+    background: radial-gradient(circle at 38% 32%, #ffffff 0 12%, #8ff6ef 25%, #23c6ba 60%, #0d7f76 100%);
+    box-shadow: 0 0 8px rgb(56 230 220 / 0.7);
+  }
+  [data-design="F"] .knob-input:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+  [data-design="F"] .knob-readout { margin-top: 0; margin-right: 14px; }
+  [data-design="F"] .mixer-deck { padding: 1rem; gap: 1rem; }
+  [data-design="F"] .lcd-screen, [data-design="F"] .readout, [data-design="F"] .pl-body { margin-inline: 0; }
+  [data-design="F"] .player-main { padding: 1rem; gap: 1.75rem; }
+  [data-design="F"] .player-side { gap: 1.75rem; }
+  [data-design="F"] .pl-body { margin: 1rem 1rem 0; }
+  [data-design="F"] .player-deck { margin: 0 1rem 1rem; }
+}
+@media (max-width: 639px) {
+  [data-design="F"] .mixer-deck { padding: 1rem 1.25rem 1.5rem 1rem; }
+  [data-design="F"] .knob { min-width: 0; }
+  [data-design="F"] .knob-label { width: 5.25rem; flex-shrink: 0; }
+  [data-design="F"] .knob-body { min-width: 0; }
+  [data-design="F"] .knob-readout { min-width: 4.75rem; flex-shrink: 0; margin: 0 14px 0 14px; font-size: 1.25rem; }
+}
+@media (max-width: 639px) {
+  [data-design="F"] .mixer-deck { row-gap: 1.75rem; }
+}

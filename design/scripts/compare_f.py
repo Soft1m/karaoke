@@ -31,3 +31,16 @@ for im in rows:
     z.paste(im, (0, y)); y += im.height + 10
 z.save(f"{D}/compare/F-zoom-vs-ref.jpg", quality=86)
 print("ok", out.size, z.size)
+
+# wells: reference equaliser detail beside our desktop mixer and mobile faders
+eq = Image.open(f"{D}/refs/ref-1-detail-equalizer-wells.png").convert("RGB")
+mob = Image.open(f"{D}/screenshots/mixer-F-mobile.png").convert("RGB")
+Hw = 420
+p1 = fit_h(eq, Hw); p2 = fit_h(mixer.crop((90, 255, 1194, 556)), Hw); p3 = fit_h(mob.crop((16, 450, 374, 730)), Hw)
+Ww = p1.width + p2.width + p3.width + 40
+w = Image.new("RGB", (Ww, Hw + 30), "#fff"); dw = ImageDraw.Draw(w)
+x = 10
+for im, lbl in [(p1, "Reference equaliser wells"), (p2, "F mixer (desktop)"), (p3, "F faders (mobile)")]:
+    w.paste(im, (x, 25)); dw.text((x, 6), lbl, fill="#000"); x += im.width + 10
+w.save(f"{D}/compare/F-wells-vs-ref.jpg", quality=86)
+print("wells", w.size)
