@@ -33,6 +33,7 @@ with sync_playwright() as p:
                 assert path.startswith("/design-preview/"), "clicks allowed only on preview routes"
                 pg.get_by_role("button", name=f.split("=", 1)[1]).first.click()
                 pg.wait_for_timeout(500)
+                pg.mouse.move(0, 0)
                 pg.evaluate("window.scrollTo(0, 0)")
                 pg.wait_for_timeout(300)
         full = "--viewport" not in flags
