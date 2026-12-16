@@ -46,7 +46,7 @@ export default async function AdminLogsPage() {
       {(data?.length ?? 0) === 0 ? (
         <Card className="text-muted">{l.empty}</Card>
       ) : (
-        <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
+        <ul className="lcd-panel divide-y divide-border rounded-lg border border-border bg-surface">
           {data!.map((row) => (
             <li key={row.id} className="grid gap-1 p-3 text-sm sm:grid-cols-[10rem_9rem_12rem_1fr] sm:gap-3">
               <span className="text-muted">{dateFmt.format(new Date(row.created_at))}</span>

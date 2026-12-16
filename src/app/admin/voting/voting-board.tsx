@@ -60,7 +60,7 @@ export function VotingBoard({
 
   return (
     <div className="space-y-6">
-      <Card glow={votingOpen} className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <Card glow={votingOpen} className="voting-status flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <Badge tone={finalized ? "success" : votingOpen ? "accent" : "neutral"} className="text-sm">
             {votingOpen && <span className="size-1.5 animate-pulse rounded-full bg-accent" />}
@@ -104,7 +104,7 @@ export function VotingBoard({
       {ranked.length === 0 ? (
         <Card className="text-muted">{v.noScores}</Card>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border">
+        <div className="lcd-panel overflow-x-auto rounded-lg border border-border">
           <table className="w-full min-w-[40rem] text-sm">
             <thead className="bg-surface-2 text-left text-xs uppercase tracking-wider text-muted">
               <tr>

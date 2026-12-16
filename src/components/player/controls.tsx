@@ -116,8 +116,8 @@ export function LevelBar({ label }: { label: string }) {
   return (
     <div>
       <p className="mb-1 text-xs text-muted">{label}</p>
-      <div className="h-2 overflow-hidden rounded-full bg-border">
-        <div className="h-full bg-success" style={{ width: "calc(var(--level, 0) * 100%)" }} />
+      <div className="meter-track h-2 overflow-hidden rounded-full bg-border">
+        <div className="meter-fill h-full bg-success" style={{ width: "calc(var(--level, 0) * 100%)" }} />
       </div>
     </div>
   );

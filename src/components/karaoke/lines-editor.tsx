@@ -1,12 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Button, cn } from "@/components/ui";
+import { Button, cn, Icon } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { findActiveLine, formatTime, parseTimeInput, type LyricLine } from "@/lib/domain/lyrics";
 
 /**
  * Editable list of lyric lines with times in TRACK time.
- * - type a time (mm:ss.xx), ±0.1 s, ⏱ = current player moment
+ * - type a time (mm:ss.xx), ±0.1 s, timer button = current player moment
  * - "Next line ⏎" / Space stamps the highlighted line and moves on
  * - optional: changing one line shifts all following lines by the same delta
  */
@@ -109,7 +109,7 @@ export function LinesEditor({
               +.1
             </SmallBtn>
             <SmallBtn label={t.setFromPlayer} onClick={() => setTime(i, getNow())}>
-              ⏱
+              <Icon name="timer" size={14} />
             </SmallBtn>
             <input
               value={l.text}

@@ -49,7 +49,7 @@ export default async function AdminMediaPage({ searchParams }: { searchParams: P
       {rows.length === 0 ? (
         <Card className="text-muted">{m.empty}</Card>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border">
+        <div className="lcd-panel overflow-x-auto rounded-lg border border-border">
           <table className="w-full min-w-[44rem] text-sm">
             <thead className="bg-surface-2 text-left text-xs uppercase tracking-wider text-muted">
               <tr>

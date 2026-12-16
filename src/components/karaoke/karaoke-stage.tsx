@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { Badge, Button, Input, cn } from "@/components/ui";
+import { Badge, Button, Icon, Input, cn } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { format } from "@/lib/i18n/config";
 import {
@@ -205,9 +205,9 @@ export function KaraokeStage(props: Props) {
   return (
     <div ref={stageRef} className="flex flex-col gap-3 bg-bg">
       {/* ── Control bar ──────────────────────────────────────────────── */}
-      <div className="sticky top-16 z-30 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface/95 p-2 backdrop-blur">
+      <div className="transport sticky top-16 z-30 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface/95 p-2 backdrop-blur">
         {(singerId || minusId) && (
-          <div role="radiogroup" className="flex rounded-md border border-border p-0.5">
+          <div role="radiogroup" className="hw-segment mode-switch flex rounded-md border border-border p-0.5">
             {(
               [
                 ["singer", s.modeSinger, !!singerId],
@@ -232,14 +232,20 @@ export function KaraokeStage(props: Props) {
             ))}
           </div>
         )}
-        <Button size="sm" onClick={() => (playing ? clock.pause() : clock.play())} disabled={!!videoId && yt.status === "loading"}>
-          {playing ? "⏸" : "▶"}
+        <Button
+          size="sm"
+          className="transport-key"
+          aria-label={playing ? k.pause : k.play}
+          onClick={() => (playing ? clock.pause() : clock.play())}
+          disabled={!!videoId && yt.status === "loading"}
+        >
+          <Icon name={playing ? "pause" : "play"} />
         </Button>
-        <Button size="sm" variant="secondary" onClick={() => clock.seekMs(0)} aria-label={k.restart}>
-          ⏮
+        <Button size="sm" variant="secondary" className="transport-key" onClick={() => clock.seekMs(0)} aria-label={k.restart}>
+          <Icon name="prev" />
         </Button>
         <div
-          className="h-2 min-w-24 flex-1 cursor-pointer overflow-hidden rounded-full bg-border"
+          className="seek h-2 min-w-24 flex-1 cursor-pointer overflow-hidden rounded-full bg-border"
           onClick={(e) => {
             const dur = clock.durationMs();
             if (!dur) return;
@@ -247,9 +253,9 @@ export function KaraokeStage(props: Props) {
             clock.seekMs(((e.clientX - r.left) / r.width) * dur);
           }}
         >
-          <div ref={barRef} className="h-full bg-[image:var(--gradient-brand)]" style={{ width: "0%" }} />
+          <div ref={barRef} className="seek-fill h-full bg-[image:var(--gradient-brand)]" style={{ width: "0%" }} />
         </div>
-        <span ref={timeRef} className="font-mono text-xs text-muted">
+        <span ref={timeRef} className="time-readout font-mono text-xs text-muted">
           00:00
         </span>
         {videoId && (
@@ -259,9 +265,9 @@ export function KaraokeStage(props: Props) {
               aria-label={s.volume}
               title={s.volume}
               onClick={() => changeVolume(volume > 0 ? 0 : lastVolume.current || 100)}
-              className="h-9 w-9 rounded-md text-base hover:bg-surface-2"
+              className="transport-key inline-flex h-9 w-9 items-center justify-center rounded-md text-base hover:bg-surface-2"
             >
-              {volume === 0 ? "🔇" : volume < 50 ? "🔉" : "🔊"}
+              <Icon name={volume === 0 ? "mute" : volume < 50 ? "volumeLow" : "volume"} />
             </button>
             <input
               type="range"
@@ -271,13 +277,13 @@ export function KaraokeStage(props: Props) {
               value={volume}
               aria-label={s.volume}
               onChange={(e) => changeVolume(Number(e.target.value))}
-              className="w-20 accent-[var(--color-accent)] sm:w-28"
+              className="volume-slider w-20 accent-[var(--color-accent)] sm:w-28"
             />
           </div>
         )}
         {videoId && showOurLyrics && (
           <Button size="sm" variant="ghost" aria-label={s.bigVideo} title={s.bigVideo} onClick={() => setBigVideo((b) => !b)}>
-            {bigVideo ? "⤡" : "⤢"}
+            <Icon name={bigVideo ? "shrink" : "expand"} />
           </Button>
         )}
         <Button
@@ -286,10 +292,11 @@ export function KaraokeStage(props: Props) {
           aria-label={k.fullscreen}
           onClick={() => (document.fullscreenElement ? document.exitFullscreen() : stageRef.current?.requestFullscreen())}
         >
-          ⛶
+          <Icon name="fullscreen" />
         </Button>
         <Button size="sm" variant={panel === "settings" ? "primary" : "secondary"} onClick={() => setPanel(panel === "settings" ? "none" : "settings")}>
-          ⚙ {s.settings}
+          <Icon name="settings" />
+          {s.settings}
         </Button>
       </div>
 
@@ -309,12 +316,13 @@ export function KaraokeStage(props: Props) {
 
       {/* ── Settings drawer ──────────────────────────────────────────── */}
       {panel === "settings" && (
-        <div className="grid gap-3 rounded-lg border border-accent/40 bg-surface p-3 text-sm md:grid-cols-2">
+        <div className="drawer grid gap-3 rounded-lg border border-accent/40 bg-surface p-3 text-sm md:grid-cols-2">
           {lines && timed && showOurLyrics && (
             <section className="space-y-2">
               <h3 className="font-semibold">{s.timing}</h3>
               <Button size="sm" className="h-auto w-full whitespace-normal py-2 text-left" onClick={syncNow}>
-                🎯 {k.syncNow}: «{lines[syncIdx]?.text ?? ""}»
+                <Icon name="target" />
+                {k.syncNow}: «{lines[syncIdx]?.text ?? ""}»
               </Button>
               <p className="text-xs text-muted">{k.syncHint}</p>
               <div className="flex items-center justify-between gap-1">
@@ -323,7 +331,7 @@ export function KaraokeStage(props: Props) {
                     {d === -1000 ? "−1 s" : "−¼"}
                   </Button>
                 ))}
-                <span className="min-w-16 text-center font-mono">
+                <span className="offset-readout min-w-16 text-center font-mono">
                   {offsetMs > 0 ? "+" : ""}
                   {(offsetMs / 1000).toFixed(2)} s
                 </span>
@@ -351,13 +359,15 @@ export function KaraokeStage(props: Props) {
                 )}
               </div>
               <Button size="sm" variant="secondary" className="w-full" onClick={startEditing}>
+                <Icon name="edit" />
                 {s.editTimings}
               </Button>
             </section>
           )}
           <section className="space-y-2">
             <Button size="sm" variant="secondary" className="w-full" onClick={() => setPanel("song")}>
-              🔍 {s.changeSong}
+              <Icon name="search" />
+              {s.changeSong}
             </Button>
             {lines && (
               <Button size="sm" variant="ghost" className="w-full" onClick={() => setPanel("lyrics")}>
@@ -576,7 +586,7 @@ function LyricsPicker({
                   </p>
                 </div>
                 <span className={cn("font-mono text-xs", same ? "text-success" : "text-muted")}>
-                  {same ? "✅ " : ""}
+                  {same && <Icon name="check" size={14} className="mr-1 inline" />}
                   {mmss(c.durationSec * 1000)}
                 </span>
                 {!c.synced && <Badge>{t.plainOnly}</Badge>}

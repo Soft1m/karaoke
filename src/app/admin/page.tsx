@@ -9,9 +9,9 @@ export const metadata: Metadata = { title: "Admin" };
 
 function Stat({ label, value, highlight }: { label: string; value: number | string; highlight?: boolean }) {
   return (
-    <Card className={highlight ? "border-warning/50 p-4 sm:p-5" : "p-4 sm:p-5"}>
+    <Card className={highlight ? "stat is-alert border-warning/50 p-4 sm:p-5" : "stat p-4 sm:p-5"}>
       <p className="text-sm text-muted">{label}</p>
-      <p className={highlight ? "mt-1 text-3xl font-bold text-warning" : "mt-1 text-3xl font-bold"}>{value}</p>
+      <p className={highlight ? "stat-value mt-1 text-3xl font-bold text-warning" : "stat-value mt-1 text-3xl font-bold"}>{value}</p>
     </Card>
   );
 }
@@ -55,7 +55,7 @@ export default async function AdminDashboardPage() {
         <Stat label={t.queueStatus.completed} value={approved.filter((r) => r.queue_status === "completed").length} />
         <Stat label={t.queue.waiting} value={waiting} />
         <Stat label={t.admin.statVotes} value={votesRes.count ?? 0} />
-        <Card className="p-4 sm:p-5">
+        <Card className="stat p-4 sm:p-5">
           <p className="text-sm text-muted">{t.adminVoting.title}</p>
           <p className="mt-2">
             <Badge tone={event?.results_finalized_at ? "success" : event?.voting_open ? "accent" : "neutral"}>
@@ -65,7 +65,7 @@ export default async function AdminDashboardPage() {
         </Card>
       </div>
 
-      <Card className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-center">
+      <Card className="now-strip grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-center">
         <div>
           <p className="text-sm text-muted">{t.queue.nowPerforming}</p>
           <p className="font-semibold">{performing ? `${performing.owner_display_name} — ${performing.song_title}` : t.queue.nobodyOnStage}</p>
@@ -75,7 +75,7 @@ export default async function AdminDashboardPage() {
           <p className="font-semibold">{next ? `${next.owner_display_name} — ${next.song_title}` : "—"}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <ButtonLink href="/admin/queue">{t.adminNav.queue} →</ButtonLink>
+          <ButtonLink href="/admin/queue">{t.adminNav.queue}</ButtonLink>
           {pending > 0 && (
             <ButtonLink href="/admin/applications?status=pending" variant="secondary">
               {t.applicationStatus.pending}

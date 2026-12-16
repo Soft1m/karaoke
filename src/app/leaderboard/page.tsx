@@ -3,7 +3,7 @@ import { getDictionary } from "@/lib/i18n/server";
 import { getActiveEvent } from "@/lib/data/events";
 import { requireAdmin } from "@/lib/data/session";
 import { getPublicLeaderboard } from "@/lib/data/votes";
-import { Avatar, Badge, Card, PageHeader } from "@/components/ui";
+import { Avatar, Badge, Card, PageHeader, Icon } from "@/components/ui";
 import { LeaderboardList } from "@/components/features/leaderboard-list";
 import { RealtimeRefresh } from "@/components/features/realtime-refresh";
 
@@ -43,7 +43,8 @@ export default async function LeaderboardPage() {
         <Card glow className="relative overflow-hidden text-center">
           <div aria-hidden className="pointer-events-none absolute inset-0 bg-[image:var(--gradient-brand)] opacity-10" />
           <p className="relative text-sm font-semibold uppercase tracking-[0.25em] text-accent">
-            🏆 {winners.length > 1 ? t.leaderboard.winners : t.leaderboard.winner}
+            <Icon name="trophy" className="mr-1 inline" />
+            {winners.length > 1 ? t.leaderboard.winners : t.leaderboard.winner}
           </p>
           <div className="relative mt-4 flex flex-wrap justify-center gap-8">
             {winners.map((w) => (

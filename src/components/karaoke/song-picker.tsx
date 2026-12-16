@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import { Badge, Button, cn } from "@/components/ui";
+import { Badge, Button, Icon, cn } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { formatTime } from "@/lib/domain/lyrics";
 import type { TrackVideo } from "@/lib/youtube/match";
@@ -67,8 +67,9 @@ export function SongPicker({
   };
 
   return (
-    <div className="space-y-3">
+    <div className="song-picker space-y-3">
       <Button type="button" variant={versions ? "secondary" : "primary"} onClick={find} disabled={pending}>
+        <Icon name="search" />
         {pending ? t.searching : versions ? t.refind : t.find}
       </Button>
       {error && <p className="text-sm text-warning">{error}</p>}
@@ -76,7 +77,7 @@ export function SongPicker({
       {versions && !pending && (
         <div className="grid gap-3 lg:grid-cols-2">
           {/* With the singer's voice */}
-          <section className="space-y-2 rounded-lg border border-accent/40 bg-surface p-3">
+          <section className="picker-list space-y-2 rounded-lg border border-accent/40 bg-surface p-3">
             <h3 className="font-semibold">{t.singerTitle}</h3>
             {!versions.lyrics ? (
               <p className="text-sm text-muted">{t.noLyrics}</p>
@@ -92,7 +93,11 @@ export function SongPicker({
                   selected={original}
                   noneLabel={t.none}
                   previewLabel={t.preview}
-                  badge={() => <Badge tone="success">✅</Badge>}
+                  badge={() => (
+                    <Badge tone="success">
+                      <Icon name="check" size={12} />
+                    </Badge>
+                  )}
                   onChange={(v) => {
                     setOriginal(v);
                     emit(v, minus);
@@ -103,7 +108,7 @@ export function SongPicker({
           </section>
 
           {/* Minus */}
-          <section className="space-y-2 rounded-lg border border-border bg-surface p-3">
+          <section className="picker-list space-y-2 rounded-lg border border-border bg-surface p-3">
             <h3 className="font-semibold">{t.minusTitle}</h3>
             {!versions.youtube ? (
               <p className="text-sm text-warning">{t.notConfigured}</p>
@@ -141,7 +146,7 @@ export function SongPicker({
   );
 }
 
-function VideoChoices({
+export function VideoChoices({
   videos,
   selected,
   noneLabel,
@@ -194,7 +199,7 @@ function VideoChoices({
                 className="shrink-0 text-xs text-muted hover:text-text"
                 aria-label={previewLabel}
               >
-                ↗
+                <Icon name="external" size={14} />
               </a>
             </div>
           </li>

@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import { Button, Input } from "@/components/ui";
+import { Button, Icon, Input } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { updateTrackUrlAction } from "../applications/actions";
 
@@ -39,8 +39,8 @@ export function LinkEditor({ id, url, t }: { id: string; url: string; t: Diction
         >
           {t.saveLink}
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
-          ✕
+        <Button size="sm" variant="ghost" aria-label={t.cancelEdit} onClick={() => setEditing(false)}>
+          <Icon name="close" />
         </Button>
       </div>
       {error && <p className="text-xs text-danger">{t.invalidLink}</p>}

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
-import { Button, Card, CardTitle, Textarea } from "@/components/ui";
+import { Button, Card, CardTitle, Textarea, Icon } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { format } from "@/lib/i18n/config";
 import { parseLyrics, toLrc, type LyricLine } from "@/lib/domain/lyrics";
@@ -64,11 +64,11 @@ export function LyricsEditor({
             </div>
           )}
           <div className="flex gap-2">
-            <Button variant="secondary" onClick={() => clock.play()}>
-              ▶
+            <Button variant="secondary" aria-label={t.karaoke.play} onClick={() => clock.play()}>
+              <Icon name="play" />
             </Button>
-            <Button variant="secondary" onClick={() => clock.pause()}>
-              ⏸
+            <Button variant="secondary" aria-label={t.karaoke.pause} onClick={() => clock.pause()}>
+              <Icon name="pause" />
             </Button>
             <span className="ml-auto self-center text-sm text-muted">{format(e.progress, { done: timed, total: lines.length })}</span>
           </div>

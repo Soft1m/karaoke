@@ -54,8 +54,9 @@ export default async function AdminApplicationsPage({
               <Link
                 key={e.id}
                 href={`/admin/applications?event=${e.id}&status=${status}`}
+                data-active={e.id === event.id || undefined}
                 className={cn(
-                  "rounded-md border px-2.5 py-1 text-xs",
+                  "hw-chip rounded-md border px-2.5 py-1 text-xs",
                   e.id === event.id ? "border-accent text-accent" : "border-border text-muted hover:text-text",
                 )}
               >
@@ -68,8 +69,9 @@ export default async function AdminApplicationsPage({
           <Link
             key={f}
             href={href(f)}
+            data-active={status === f || undefined}
             className={cn(
-              "rounded-full border px-3 py-1.5 text-sm",
+              "hw-chip rounded-full border px-3 py-1.5 text-sm",
               status === f ? "border-accent bg-accent/10 text-accent" : "border-border text-muted hover:text-text",
             )}
           >
@@ -81,12 +83,12 @@ export default async function AdminApplicationsPage({
       {(apps?.length ?? 0) === 0 ? (
         <Card className="text-muted">{x.empty}</Card>
       ) : (
-        <ul className="space-y-2">
+        <ul className="lcd-panel lcd-rows space-y-2">
           {apps!.map((p) => (
             <li key={p.id}>
               <Link
                 href={`/admin/applications/${p.id}`}
-                className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface/90 p-3 hover:border-accent/50"
+                className="lcd-row flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface/90 p-3 hover:border-accent/50"
               >
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">

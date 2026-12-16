@@ -12,7 +12,7 @@ function UserRow({ p, t, me, dateFmt }: { p: Tables<"profiles">; t: Awaited<Retu
   const u = t.adminUsers;
   return (
     <Link href={`/admin/users/${p.id}`} className="block">
-      <div className="flex items-center gap-3 rounded-lg border border-border bg-surface/90 p-3 transition-colors hover:border-accent/50">
+      <div className="lcd-row flex items-center gap-3 rounded-lg border border-border bg-surface/90 p-3 transition-colors hover:border-accent/50">
         <Avatar url={p.avatar_url} name={p.display_name} size={40} />
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold">
@@ -75,7 +75,11 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
         {(users?.length ?? 0) === 0 ? (
           <Card className="text-muted">{u.empty}</Card>
         ) : (
-          users!.map((p) => <UserRow key={p.id} p={p} t={t} me={me?.id ?? ""} dateFmt={dateFmt} />)
+          <div className="lcd-panel lcd-rows">
+            {users!.map((p) => (
+              <UserRow key={p.id} p={p} t={t} me={me?.id ?? ""} dateFmt={dateFmt} />
+            ))}
+          </div>
         )}
       </section>
     </div>

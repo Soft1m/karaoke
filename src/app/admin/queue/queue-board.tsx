@@ -12,7 +12,7 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Avatar, Badge, Button, Input, cn } from "@/components/ui";
+import { Avatar, Badge, Button, Icon, Input, cn } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import type { AdminQueueItem } from "@/lib/data/queue";
 import type { Enums } from "@/lib/supabase/database.types";
@@ -149,8 +149,8 @@ function Row({
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
-        "rounded-lg border bg-surface p-3 sm:p-4",
-        item.queue_status === "performing" ? "border-accent/70 glow" : "border-border",
+        "board-row rounded-lg border bg-surface p-3 sm:p-4",
+        item.queue_status === "performing" ? "is-current border-accent/70 glow" : "border-border",
         isDragging && "relative z-10 border-accent shadow-2xl",
         isPending && "border-dashed border-warning/60",
       )}
@@ -168,7 +168,7 @@ function Row({
             {[3, 9, 15].flatMap((y) => [<circle key={`a${y}`} cx="4" cy={y} r="1.6" />, <circle key={`b${y}`} cx="10" cy={y} r="1.6" />])}
           </svg>
         </button>
-        <span className="mt-2 w-6 shrink-0 text-center font-mono text-sm text-muted">{index}</span>
+        <span className="board-num mt-2 w-6 shrink-0 text-center font-mono text-sm text-muted">{index}</span>
         <Avatar url={item.avatar_url} name={item.owner_display_name} size={40} />
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -191,7 +191,8 @@ function Row({
               {q.openTrack} ↗
             </a>{" "}
             <a href={`/karaoke/${item.id}`} className="whitespace-nowrap text-accent-3 hover:underline">
-              🎤 {t.karaoke.title}
+              <Icon name="mic" size={14} className="mr-1 inline" />
+              {t.karaoke.title}
             </a>
           </p>
           {item.additional_notes && <p className="text-sm italic text-muted">“{item.additional_notes}”</p>}
@@ -200,7 +201,8 @@ function Row({
             {isPending ? (
               <>
                 <Button size="sm" disabled={busy} onClick={() => onReview("approved")}>
-                  {t.applicationStatus.approved} ✓
+                  <Icon name="check" size={14} />
+                  {t.applicationStatus.approved}
                 </Button>
                 <Button size="sm" variant="danger" disabled={busy} onClick={() => onReview("rejected")}>
                   {t.applicationStatus.rejected}

@@ -6,7 +6,7 @@ import { cn } from "@/components/ui";
 export function AdminNav({ links }: { links: { href: string; label: string }[] }) {
   const pathname = usePathname();
   return (
-    <nav aria-label="Admin" className="-mx-1 flex gap-1 overflow-x-auto border-b border-border pb-px">
+    <nav aria-label="Admin" className="admin-nav -mx-1 flex gap-1 overflow-x-auto border-b border-border pb-px">
       {links.map((l) => {
         const active = l.href === "/admin" ? pathname === "/admin" : pathname.startsWith(l.href);
         return (

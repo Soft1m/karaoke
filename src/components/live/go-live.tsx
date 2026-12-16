@@ -1,10 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { AudioPresets, Room, Track } from "livekit-client";
-import { Button, cn } from "@/components/ui";
+import { Button, Icon, cn } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { getPerformerLiveToken } from "@/app/live-actions";
 import { createNoiseGate } from "./noise-gate";
+import { LevelBar, VuMeter } from "@/components/player/controls";
 
 type Status = "idle" | "starting" | "live" | "error";
 type Rig = {
@@ -216,8 +217,9 @@ export function GoLive({
     const draw = () => {
       const r = rig.current;
       if (r) {
-        if (voiceBar.current) voiceBar.current.style.width = `${level(r.voiceMeter) * 100}%`;
-        if (musicBar.current) musicBar.current.style.width = `${level(r.musicMeter) * 100}%`;
+        // Meters read --level (0…1) in CSS: a bar width or a VU needle angle, depending on the design.
+        voiceBar.current?.style.setProperty("--level", level(r.voiceMeter).toFixed(3));
+        musicBar.current?.style.setProperty("--level", level(r.musicMeter).toFixed(3));
       }
       raf = requestAnimationFrame(draw);
     };
@@ -256,7 +258,7 @@ export function GoLive({
   useEffect(() => () => void stop(), []);
 
   return (
-    <section className={cn("space-y-3 rounded-lg border p-3 text-sm", status === "live" ? "border-danger/60 bg-danger/5" : "border-border bg-surface")}>
+    <section className={cn("recorder space-y-3 rounded-lg border p-3 text-sm", status === "live" ? "border-danger/60 bg-danger/5" : "border-border bg-surface")}>
       <div className="flex flex-wrap items-center gap-2">
         {status === "live" ? (
           <>
@@ -270,7 +272,8 @@ export function GoLive({
         ) : (
           <>
             <Button size="sm" onClick={() => void start()} disabled={status === "starting"}>
-              🎙 {status === "starting" ? t.starting : t.goLive}
+              <Icon name="mic" />
+              {status === "starting" ? t.starting : t.goLive}
             </Button>
             <span className="text-xs text-muted">{t.hint}</span>
           </>
@@ -286,8 +289,8 @@ export function GoLive({
       )}
       {status === "live" && (
         <div className="grid gap-3 sm:grid-cols-2">
-          <Meter label={t.micLevel} barRef={voiceBar} />
-          <Meter label={t.musicLevel} barRef={musicBar} />
+          <LevelMeter label={t.micLevel} icon="micSolid" t={t} meterRef={voiceBar} />
+          <LevelMeter label={t.musicLevel} icon="noteSolid" t={t} meterRef={musicBar} />
           <div className="space-y-2 sm:col-span-2">
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" className="size-4 accent-[var(--color-accent)]" checked={mic.cleanup} onChange={(e) => updateMic({ cleanup: e.target.checked })} />
@@ -324,12 +327,25 @@ function limiter(ctx: AudioContext) {
   return l;
 }
 
-export function Meter({ label, barRef }: { label: string; barRef: React.RefObject<HTMLDivElement | null> }) {
+/** Level meter wrapper: the audio loop writes --level on it; plain bar by default, VU needle in the player designs. */
+export function LevelMeter({
+  label,
+  icon,
+  t,
+  meterRef,
+}: {
+  label: string;
+  icon: "micSolid" | "noteSolid";
+  t: Dictionary["live"];
+  meterRef: React.RefObject<HTMLDivElement | null>;
+}) {
   return (
-    <div>
-      <p className="mb-1 text-xs text-muted">{label}</p>
-      <div className="h-2 overflow-hidden rounded-full bg-border">
-        <div ref={barRef} className="h-full bg-success transition-[width] duration-75" style={{ width: "0%" }} />
+    <div ref={meterRef} style={{ "--level": 0 } as React.CSSProperties} className="rec-meter">
+      <div className="not-e">
+        <LevelBar label={label} />
+      </div>
+      <div className="e-only">
+        <VuMeter label={label} icon={icon} low={t.vuLow} high={t.vuHigh} />
       </div>
     </div>
   );

@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Room, RoomEvent, Track, type RemoteParticipant, type RemoteTrack, type RemoteTrackPublication } from "livekit-client";
-import { Badge, Button, Card, LiveDot, cn } from "@/components/ui";
+import { Badge, Button, Card, Icon, LiveDot, cn } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import type { LyricLine } from "@/lib/domain/lyrics";
 import { LyricsView } from "@/components/karaoke/lyrics-view";
@@ -441,14 +441,16 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
             </Button>
           ) : (
             <Button onClick={() => void connect()} disabled={status === "connecting"}>
-              🎧 {status === "connecting" ? t.starting : t.listen}
+              <Icon name="headphones" />
+              {status === "connecting" ? t.starting : t.listen}
             </Button>
           )}
           <Button
             variant="secondary"
             onClick={() => window.open("/admin/stage/output", "karaoke-stage-output", "popup=yes,width=1280,height=760")}
           >
-            🪟 {t.openOutput}
+            <Icon name="window" />
+            {t.openOutput}
           </Button>
           {outputAlive && <Badge tone="success">{t.outputActive}</Badge>}
         </div>
@@ -470,7 +472,10 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
                   <Badge tone={info.mode === "singer" ? "success" : "accent"}>
                     {info.mode === "singer" ? t.modeSinger : info.videoHasLyrics ? t.modeMinusVideo : t.modeMinus}
                   </Badge>
-                  <Badge>{info.playing ? `▶ ${t.playing}` : `⏸ ${t.paused}`}</Badge>
+                  <Badge>
+                    <Icon name={info.playing ? "play" : "pause"} size={12} />
+                    {info.playing ? t.playing : t.paused}
+                  </Badge>
                   <span className="font-mono text-xs text-muted">
                     {mmss(info.trackMs)}
                     {info.durationMs > 0 && ` / ${mmss(info.durationMs)}`}

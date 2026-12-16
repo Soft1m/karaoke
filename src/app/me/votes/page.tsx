@@ -20,10 +20,10 @@ export default async function MyVotesPage() {
       {votes.length === 0 ? (
         <Card className="text-muted">{t.myVotes.empty}</Card>
       ) : (
-        <ul className="space-y-2">
+        <ul className="lcd-panel lcd-rows space-y-2">
           {votes.map((v) => (
-            <li key={v.id} className="flex items-center gap-4 rounded-lg border border-border bg-surface/90 p-4">
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-md border border-accent/40 bg-accent/10 font-mono text-xl font-bold text-accent">
+            <li key={v.id} className="lcd-row flex items-center gap-4 rounded-lg border border-border bg-surface/90 p-4">
+              <span className="rating-readout flex size-12 shrink-0 items-center justify-center rounded-md border border-accent/40 bg-accent/10 font-mono text-xl font-bold text-accent">
                 {v.rating}
               </span>
               <div className="min-w-0 flex-1">

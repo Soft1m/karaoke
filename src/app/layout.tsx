@@ -20,7 +20,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body className="min-h-dvh antialiased">
         <SiteHeader />
         <main className="mx-auto w-full max-w-[var(--content-width)] px-4 py-8 sm:px-6 sm:py-10">{children}</main>
-        <footer className="mx-auto max-w-[var(--content-width)] px-4 pb-10 pt-6 text-sm text-muted sm:px-6">
+        <footer className="site-footer mx-auto max-w-[var(--content-width)] px-4 pb-10 pt-6 text-sm text-muted sm:px-6">
           {t.footer.note}
         </footer>
       </body>
