@@ -3,7 +3,8 @@
  * Remove src/app/design-preview/ before shipping.
  */
 import type { Tables } from "@/lib/supabase/database.types";
-import type { QueueItem } from "@/lib/data/queue";
+import type { AdminQueueItem, QueueItem } from "@/lib/data/queue";
+import type { TrackVideo } from "@/lib/youtube/match";
 import type { LyricLine } from "@/lib/domain/lyrics";
 
 export const ME = "00000000-0000-4000-8000-000000000009";
@@ -81,3 +82,43 @@ export const fakeLines: LyricLine[] = text.map((t, i) => ({
 }));
 /** Freezes playback inside line #3 so the per-word fill is visible. */
 export const FROZEN_MS = 5000 + 2 * 3000 + 1700;
+
+/* ── phase 7 fakes ──────────────────────────────────────────── */
+
+export const fakeProfile: Tables<"profiles"> = {
+  id: ME,
+  display_name: "lisova_pisnia",
+  discord_nickname: "lisova#2048",
+  twitch_nickname: null,
+  avatar_url: null,
+  created_at: "2026-11-20T18:00:00Z",
+  updated_at: "2026-12-01T18:00:00Z",
+  deletion_requested_at: null,
+  locale: "uk",
+  role: "user",
+  status: "active",
+};
+export const fakeUsers: Tables<"profiles">[] = fakeQueue.slice(0, 7).map((q, i) => ({
+  ...fakeProfile,
+  id: q.owner_user_id!,
+  display_name: q.owner_display_name,
+  discord_nickname: i % 2 ? null : `${q.owner_display_name.toLowerCase().replace(/\W/g, "")}#${1000 + i * 37}`,
+  role: i === 0 ? "admin" : "user",
+  status: i === 5 ? "disabled" : "active",
+  deletion_requested_at: i === 3 ? "2026-12-12T10:00:00Z" : null,
+}));
+export const fakeAdminQueue: AdminQueueItem[] = fakeQueue.map((q, i) => ({
+  ...q,
+  track_url: `https://www.youtube.com/watch?v=demo${i}`,
+  source_platform: "youtube",
+  application_status: i === 6 ? "pending" : "approved",
+  additional_notes: i === 2 ? "Хочу заспівати в другій половині вечора" : null,
+}));
+export const fakeVideos: TrackVideo[] = [
+  { videoId: "a1", url: "https://youtu.be/a1", title: "Лумо-бенд — Зорі над Дніпром (Official Audio)", channel: "Лумо-бенд", durationMs: 214000, thumbnail: null, hasLyrics: false },
+  { videoId: "a2", url: "https://youtu.be/a2", title: "Зорі над Дніпром — live, 2024", channel: "Лумо-бенд Live", durationMs: 236000, thumbnail: null, hasLyrics: false },
+];
+export const fakeKaraokeVideos: TrackVideo[] = [
+  { videoId: "k1", url: "https://youtu.be/k1", title: "Зорі над Дніпром — караоке (мінус з текстом)", channel: "Karaoke UA", durationMs: 215000, thumbnail: null, hasLyrics: true },
+  { videoId: "k2", url: "https://youtu.be/k2", title: "Зорі над Дніпром — instrumental", channel: "Minus Club", durationMs: 213000, thumbnail: null, hasLyrics: false },
+];

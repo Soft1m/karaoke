@@ -4,6 +4,7 @@ import { getDictionary } from "@/lib/i18n/server";
 import { Badge } from "@/components/ui";
 import { KaraokeStage } from "@/components/karaoke/karaoke-stage";
 import { fakeEvent, fakeLines, fakeQueue } from "../_data";
+import { RecorderPreview } from "../recorder/view";
 
 export default async function KaraokePreview() {
   const { t } = await getDictionary();
@@ -27,8 +28,8 @@ export default async function KaraokePreview() {
         performanceId={p.id}
         songTitle={p.song_title}
         artist={p.artist}
-        originalUrl={null}
-        trackUrl=""
+        originalUrl="https://www.youtube.com/watch?v=AAAAAAAAAAA"
+        trackUrl="https://www.youtube.com/watch?v=BBBBBBBBBBB"
         videoHasLyrics={false}
         initialLines={fakeLines}
         initialOffsetMs={0}
@@ -36,6 +37,8 @@ export default async function KaraokePreview() {
         initialSourceTitle={null}
         t={t}
       />
+      {/* static copy of the Go-live panel while live, for review */}
+      <RecorderPreview t={t.live} />
     </div>
   );
 }

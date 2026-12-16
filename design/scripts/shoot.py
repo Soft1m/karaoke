@@ -31,11 +31,13 @@ with sync_playwright() as p:
             if f.startswith("--click="):
                 # Local UI state only (e.g. open the vote picker). Guarded to preview routes with fake ids.
                 assert path.startswith("/design-preview/"), "clicks allowed only on preview routes"
-                pg.get_by_role("button", name=f.split("=", 1)[1]).first.click()
+                pg.get_by_role("button", name=f.split("=", 1)[1]).first.click(timeout=15000)
                 pg.wait_for_timeout(500)
                 pg.mouse.move(0, 0)
                 pg.evaluate("window.scrollTo(0, 0)")
                 pg.wait_for_timeout(300)
+        pg.evaluate("window.scrollTo(0, 0)")
+        pg.wait_for_timeout(200)
         full = "--viewport" not in flags
         pg.screenshot(path=f"{OUT}/{name}-{label}.png", full_page=full)
         print("saved", f"{OUT}/{name}-{label}.png")

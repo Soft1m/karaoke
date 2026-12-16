@@ -2167,3 +2167,23 @@
 
 /* Header links on metal */
 [data-design="F"] .nav-link:hover { background: rgb(0 0 0 / 0.06); color: #1f1e1b; }
+
+/* phase 7 review fixes */
+[data-design="F"] .stage-surface { position: relative; }
+[data-design="F"] .lcd-panel .badge {
+  border-color: rgb(127 251 246 / 0.35);
+  background: rgb(0 0 0 / 0.28);
+  color: #a5ebe4;
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.5);
+  text-shadow: none;
+}
+[data-design="F"] .lcd-panel .badge.text-success { color: #6ff0b0; }
+[data-design="F"] .lcd-panel .badge.text-warning { color: #ffd27a; }
+[data-design="F"] .lcd-panel .badge.text-danger { color: #ff9a8a; }
+[data-design="F"] .lcd-panel .badge.text-accent,
+[data-design="F"] .lcd-panel .badge.text-accent-3 { color: #7ffbf6; }
+[data-design="F"] .recorder .rec-meter { display: flex; justify-content: center; }
+[data-design="F"] .recorder .rec-meter > .e-only { width: 100%; max-width: 17rem; }
+@media (max-width: 639px) {
+  [data-design="F"] .mixer .knob-label { font-size: 1rem; width: 5.75rem; }
+}
