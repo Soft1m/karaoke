@@ -9,7 +9,7 @@ export function DesignSwitcher() {
   useEffect(() => {
     const root = document.documentElement;
     if (design) root.dataset.design = design;
-    else delete root.dataset.design;
+    else root.dataset.design = "F"; // test build: F is the default look
   }, [design]);
   return null;
 }

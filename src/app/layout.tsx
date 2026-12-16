@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const { locale, t } = await getDictionary();
   return (
-    <html lang={locale} className={`${GeistSans.variable} ${GeistMono.variable}`}>
+    <html lang={locale} data-design="F" className={`${GeistSans.variable} ${GeistMono.variable}`}>
       <body className="min-h-dvh antialiased">
         <SiteHeader />
         <main className="mx-auto w-full max-w-[var(--content-width)] px-4 py-8 sm:px-6 sm:py-10">{children}</main>
