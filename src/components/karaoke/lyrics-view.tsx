@@ -117,12 +117,12 @@ export function LyricsView({
                 className={cn(
                   "mx-auto max-w-5xl py-2 font-bold leading-snug tracking-tight text-balance transition-[color,font-size,opacity] duration-300",
                   isActive
-                    ? "text-2xl sm:text-3xl lg:text-4xl"
+                    ? "lyric-active text-3xl sm:text-4xl lg:text-5xl"
                     : isPast
-                      ? "text-lg text-stage-text/30 sm:text-2xl"
+                      ? "lyric-past text-lg font-semibold text-stage-text/65 sm:text-2xl"
                       : isNext
-                        ? "text-xl text-stage-text/80 sm:text-2xl lg:text-3xl"
-                        : "text-lg text-stage-text/45 sm:text-2xl",
+                        ? "lyric-next text-xl text-stage-text/90 sm:text-3xl lg:text-4xl"
+                        : "lyric-future text-lg font-semibold text-stage-text/72 sm:text-2xl lg:text-3xl",
                 )}
               >
                 {isActive
@@ -139,7 +139,7 @@ export function LyricsView({
         {finished && <p className="mt-6 text-2xl text-[var(--color-lyric-fill)]">{labels.end}</p>}
       </div>
       {active === -1 && countdown === null && !finished && (
-        <p className="pointer-events-none absolute inset-x-0 top-6 text-center text-sm font-semibold tracking-wide text-stage-text/70">
+        <p className="pointer-events-none absolute inset-x-0 top-6 text-center text-sm font-semibold tracking-wide text-stage-text/85">
           {labels.getReady}
         </p>
       )}

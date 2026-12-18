@@ -96,7 +96,7 @@ export function LinesEditor({
             data-idx={i}
             onClick={() => setCursor(i)}
             className={cn(
-              "flex flex-wrap items-center gap-1.5 rounded px-1.5 py-1 text-sm sm:flex-nowrap",
+              "flex flex-wrap items-center gap-1.5 rounded px-1.5 py-1 text-sm max-sm:gap-2 max-sm:py-2 sm:flex-nowrap",
               i === cursor && "ring-1 ring-accent/60",
               i === playing && "bg-accent/10",
             )}
@@ -116,7 +116,7 @@ export function LinesEditor({
               onChange={(ev) => onChange(lines.map((x, j) => (j === i ? { ...x, text: ev.target.value } : x)))}
               maxLength={300}
               aria-label={t.lineText}
-              className="h-8 min-w-0 flex-1 rounded border border-transparent bg-transparent px-2 hover:border-border focus:border-accent focus:outline-none"
+              className="h-8 min-w-0 flex-1 rounded border border-transparent bg-transparent px-2 hover:border-border focus:border-accent focus:outline-none max-sm:h-11 max-sm:basis-full max-sm:border-border"
             />
           </li>
         ))}
@@ -135,7 +135,7 @@ function SmallBtn({ label, onClick, children }: { label: string; onClick: () => 
         e.stopPropagation();
         onClick();
       }}
-      className="h-8 shrink-0 rounded border border-border px-1.5 font-mono text-xs hover:border-accent/60"
+      className="h-8 shrink-0 rounded border border-border px-1.5 font-mono text-xs hover:border-accent/60 max-sm:h-11 max-sm:min-w-11"
     >
       {children}
     </button>
@@ -176,7 +176,7 @@ function TimeInput({ value, onCommit, label }: { value: number | null; onCommit:
       aria-invalid={invalid}
       inputMode="decimal"
       className={cn(
-        "h-8 w-[5.5rem] shrink-0 rounded border bg-bg/60 px-1.5 text-center font-mono text-xs focus:border-accent focus:outline-none",
+        "h-8 w-[5.5rem] shrink-0 rounded border bg-bg/60 px-1.5 text-center font-mono text-xs focus:border-accent focus:outline-none max-sm:h-11 max-sm:w-[6.5rem]",
         invalid ? "border-danger" : "border-border",
       )}
     />

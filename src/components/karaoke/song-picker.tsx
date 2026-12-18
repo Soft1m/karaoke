@@ -161,22 +161,47 @@ export function VideoChoices({
   badge?: (v: TrackVideo) => React.ReactNode;
   onChange: (v: TrackVideo | null) => void;
 }) {
+  const options: (TrackVideo | null)[] = [...videos, null];
+  const move = (from: number, step: number) => {
+    const next = options[(from + step + options.length) % options.length];
+    onChange(next);
+    requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>(`[data-choice="${next?.videoId ?? "none"}"]`);
+      el?.focus();
+    });
+  };
+  const keys = (idx: number, v: TrackVideo | null) => (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      onChange(v);
+    } else if (e.key === "ArrowDown" || e.key === "ArrowRight") {
+      e.preventDefault();
+      move(idx, 1);
+    } else if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
+      e.preventDefault();
+      move(idx, -1);
+    }
+  };
   return (
-    <ul className="max-h-80 space-y-1 overflow-y-auto" role="radiogroup">
-      {videos.map((v) => {
+    <div className="max-h-80 space-y-1 overflow-y-auto" role="radiogroup">
+      {videos.map((v, idx) => {
         const active = selected?.videoId === v.videoId;
         return (
-          <li key={v.videoId}>
+          <div
+            key={v.videoId}
+            className={cn(
+              "choice flex items-center gap-1 rounded-md border transition-colors",
+              active ? "border-accent bg-accent/10" : "border-transparent hover:bg-surface-2",
+            )}
+          >
             <div
               role="radio"
               aria-checked={active}
               tabIndex={0}
+              data-choice={v.videoId}
               onClick={() => onChange(v)}
-              onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onChange(v))}
-              className={cn(
-                "flex cursor-pointer items-center gap-3 rounded-md border p-1.5 transition-colors",
-                active ? "border-accent bg-accent/10" : "border-transparent hover:bg-surface-2",
-              )}
+              onKeyDown={keys(idx, v)}
+              className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md p-1.5"
             >
               {v.thumbnail ? (
                 // eslint-disable-next-line @next/next/no-img-element -- YouTube thumbnail
@@ -191,30 +216,31 @@ export function VideoChoices({
                   {badge?.(v)}
                 </p>
               </div>
-              <a
-                href={v.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={(e) => e.stopPropagation()}
-                className="shrink-0 text-xs text-muted hover:text-text"
-                aria-label={previewLabel}
-              >
-                <Icon name="external" size={14} />
-              </a>
             </div>
-          </li>
+            <a
+              href={v.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="choice-preview inline-flex size-9 shrink-0 items-center justify-center rounded text-xs text-muted hover:text-text max-sm:size-11"
+              aria-label={`${previewLabel}: ${v.title}`}
+            >
+              <Icon name="external" size={14} />
+            </a>
+          </div>
         );
       })}
-      <li>
-        <button
-          type="button"
-          onClick={() => onChange(null)}
-          className={cn("w-full rounded-md px-2 py-1.5 text-left text-xs", !selected ? "text-accent" : "text-muted hover:text-text")}
-        >
-          {!selected ? "● " : "○ "}
-          {noneLabel}
-        </button>
-      </li>
-    </ul>
+      <div
+        role="radio"
+        aria-checked={!selected}
+        tabIndex={0}
+        data-choice="none"
+        onClick={() => onChange(null)}
+        onKeyDown={keys(videos.length, null)}
+        className={cn("w-full cursor-pointer rounded-md px-2 py-1.5 text-left text-xs max-sm:flex max-sm:min-h-11 max-sm:items-center", !selected ? "text-accent" : "text-muted hover:text-text")}
+      >
+        {!selected ? "● " : "○ "}
+        {noneLabel}
+      </div>
+    </div>
   );
 }

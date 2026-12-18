@@ -40,9 +40,9 @@ export function LyricsEditor({
       <p className="text-sm text-muted">{e.rightsNote}</p>
 
       <Card className="space-y-3">
-        <CardTitle>{e.paste}</CardTitle>
-        <Textarea rows={8} value={text} onChange={(ev) => setText(ev.target.value)} className="font-mono text-sm" />
-        <p className="text-xs text-muted">{e.pasteHint}</p>
+        <CardTitle id="lyrics-paste-title">{e.paste}</CardTitle>
+        <Textarea aria-labelledby="lyrics-paste-title" aria-describedby="lyrics-paste-hint" rows={8} value={text} onChange={(ev) => setText(ev.target.value)} className="font-mono text-sm" />
+        <p id="lyrics-paste-hint" className="text-xs text-muted">{e.pasteHint}</p>
         <Button
           variant="secondary"
           onClick={() => {
@@ -97,8 +97,8 @@ export function LyricsEditor({
             </Button>
             {saved && <span className="text-sm text-success">{e.saved}</span>}
             <Button
-              variant="ghost"
-              className="ml-auto text-danger"
+              variant="danger"
+              className="ml-auto"
               disabled={pending}
               onClick={() =>
                 start(async () => {

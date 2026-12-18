@@ -281,11 +281,14 @@ export function GoLive({
       </div>
       {error && <p className="text-xs text-danger">{error}</p>}
       {status !== "live" && (
-        <ol className="list-decimal space-y-0.5 pl-5 text-xs text-muted">
-          <li>{t.step1}</li>
-          <li>{t.step2}</li>
-          <li>{t.step3}</li>
-        </ol>
+        <details className="golive-help text-xs">
+          <summary className="cursor-pointer font-semibold text-muted hover:text-text">{t.howTo}</summary>
+          <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-muted">
+            <li>{t.step1}</li>
+            <li>{t.step2}</li>
+            <li>{t.step3}</li>
+          </ol>
+        </details>
       )}
       {status === "live" && (
         <div className="grid gap-3 sm:grid-cols-2">

@@ -430,7 +430,7 @@ export function KaraokeStage(props: Props) {
       )}
 
       {/* ── Stage ────────────────────────────────────────────────────── */}
-      <div ref={showRef} className={cn("grid gap-3", showOurLyrics && (bigVideo ? "lg:grid-cols-[1fr_1fr]" : "lg:grid-cols-[1fr_26rem]"))}>
+      <div ref={showRef} className={cn("grid gap-3", showOurLyrics && (bigVideo ? "lg:grid-cols-[1fr_1fr]" : "lg:grid-cols-[minmax(0,1fr)_20rem]"))}>
         {showOurLyrics && (
           <div
             className={cn(
@@ -472,7 +472,7 @@ export function KaraokeStage(props: Props) {
           {videoId ? (
             <div className="relative aspect-video overflow-hidden rounded-lg border border-border bg-black">
               <div ref={mountRef} className="absolute inset-0 [&>iframe]:h-full [&>iframe]:w-full" />
-              {yt.status === "loading" && <p className="absolute inset-0 flex items-center justify-center text-sm text-muted">{k.loadingPlayer}</p>}
+              {yt.status === "loading" && <p className="absolute inset-0 flex items-center justify-center text-sm text-white/80">{k.loadingPlayer}</p>}
             </div>
           ) : (
             !noVersions && <p className="rounded-lg border border-border p-3 text-sm text-muted">{s.noTrack}</p>

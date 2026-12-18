@@ -504,6 +504,7 @@ export const en = {
     stop: "Stop broadcast",
     onAir: "ON AIR",
     hint: "Sends your voice, the music and your stage picture to the host — the host does the mixing.",
+    howTo: "How to go live",
     step1: "Use Chrome or Edge on a computer and wear wired headphones.",
     step2: "In the sharing dialog pick “This tab” and keep “Share tab audio” switched on.",
     step3: "Allow the microphone. Mute yourself in the Discord voice channel while singing.",
