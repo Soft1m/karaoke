@@ -37,6 +37,11 @@ export function ApplicationForm({
   const artistRef = useRef<HTMLInputElement>(null);
   const urlRef = useRef<HTMLInputElement>(null);
   const errors = state.status === "error" ? state.errors : {};
+  const formRef = useRef<HTMLFormElement>(null);
+  // After a failed submit, move focus to the first invalid field so the error is found (and announced).
+  useEffect(() => {
+    if (state.status === "error") formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [state]);
 
   const msg = (key?: string) => {
     if (!key) return undefined;
@@ -47,7 +52,7 @@ export function ApplicationForm({
   };
 
   return (
-    <form onSubmit={submitWith(action)} className="space-y-6" noValidate>
+    <form ref={formRef} onSubmit={submitWith(action)} className="space-y-6" noValidate>
       <input type="hidden" name="event_id" value={eventId} />
       <input type="hidden" name="performance_type" value="solo" />
       <input type="hidden" name="participants" value="[]" />
@@ -90,7 +95,14 @@ export function ApplicationForm({
 
       <Card>
         <Field label={a.notes} htmlFor="additional_notes" optionalLabel={t.common.optional} error={msg(errors.additional_notes)}>
-          <Textarea id="additional_notes" name="additional_notes" maxLength={1000} rows={3} defaultValue={initial.additional_notes} />
+          <Textarea
+            id="additional_notes"
+            name="additional_notes"
+            maxLength={1000}
+            rows={3}
+            defaultValue={initial.additional_notes}
+            aria-invalid={!!errors.additional_notes}
+          />
         </Field>
       </Card>
 
@@ -98,7 +110,7 @@ export function ApplicationForm({
         <Button type="submit" size="lg" disabled={pending}>
           {pending ? a.submitting : isEdit ? a.update : a.submit}
         </Button>
-        <p aria-live="polite" className="text-sm">
+        <p aria-live="polite" role="status" className="text-sm">
           {state.status === "saved" && <span className="text-success">{a.saved}</span>}
           {errors.form && <span className="text-danger">{msg(errors.form)}</span>}
         </p>

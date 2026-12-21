@@ -16,7 +16,9 @@ export default async function AdminEventPage({ searchParams }: { searchParams: P
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_18rem]">
       <div>
-        <PageHeader title={selected ? selected.name : t.adminEvent.create} />
+        <PageHeader title={selected ? t.adminEvent.title : t.adminEvent.create}>
+          {selected && <span className="min-w-0 truncate text-sm text-muted">{selected.name}</span>}
+        </PageHeader>
         {!selected && events.length === 0 && <p className="mb-4 text-muted">{t.adminEvent.noEvents}</p>}
         <EventForm event={selected} t={t} />
       </div>

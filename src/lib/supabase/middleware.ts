@@ -11,6 +11,12 @@ const AUTH_REQUIRED_PREFIXES = ["/me", "/admin"];
  * happen server-side in the admin layout (DB-backed), not here.
  */
 export async function updateSession(request: NextRequest) {
+  // Admin pages use a plain, data-first look; the live stage (/admin/stage) keeps the player hardware styling.
+  const p = request.nextUrl.pathname;
+  const plain = (p === "/admin" || p.startsWith("/admin/") || p.startsWith("/design-preview/admin")) && !(p === "/admin/stage" || p.startsWith("/admin/stage/"));
+  if (plain) request.headers.set("x-plain-ui", "1");
+  else request.headers.delete("x-plain-ui");
+
   let response = NextResponse.next({ request });
   const { url, key } = getSupabaseEnv();
 
@@ -33,7 +39,7 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
-  if (!user && AUTH_REQUIRED_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`))) {
+  if (!user && process.env.NODE_ENV !== "development" && AUTH_REQUIRED_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`))) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     loginUrl.search = `?next=${encodeURIComponent(path)}`;

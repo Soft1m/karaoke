@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { AudioPresets, Room, Track } from "livekit-client";
+import { AudioPresets, Room, RoomEvent, Track } from "livekit-client";
 import { Button, Icon, cn } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { getPerformerLiveToken } from "@/app/live-actions";
@@ -79,7 +79,8 @@ export function GoLive({
   const musicBar = useRef<HTMLDivElement>(null);
   const getStateRef = useRef(getState);
   getStateRef.current = getState;
-
+  // Set on unmount: a start() still in flight must tear itself down instead of leaving the mic/tab capture on.
+  const unmounted = useRef(false);
 
   const stop = async () => {
     const r = rig.current;
@@ -95,9 +96,11 @@ export function GoLive({
     setError(null);
     setStatus("starting");
     const streams: MediaStream[] = [];
+    let ctx: AudioContext | null = null;
+    let room: Room | null = null;
     try {
       const tok = await getPerformerLiveToken(performanceId);
-      if (!tok.ok) throw new Error(tok.error === "notConfigured" ? t.notConfigured : t.forbidden);
+      if (!tok.ok) throw new Error(tok.error === "notConfigured" ? t.notConfigured : tok.error === "noEvent" ? t.noEvent : t.forbidden);
 
       // 1) This tab: its sound is the karaoke track, its picture is what the host may show. Chrome/Edge desktop.
       const tab = await navigator.mediaDevices.getDisplayMedia({
@@ -131,7 +134,7 @@ export function GoLive({
       //    the host mixes with their own absolute settings.
       //    voice: mono → noise gate → gentle compressor → fixed makeup → limiter → voice track
       //    music: as captured → music track
-      const ctx = new AudioContext({ latencyHint: "interactive" });
+      ctx = new AudioContext({ latencyHint: "interactive" });
       await ctx.resume();
       // The singer hears the track after the output latency and their voice reaches us after the input
       // latency; the host can use this as a hint for their voice ↔ music sync.
@@ -165,7 +168,7 @@ export function GoLive({
       musicSrc.connect(musicMeter);
 
       // 4) Publish voice, music and the picture
-      const room = new Room({ adaptiveStream: false, dynacast: false });
+      room = new Room({ adaptiveStream: false, dynacast: false });
       await room.connect(tok.url, tok.token, { autoSubscribe: false });
       const lp = room.localParticipant;
       await lp.publishTrack(voiceOut.stream.getAudioTracks()[0], {
@@ -194,9 +197,22 @@ export function GoLive({
       }
 
       rig.current = { room, ctx, streams, latencyMs, voiceMeter, musicMeter, micTrack: mic.getAudioTracks()[0], gate };
+      // A dropped connection (network, server) must not leave the screen saying "on air".
+      const liveRoom = room;
+      liveRoom.on(RoomEvent.Disconnected, () => {
+        if (rig.current?.room === liveRoom) void stop();
+      });
+      if (unmounted.current) {
+        void stop();
+        return;
+      }
       setStatus("live");
     } catch (e) {
+      // Release everything acquired so far: capture, the audio graph and a half-open room.
       streams.forEach((st) => st.getTracks().forEach((tr) => tr.stop()));
+      void room?.disconnect().catch(() => {});
+      void ctx?.close().catch(() => {});
+      if (unmounted.current) return;
       const msg = e instanceof Error ? e.message : String(e);
       setError(/denied|NotAllowed/i.test(msg) ? t.permissionDenied : msg);
       setStatus("error");
@@ -255,7 +271,13 @@ export function GoLive({
     };
   }, [status, performanceId]);
 
-  useEffect(() => () => void stop(), []);
+  useEffect(() => {
+    unmounted.current = false;
+    return () => {
+      unmounted.current = true;
+      void stop();
+    };
+  }, []);
 
   return (
     <section className={cn("recorder space-y-3 rounded-lg border p-3 text-sm", status === "live" ? "border-danger/60 bg-danger/5" : "border-border bg-surface")}>
@@ -263,7 +285,7 @@ export function GoLive({
         {status === "live" ? (
           <>
             <span className="flex items-center gap-1.5 font-semibold text-danger">
-              <span className="size-2 animate-pulse rounded-full bg-danger" /> {t.onAir}
+              <span aria-hidden className="size-2 animate-pulse rounded-full bg-danger motion-reduce:animate-none" /> {t.onAir}
             </span>
             <Button size="sm" variant="secondary" className="ml-auto" onClick={() => void stop()}>
               {t.stop}
@@ -279,7 +301,11 @@ export function GoLive({
           </>
         )}
       </div>
-      {error && <p className="text-xs text-danger">{error}</p>}
+      {error && (
+        <p role="alert" className="text-xs text-danger">
+          {error}
+        </p>
+      )}
       {status !== "live" && (
         <details className="golive-help text-xs">
           <summary className="cursor-pointer font-semibold text-muted hover:text-text">{t.howTo}</summary>

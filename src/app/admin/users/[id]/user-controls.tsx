@@ -23,7 +23,7 @@ export function UserControls({
   const [armDelete, setArmDelete] = useState(false);
   const run = (fn: () => Promise<{ ok: boolean }>) =>
     start(async () => {
-      const r = await fn();
+      const r = await fn().catch(() => ({ ok: false }));
       setError(!r?.ok);
     });
 

@@ -88,20 +88,24 @@ export function AdminApplicationForm({ initial, t }: { initial: AdminAppInitial;
             <Input id="guest_name" maxLength={40} value={guestName} onChange={(e) => setGuestName(e.target.value)} />
           </Field>
         )}
-        {fieldErr("owner") && <p className="text-sm text-danger">{fieldErr("owner")}</p>}
+        {fieldErr("owner") && (
+          <p role="alert" className="text-sm text-danger">
+            {fieldErr("owner")}
+          </p>
+        )}
       </Card>
 
       <Card className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={a.songTitle} htmlFor="song_title" error={fieldErr("song_title")}>
-            <Input id="song_title" name="song_title" maxLength={200} defaultValue={initial.song_title} />
+            <Input id="song_title" name="song_title" aria-invalid={!!fieldErr("song_title")} maxLength={200} defaultValue={initial.song_title} />
           </Field>
           <Field label={a.artist} htmlFor="artist" error={fieldErr("artist")}>
-            <Input id="artist" name="artist" maxLength={200} defaultValue={initial.artist} />
+            <Input id="artist" name="artist" aria-invalid={!!fieldErr("artist")} maxLength={200} defaultValue={initial.artist} />
           </Field>
         </div>
         <Field label={a.trackUrl} htmlFor="track_url" error={fieldErr("track_url")}>
-          <Input id="track_url" name="track_url" type="url" defaultValue={initial.track_url} />
+          <Input id="track_url" name="track_url" aria-invalid={!!fieldErr("track_url")} type="url" defaultValue={initial.track_url} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={x.status} htmlFor="application_status">

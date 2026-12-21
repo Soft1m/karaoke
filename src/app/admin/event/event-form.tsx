@@ -54,11 +54,11 @@ export function EventForm({ event, t }: { event: Tables<"events"> | null; t: Dic
           <Input id="name" name="name" required maxLength={120} defaultValue={event?.name ?? ""} aria-invalid={!!errors.name} />
         </Field>
         <Field label={e.description} htmlFor="description" optionalLabel={t.common.optional} error={msg(errors.description)}>
-          <Textarea id="description" name="description" rows={4} maxLength={5000} defaultValue={event?.description ?? ""} />
+          <Textarea id="description" name="description" aria-invalid={!!errors.description} rows={4} maxLength={5000} defaultValue={event?.description ?? ""} />
         </Field>
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label={e.startsAt} htmlFor="starts_at" error={msg(errors.starts_at)}>
-            <Input id="starts_at" name="starts_at" type="datetime-local" defaultValue={toLocalInput(event?.starts_at ?? null)} />
+            <Input id="starts_at" name="starts_at" aria-invalid={!!errors.starts_at} type="datetime-local" defaultValue={toLocalInput(event?.starts_at ?? null)} />
           </Field>
           <Field label={e.status} htmlFor="status">
             <select
@@ -81,18 +81,18 @@ export function EventForm({ event, t }: { event: Tables<"events"> | null; t: Dic
         <p className="text-sm text-muted">{e.registrationWindowHint}</p>
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label={e.registrationStart} htmlFor="registration_start" optionalLabel={t.common.optional} error={msg(errors.registration_start)}>
-            <Input id="registration_start" name="registration_start" type="datetime-local" defaultValue={toLocalInput(event?.registration_start ?? null)} />
+            <Input id="registration_start" name="registration_start" aria-invalid={!!errors.registration_start} type="datetime-local" defaultValue={toLocalInput(event?.registration_start ?? null)} />
           </Field>
           <Field label={e.registrationEnd} htmlFor="registration_end" optionalLabel={t.common.optional} error={msg(errors.registration_end)}>
-            <Input id="registration_end" name="registration_end" type="datetime-local" defaultValue={toLocalInput(event?.registration_end ?? null)} />
+            <Input id="registration_end" name="registration_end" aria-invalid={!!errors.registration_end} type="datetime-local" defaultValue={toLocalInput(event?.registration_end ?? null)} />
           </Field>
         </div>
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label={e.maxPerformances} htmlFor="max_performances" optionalLabel={t.common.optional} error={msg(errors.max_performances)}>
-            <Input id="max_performances" name="max_performances" type="number" min={1} max={1000} inputMode="numeric" defaultValue={event?.max_performances ?? ""} />
+            <Input id="max_performances" name="max_performances" aria-invalid={!!errors.max_performances} type="number" min={1} max={1000} inputMode="numeric" defaultValue={event?.max_performances ?? ""} />
           </Field>
           <Field label={e.coverUrl} htmlFor="cover_url" optionalLabel={t.common.optional} error={msg(errors.cover_url)}>
-            <Input id="cover_url" name="cover_url" type="url" placeholder="https://" defaultValue={event?.cover_url ?? ""} />
+            <Input id="cover_url" name="cover_url" aria-invalid={!!errors.cover_url} type="url" placeholder="https://" defaultValue={event?.cover_url ?? ""} />
           </Field>
         </div>
         <div className="space-y-1">
@@ -106,7 +106,7 @@ export function EventForm({ event, t }: { event: Tables<"events"> | null; t: Dic
         <Button type="submit" size="lg" disabled={pending}>
           {pending ? t.common.saving : event ? e.save : e.create}
         </Button>
-        <p aria-live="polite" className="text-sm">
+        <p aria-live="polite" role="status" className="text-sm">
           {state.status === "saved" && <span className="text-success">{e.saved}</span>}
           {errors.form && <span className="text-danger">{t.common.somethingWentWrong}</span>}
         </p>

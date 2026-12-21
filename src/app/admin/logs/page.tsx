@@ -1,8 +1,9 @@
 import { getDictionary } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { format } from "@/lib/i18n/config";
-import { Badge, Card, PageHeader } from "@/components/ui";
+import { Badge, PageHeader } from "@/components/ui";
 import type { Json } from "@/lib/supabase/database.types";
+import { DataTable, EmptyState, theadClass } from "../data-table";
 
 const LIMIT = 300;
 
@@ -39,25 +40,53 @@ export default async function AdminLogsPage() {
   const dateFmt = new Intl.DateTimeFormat(locale === "uk" ? "uk-UA" : "en-GB", { dateStyle: "short", timeStyle: "medium" });
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4">
+    <div className="mx-auto max-w-6xl space-y-4">
       <PageHeader title={l.title}>
         <span className="text-sm text-muted">{format(l.showing, { n: data?.length ?? 0 })}</span>
       </PageHeader>
       {(data?.length ?? 0) === 0 ? (
-        <Card className="text-muted">{l.empty}</Card>
+        <EmptyState title={l.empty} />
       ) : (
-        <ul className="lcd-panel divide-y divide-border rounded-lg border border-border bg-surface">
-          {data!.map((row) => (
-            <li key={row.id} className="grid gap-1 p-3 text-sm sm:grid-cols-[10rem_9rem_12rem_1fr] sm:gap-3">
-              <span className="text-muted">{dateFmt.format(new Date(row.created_at))}</span>
-              <span className="truncate font-medium">{row.profiles?.display_name ?? l.system}</span>
-              <span>
-                <Badge tone={tone(row.action)}>{row.action}</Badge>
-              </span>
-              <span className="break-words text-muted">{summarize(row.details)}</span>
-            </li>
-          ))}
-        </ul>
+        <DataTable>
+          <thead className={theadClass}>
+            <tr>
+              <th scope="col" className="px-3 py-2.5 font-semibold">
+                {l.when}
+              </th>
+              <th scope="col" className="px-3 py-2.5 font-semibold">
+                {l.who}
+              </th>
+              <th scope="col" className="px-3 py-2.5 font-semibold">
+                {l.action}
+              </th>
+              <th scope="col" className="hidden px-3 py-2.5 font-semibold md:table-cell">
+                {l.details}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {data!.map((row) => {
+              const details = summarize(row.details);
+              return (
+                <tr key={row.id} className="border-t border-border align-top">
+                  <td className="whitespace-nowrap px-3 py-2 tabular-nums text-muted">
+                    <time dateTime={row.created_at}>{dateFmt.format(new Date(row.created_at))}</time>
+                  </td>
+                  <td className="max-w-[10rem] truncate px-3 py-2 font-medium">{row.profiles?.display_name ?? l.system}</td>
+                  <td className="px-3 py-2">
+                    <Badge tone={tone(row.action)} className="font-mono">
+                      {row.action}
+                    </Badge>
+                    {row.entity_type && <span className="ml-2 text-xs text-muted">{row.entity_type}</span>}
+                    {/* Phones: details under the action instead of a 4th column */}
+                    {details && <p className="mt-1 break-words font-mono text-xs text-muted md:hidden">{details}</p>}
+                  </td>
+                  <td className="hidden break-words px-3 py-2 font-mono text-xs text-muted md:table-cell">{details}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </DataTable>
       )}
     </div>
   );

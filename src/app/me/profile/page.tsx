@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isDefaultDisplayName } from "@/lib/domain/auth";
 import { format } from "@/lib/i18n/config";
 import { Button, Card, CardTitle, PageHeader } from "@/components/ui";
+import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { ProfileForm } from "./profile-form";
 import { cancelDeletion, requestDeletion } from "./actions";
 
@@ -73,9 +74,7 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Pr
           <>
             <p className="text-sm text-muted">{t.profile.deleteBody}</p>
             <form action={requestDeletion}>
-              <Button type="submit" variant="danger">
-                {t.profile.deleteRequest}
-              </Button>
+              <ConfirmSubmit label={t.profile.deleteRequest} confirmLabel={t.profile.deleteConfirm} />
             </form>
           </>
         )}

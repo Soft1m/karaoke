@@ -25,6 +25,8 @@ export function LyricsEditor({
   const [text, setText] = useState(initialLines ? toLrc(initialLines) : "");
   const [lines, setLines] = useState<LyricLine[]>(initialLines ?? []);
   const [saved, setSaved] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [armDelete, setArmDelete] = useState(false);
   const [pending, start] = useTransition();
   const mountRef = useRef<HTMLDivElement>(null);
   const yt = useYouTubePlayer(mountRef, videoId);
@@ -88,27 +90,36 @@ export function LyricsEditor({
               disabled={pending}
               onClick={() =>
                 start(async () => {
-                  const r = await saveManualLyrics(performanceId, lines);
+                  const r = await saveManualLyrics(performanceId, lines).catch(() => ({ ok: false }));
                   setSaved(r.ok);
+                  setFailed(!r.ok);
                 })
               }
             >
               {e.save}
             </Button>
-            {saved && <span className="text-sm text-success">{e.saved}</span>}
+            <span role="status" className="text-sm">
+              {saved && <span className="text-success">{e.saved}</span>}
+              {failed && <span className="text-danger">{e.saveFailed}</span>}
+            </span>
+            {/* Destructive: needs a second click (same pattern as cancelling an application). */}
             <Button
               variant="danger"
               className="ml-auto"
               disabled={pending}
-              onClick={() =>
+              onBlur={() => setArmDelete(false)}
+              onClick={() => {
+                if (!armDelete) return setArmDelete(true);
+                setArmDelete(false);
                 start(async () => {
-                  await deleteLyricsAction(performanceId);
+                  const r = await deleteLyricsAction(performanceId).catch(() => ({ ok: false }));
+                  if (!r.ok) return setFailed(true);
                   setLines([]);
                   setText("");
-                })
-              }
+                });
+              }}
             >
-              {e.delete}
+              {armDelete ? e.deleteLyricsConfirm : e.delete}
             </Button>
           </div>
         </Card>

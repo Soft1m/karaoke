@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { getDictionary } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { getAdminCurrentEvent } from "@/lib/data/admin";
@@ -7,11 +8,20 @@ import { RealtimeRefresh } from "@/components/features/realtime-refresh";
 
 export const metadata: Metadata = { title: "Admin" };
 
-function Stat({ label, value, highlight }: { label: string; value: number | string; highlight?: boolean }) {
+function Stat({ label, value, highlight, action }: { label: string; value: number | string; highlight?: boolean; action?: { href: string; label: string } }) {
   return (
-    <Card className={highlight ? "stat is-alert border-warning/50 p-4 sm:p-5" : "stat p-4 sm:p-5"}>
-      <p className="text-sm text-muted">{label}</p>
+    <Card className={highlight ? "stat is-alert relative border-2 border-warning p-4 sm:p-5" : "stat p-4 sm:p-5"}>
+      <p className={highlight ? "text-sm font-semibold text-warning" : "text-sm text-muted"}>{label}</p>
       <p className={highlight ? "stat-value mt-1 text-3xl font-bold text-warning" : "stat-value mt-1 text-3xl font-bold"}>{value}</p>
+      {action && (
+        // The whole card is the link target (stretched), so it is easy to hit on a phone.
+        <Link
+          href={action.href}
+          className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-accent after:absolute after:inset-0 after:rounded-lg after:content-[''] hover:underline focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-accent"
+        >
+          {action.label} →
+        </Link>
+      )}
     </Card>
   );
 }
@@ -50,7 +60,12 @@ export default async function AdminDashboardPage() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label={t.admin.statUsers} value={users ?? 0} />
         <Stat label={t.admin.statApplications} value={active.length} />
-        <Stat label={t.applicationStatus.pending} value={pending} highlight={pending > 0} />
+        <Stat
+          label={t.applicationStatus.pending}
+          value={pending}
+          highlight={pending > 0}
+          action={pending > 0 ? { href: "/admin/applications?status=pending", label: t.admin.review } : undefined}
+        />
         <Stat label={t.admin.statApproved} value={approved.length} />
         <Stat label={t.queueStatus.completed} value={approved.filter((r) => r.queue_status === "completed").length} />
         <Stat label={t.queue.waiting} value={waiting} />

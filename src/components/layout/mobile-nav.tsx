@@ -1,9 +1,36 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
 
 type NavLink = { href: string; label: string };
+
+/** "/" matches only itself; other links also stay current on their sub-pages (e.g. /admin/queue → Admin). */
+const isCurrent = (pathname: string, href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
+
+/** A header link that marks itself as the current page (aria-current); used for links rendered by the server header. */
+export function CurrentLink(props: ComponentProps<typeof Link> & { href: string }) {
+  const pathname = usePathname();
+  return <Link aria-current={isCurrent(pathname, props.href) ? "page" : undefined} {...props} />;
+}
+
+/**
+ * Desktop header links as raised keys, with the current page marked (aria-current), so people and screen readers
+ * know where they are. The look per design lives in directions.css (.hdr-key): pressed in + a lamp, not colour alone.
+ */
+export function NavLinks({ links }: { links: NavLink[] }) {
+  const pathname = usePathname();
+  return links.map((l) => (
+    <Link
+      key={l.href}
+      href={l.href}
+      aria-current={isCurrent(pathname, l.href) ? "page" : undefined}
+      className="nav-link hdr-key whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium"
+    >
+      {l.label}
+    </Link>
+  ));
+}
 
 export function MobileNav({
   links,
@@ -18,11 +45,24 @@ export function MobileNav({
 }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
+  const toggleRef = useRef<HTMLButtonElement>(null);
   useEffect(() => setOpen(false), [pathname]);
+  // Escape closes the menu and puts focus back on the toggle.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      toggleRef.current?.focus();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
 
   return (
     <div className="lg:hidden">
       <button
+        ref={toggleRef}
         type="button"
         aria-expanded={open}
         aria-controls="mobile-menu"
@@ -37,7 +77,7 @@ export function MobileNav({
       {open && (
         <nav
           id="mobile-menu"
-          aria-label="Mobile"
+          aria-label={menuLabel}
           className="mobile-menu absolute inset-x-0 top-16 border-b border-border bg-bg/95 px-4 pb-4 pt-2 backdrop-blur-md"
         >
           <ul className="flex flex-col">
@@ -46,7 +86,7 @@ export function MobileNav({
                 <Link
                   href={l.href}
                   className="flex min-h-12 items-center rounded-md px-3 text-base hover:bg-surface-2"
-                  aria-current={pathname === l.href ? "page" : undefined}
+                  aria-current={isCurrent(pathname, l.href) ? "page" : undefined}
                 >
                   {l.label}
                 </Link>

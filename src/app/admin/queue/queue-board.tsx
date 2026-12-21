@@ -31,10 +31,11 @@ export function QueueBoard({ eventId, items, t }: { eventId: string; items: Admi
   // Server is the source of truth: realtime refreshes replace local state.
   useEffect(() => setOrder(items), [items]);
 
-  const run = (fn: () => Promise<{ ok: boolean }>) =>
+  const run = (fn: () => Promise<{ ok: boolean }>, onFail?: () => void) =>
     start(async () => {
-      const r = await fn();
+      const r = await fn().catch(() => ({ ok: false }));
       setError(!r.ok);
+      if (!r.ok) onFail?.();
     });
 
   const sensors = useSensors(
@@ -62,7 +63,10 @@ export function QueueBoard({ eventId, items, t }: { eventId: string; items: Admi
     const to = order.findIndex((i) => i.id === over.id);
     const next = arrayMove(order, from, to);
     setOrder(next); // optimistic
-    run(() => reorderAction(eventId, next.map((i) => i.id)));
+    run(
+      () => reorderAction(eventId, next.map((i) => i.id)),
+      () => setOrder(items), // rejected by the server: show the real order again
+    );
   }
 
   return (
@@ -75,7 +79,14 @@ export function QueueBoard({ eventId, items, t }: { eventId: string; items: Admi
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Input type="search" placeholder={q.search} value={search} onChange={(e) => setSearch(e.target.value)} className="sm:max-w-xs" />
+        <Input
+          type="search"
+          placeholder={q.search}
+          aria-label={q.search}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="sm:max-w-xs"
+        />
         <p className="text-sm text-muted">{q.dragHint}</p>
       </div>
       {pendingCount > 0 && <p className="text-sm text-warning">{q.pendingCount.replace("{n}", String(pendingCount))}</p>}
@@ -158,7 +169,7 @@ function Row({
       <div className="flex items-start gap-3">
         <button
           type="button"
-          aria-label="Drag"
+          aria-label={`${q.dragHandle}: ${item.owner_display_name}`}
           disabled={dragDisabled}
           className="mt-1 flex size-9 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted hover:bg-surface-2 active:cursor-grabbing disabled:cursor-default disabled:opacity-30"
           {...attributes}

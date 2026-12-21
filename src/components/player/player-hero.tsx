@@ -2,7 +2,7 @@ import type { Tables } from "@/lib/supabase/database.types";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import type { Locale } from "@/lib/i18n/config";
 import { groupQueue, type QueueItem } from "@/lib/data/queue";
-import { ButtonLink, Icon } from "@/components/ui";
+import { ButtonLink, Icon, cn } from "@/components/ui";
 import { Marquee } from "./marquee";
 import { ghostOf } from "./lcd";
 
@@ -13,12 +13,14 @@ export function PlayerHero({
   event,
   items,
   loggedIn,
+  currentUserId,
 }: {
   locale: Locale;
   t: Dictionary;
   event: Tables<"events"> | null;
   items: QueueItem[];
   loggedIn: boolean;
+  currentUserId?: string;
 }) {
   const g = groupQueue(items);
   const registrationOpen = event?.status === "registration_open";
@@ -30,6 +32,8 @@ export function PlayerHero({
       )
     : null;
   const p = g.performing;
+  const inQueue =
+    !!currentUserId && items.some((i) => i.owner_user_id === currentUserId || i.participants.some((x) => x.user_id === currentUserId));
 
   return (
     <>
@@ -88,26 +92,98 @@ export function PlayerHero({
       </div>
 
       <div className="player-deck">
-        <div className="flex flex-wrap gap-2">
+        {/* One lit (primary) key, the rest are plain silver keys. */}
+        <div className="player-keys flex flex-wrap gap-2">
           {registrationOpen && (
-            <ButtonLink href={loggedIn ? "/me/application" : "/login?next=%2Fme%2Fapplication"} size="lg">
+            <ButtonLink href={loggedIn ? "/me/application" : "/login?next=%2Fme%2Fapplication"} size="lg" className="key-lit">
+              <Icon name="micSolid" />
               {loggedIn ? t.application.navLabel : t.application.loginToApply}
             </ButtonLink>
           )}
           {!registrationOpen && !loggedIn && (
-            <ButtonLink href="/login" size="lg">
+            <ButtonLink href="/login" size="lg" className="key-lit">
               {t.home.getStarted}
             </ButtonLink>
           )}
-          <ButtonLink href="/queue" size="lg" variant={queueIsPrimary ? "primary" : "secondary"}>
+          <ButtonLink
+            href="/queue"
+            size="lg"
+            variant={queueIsPrimary ? "primary" : "secondary"}
+            className={queueIsPrimary ? "key-lit" : "key-secondary"}
+          >
             <Icon name="playSolid" />
             {t.home.viewQueue}
           </ButtonLink>
         </div>
       </div>
     </section>
-    {/* Explanatory copy lives outside the device body */}
-    <p className="player-desc e-only">{event?.description ?? t.home.heroBody}</p>
+    {/* Explanatory copy lives outside the device body: the event description, then how to take part */}
+    <EventInfo t={t} description={event?.description ?? t.home.heroBody} hasEvent={!!event} registrationOpen={registrationOpen} loggedIn={loggedIn} inQueue={inQueue} />
     </>
+  );
+}
+
+/**
+ * "About the event" (the description from the database) + a 3-step "how to take part" strip.
+ * For a logged-in member the finished steps are ticked and the next one is marked; the strip is shown while
+ * registration is open, or once the member's song is in the queue.
+ */
+function EventInfo({
+  t,
+  description,
+  hasEvent,
+  registrationOpen,
+  loggedIn,
+  inQueue,
+}: {
+  t: Dictionary;
+  description: string;
+  hasEvent: boolean;
+  registrationOpen: boolean;
+  loggedIn: boolean;
+  inQueue: boolean;
+}) {
+  const h = t.home;
+  const showSteps = hasEvent && (registrationOpen || inQueue);
+  const done = [loggedIn, inQueue, false];
+  const current = done.findIndex((d) => !d);
+  const steps = [
+    { title: h.step1, hint: h.step1Hint },
+    { title: h.step2, hint: h.step2Hint },
+    { title: h.step3, hint: h.step3Hint },
+  ];
+  return (
+    <div className={cn("event-info e-only", showSteps && "has-steps")}>
+      <section className="event-notes" aria-labelledby="event-notes-title">
+        <h2 id="event-notes-title" className="event-notes-title">
+          {hasEvent ? h.aboutTitle : h.heroKicker}
+        </h2>
+        <p className="event-notes-body">{description}</p>
+      </section>
+      {showSteps && (
+        <section className="join-steps" aria-labelledby="join-steps-title">
+          <h2 id="join-steps-title" className="event-notes-title">
+            {h.stepsTitle}
+          </h2>
+          <ol className="join-list">
+            {steps.map((s, i) => (
+              <li key={i} className={cn("join-step", done[i] && "is-done", i === current && "is-current")} aria-current={i === current ? "step" : undefined}>
+                <span aria-hidden className="join-num">
+                  {done[i] ? <Icon name="check" size={18} /> : i + 1}
+                </span>
+                <span className="join-text">
+                  <span className="join-title">
+                    {s.title}
+                    {done[i] && <span className="join-state"> · {h.stepDone}</span>}
+                    {i === current && <span className="sr-only"> · {h.stepCurrent}</span>}
+                  </span>
+                  <span className="join-hint">{s.hint}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+    </div>
   );
 }

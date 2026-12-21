@@ -58,9 +58,14 @@ export function LyricsView({
         const fills = wordFills(lines[idx].text, lineProgress(lines[idx], ms));
         const key = fills.map((f) => f.toFixed(3)).join(",");
         if (key !== lastFills) {
-          lastFills = key;
+          // The word spans of a newly active line only exist after React re-renders it. Painting before that
+          // (and remembering the key) left the line unfilled while playback was paused, because the key never
+          // changed again. Only remember the key once every word span has actually been painted.
           const spans = lineRefs.current[idx]?.querySelectorAll<HTMLSpanElement>("[data-w]");
-          spans?.forEach((el, i) => el.style.setProperty("--p", `${((fills[i] ?? 0) * 100).toFixed(1)}%`));
+          if (spans && spans.length === fills.length) {
+            spans.forEach((el, i) => el.style.setProperty("--p", `${((fills[i] ?? 0) * 100).toFixed(1)}%`));
+            lastFills = key;
+          }
         }
       }
     };
@@ -82,7 +87,8 @@ export function LyricsView({
     const box = containerRef.current;
     if (!target || !box) return;
     const top = target.offsetTop - box.clientHeight / 2 + target.clientHeight / 2;
-    box.scrollTo({ top, behavior: "smooth" });
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    box.scrollTo({ top, behavior: reduce ? "auto" : "smooth" });
   }, [active]);
 
   return (

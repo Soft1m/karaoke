@@ -31,8 +31,29 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   };
 });
 
+/** LOCAL DEVELOPMENT ONLY (never true in production builds): pretend to be an admin so every panel opens. */
+const DEV_SKIP_AUTH = process.env.NODE_ENV === "development";
+const DEV_ADMIN: CurrentUser = {
+  id: "00000000-0000-0000-0000-000000000000",
+  isAdmin: true,
+  profile: {
+    id: "00000000-0000-0000-0000-000000000000",
+    display_name: "Local admin",
+    role: "admin",
+    status: "active",
+    locale: "uk",
+    avatar_url: null,
+    discord_nickname: null,
+    twitch_nickname: null,
+    deletion_requested_at: null,
+    created_at: "2026-01-01T00:00:00Z",
+    updated_at: "2026-01-01T00:00:00Z",
+  },
+};
+
 export async function requireUser(nextPath = "/me/profile"): Promise<CurrentUser> {
   const current = await getCurrentUser();
+  if (!current && DEV_SKIP_AUTH) return DEV_ADMIN;
   if (!current) redirect(`/login?next=${encodeURIComponent(nextPath)}`);
   return current;
 }

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { groupQueue, type QueueItem } from "@/lib/data/queue";
@@ -38,6 +39,7 @@ export function QueueSections({
   showNext = true,
   currentUserId,
   voting,
+  loginNext = "/queue",
 }: {
   items: QueueItem[];
   t: Dictionary;
@@ -47,6 +49,8 @@ export function QueueSections({
   showNext?: boolean;
   currentUserId?: string;
   voting?: VotingContext;
+  /** Where "Log in to rate" returns to. */
+  loginNext?: string;
 }) {
   const g = groupQueue(items);
   const waiting = limit ? g.waiting.slice(0, limit) : g.waiting;
@@ -56,12 +60,8 @@ export function QueueSections({
   const voteFooter = (item: QueueItem) => {
     if (!voting?.open) return undefined;
     if (mine(item)) return <span className="text-sm text-muted">{t.voting.ownPerformance}</span>;
-    if (!voting.loggedIn)
-      return (
-        <a href="/login?next=%2Fqueue" className="text-sm font-semibold text-accent hover:underline">
-          {t.voting.loginToVote}
-        </a>
-      );
+    // Guests get one banner above the list instead of a link on every row.
+    if (!voting.loggedIn) return undefined;
     return <VoteControl performanceId={item.id} current={voting.myVotes[item.id] ?? null} min={voting.min} max={voting.max} t={t.voting} />;
   };
 
@@ -113,7 +113,17 @@ export function QueueSections({
 
       {showDone && g.done.length > 0 && (
         <Section title={t.queue.done} count={g.done.length}>
-          {voting?.open && <p className="voting-note text-sm font-medium text-accent">{t.voting.votingOpen}</p>}
+          {voting?.open &&
+            (voting.loggedIn ? (
+              <p className="voting-note text-sm font-medium text-accent">{t.voting.votingOpen}</p>
+            ) : (
+              <p className="voting-note rounded-lg border border-accent/40 bg-accent/10 p-3 text-sm font-medium">
+                {t.voting.guestNote}{" "}
+                <Link href={`/login?next=${encodeURIComponent(loginNext)}`} className="font-semibold text-accent underline underline-offset-2">
+                  {t.voting.loginToVote}
+                </Link>
+              </p>
+            ))}
           <ul className="queue-list divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface/90 shadow-[var(--shadow-card)]">
             {g.done.map((item) => (
               <li key={item.id}>

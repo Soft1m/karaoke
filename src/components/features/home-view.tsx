@@ -45,7 +45,7 @@ export function HomeView({
     <div className="home-stack space-y-10 sm:space-y-12">
       <YourTurnBanner items={items} userId={currentUserId} t={t} />
 
-      <PlayerHero locale={locale} t={t} event={event} items={items} loggedIn={loggedIn} />
+      <PlayerHero locale={locale} t={t} event={event} items={items} loggedIn={loggedIn} currentUserId={currentUserId} />
 
       <section className={cn("hero not-e relative overflow-hidden rounded-lg border border-border bg-surface/70", stageInHero && "hero--live")}>
         <div aria-hidden className="hero-light pointer-events-none absolute inset-0" />
@@ -119,6 +119,7 @@ export function HomeView({
           showDone={votingOpen}
           currentUserId={currentUserId}
           voting={event ? { open: votingOpen, min: event.rating_min, max: event.rating_max, myVotes, loggedIn } : undefined}
+          loginNext="/"
           links={[
             { href: "/queue", label: t.queue.seeFull },
             ...(loggedIn
@@ -142,6 +143,7 @@ export function HomeView({
             showNext={!stageInHero}
             currentUserId={currentUserId}
             voting={event ? { open: votingOpen, min: event.rating_min, max: event.rating_max, myVotes, loggedIn } : undefined}
+            loginNext="/"
           />
           <div className="text-center">
             <ButtonLink href="/queue" variant="ghost">

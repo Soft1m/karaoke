@@ -14,7 +14,7 @@ export default async function AdminPreviewLayout({ children }: { children: React
           { href: `${b}/event`, label: n.event },
           { href: `${b}/queue`, label: n.queue },
           { href: "/design-preview/stage", label: n.stage },
-          { href: `${b}/applications`, label: n.applications },
+          { href: `${b}/applications`, label: n.applications, badge: { n: 2, label: n.pendingBadge.replace("{n}", "2") } },
           { href: `${b}/voting`, label: n.voting },
           { href: `${b}/media`, label: n.media },
           { href: `${b}/users`, label: n.users },

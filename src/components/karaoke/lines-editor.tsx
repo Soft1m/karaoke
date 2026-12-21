@@ -65,7 +65,7 @@ export function LinesEditor({
   stampRef.current = stamp;
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
-      if (ev.code === "Enter" && !(ev.target as HTMLElement)?.closest("textarea, input, button")) {
+      if (ev.code === "Enter" && !(ev.target as HTMLElement)?.closest("textarea, input, select, button, a, [role=radio], [role=slider], [contenteditable]")) {
         ev.preventDefault();
         stampRef.current();
       }
@@ -75,7 +75,8 @@ export function LinesEditor({
   }, []);
 
   useEffect(() => {
-    listRef.current?.querySelector(`[data-idx="${cursor}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    listRef.current?.querySelector(`[data-idx="${cursor}"]`)?.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
   }, [cursor]);
 
   return (

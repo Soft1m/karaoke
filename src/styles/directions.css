@@ -2329,3 +2329,339 @@
   :root[data-design="F"] .recorder > .grid > :not(.rec-meter) { grid-column: 1 / -1; }
   :root[data-design="F"] .recorder .vu-label { font-size: 0.875rem; }
 }
+
+/* Contrast fix: accent/status text inside the teal playlist LCD used the dark page accent (#08544b on teal ≈ 1.3:1).
+   Light LCD inks instead: "log in to rate" and saved/error messages under finished songs. */
+[data-design="F"] .pl-body .text-accent:not(.my-rating) { color: var(--pl-current); }
+[data-design="F"] .pl-body .text-success { color: var(--pl-current); }
+[data-design="F"] .pl-body .text-danger { color: #ffb4a8; }
+
+/* ───────────────────────────────────────────────────────────── UI pass (Dec 2026) · public player
+   1 · Hero LCD reads top-down: a small status strip, the performer as the one big line, the song below.
+       The primary action is a backlit teal key; the secondary stays a plain silver key.
+   2 · Phones: one full-width lit key + a lighter flat key, thinner wells around the LCDs.
+   3 · Event description as a plate + the "how to take part" steps.
+   4 · Playlist: the performing row gets an amber "on air" lamp (dot + text) and a lit band; finished rows dim.
+   5 · Guests: one "log in to rate" banner above the finished songs. */
+
+/* 1 · LCD hierarchy */
+[data-design="F"] .player .lcd-screen { grid-template-columns: minmax(0, 1fr); }
+[data-design="F"] .player .lcd-status {
+  grid-row: 1;
+  grid-column: 1;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.25rem 1.25rem;
+  padding: 0.75rem 1.125rem 0;
+  font-size: 1.25rem;
+  line-height: 1.1;
+  letter-spacing: 0.06em;
+  text-shadow: none;
+}
+[data-design="F"] .player .lcd-status .lcd-icon { width: 1rem; height: 1rem; }
+[data-design="F"] .player .lcd-status .lcd-glyph-play { width: 0.75rem; height: 0.875rem; }
+[data-design="F"] .player .lcd-status .lcd-glyph-stop { width: 0.75rem; height: 0.75rem; }
+[data-design="F"] .player .lcd-big { grid-row: 2; grid-column: 1; text-align: left; padding: 0.125rem 1.125rem 0.5rem; }
+
+/* 1 · Lit primary key (white on teal ≥ 6:1 where the label sits) */
+[data-design="F"] .btn.key-lit {
+  border-color: #053d36;
+  background: linear-gradient(180deg, #1b8278 0%, #0e665d 45%, #08544b 100%);
+  color: #ffffff;
+  text-shadow: 0 -1px 0 rgb(0 0 0 / 0.35);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    inset 0 -2px 0 rgb(0 0 0 / 0.2),
+    0 1px 2px rgb(0 0 0 / 0.4),
+    0 0 14px rgb(127 251 246 / 0.3);
+}
+[data-design="F"] .btn.key-lit .icon { color: #bffffb; filter: none; }
+[data-design="F"] .btn.key-lit:not(:disabled):hover { background: linear-gradient(180deg, #23948a 0%, #127268 45%, #0a5e55 100%); color: #ffffff; }
+[data-design="F"] .btn.key-lit:not(:disabled):active {
+  background: linear-gradient(180deg, #08544b, #0c6159);
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.45), 0 1px 0 rgb(255 255 255 / 0.6);
+}
+[data-design="F"] .btn.key-lit:focus-visible { outline: 2px solid #08544b; outline-offset: 3px; }
+[data-design="F"] .player-deck .btn.key-lit { height: 3.25rem; padding: 0 1.5rem; font-size: 1.0625rem; }
+
+/* 2 · Phones */
+@media (max-width: 639px) {
+  :root[data-design="F"] {
+    --f-bezel-well:
+      0 0 0 4px #ebe8e1, 0 0 0 5px #8f8b81,
+      0 0 0 9px var(--well-floor),
+      -1px -1px 0 9px var(--well-dark),
+      1px 1px 0 9px var(--well-light);
+  }
+  [data-design="F"] .player .player-main { padding: 0.875rem; gap: 1.375rem; }
+  [data-design="F"] .player .player-side { gap: 1.375rem; }
+  [data-design="F"] .player .lcd-status { font-size: 1.0625rem; padding: 0.625rem 0.875rem 0; gap: 0.125rem 1rem; }
+  [data-design="F"] .player .lcd-big { padding: 0.125rem 0.875rem 0.375rem; }
+  /* the key tray is decoration: on a phone the keys sit straight on the chassis */
+  [data-design="F"] .player-deck {
+    align-self: stretch;
+    width: auto;
+    max-width: none;
+    margin: 0 0.875rem 0.875rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  [data-design="F"] .player-keys { flex-direction: column; flex-wrap: nowrap; gap: 0.625rem; }
+  [data-design="F"] .player-keys .btn { width: 100%; }
+  [data-design="F"] .player-deck .btn.key-lit { height: 3.5rem; padding: 0 1rem; font-size: 1.0625rem; line-height: 1.15; text-align: center; }
+  [data-design="F"] .player-deck .btn.key-secondary {
+    height: 2.75rem;
+    font-size: 0.875rem;
+    background: rgb(255 255 255 / 0.3);
+    border-color: rgb(0 0 0 / 0.35);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7);
+    color: #3a3934;
+  }
+  [data-design="F"] .player .player-titlebar { height: 1.75rem; }
+}
+
+/* 3 · Event description plate + how-to steps */
+[data-design="F"] .event-info { display: grid; gap: 1rem; width: 100%; max-width: 52rem; margin-inline: auto; align-items: start; }
+@media (min-width: 768px) {
+  [data-design="F"] .event-info.has-steps { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
+}
+[data-design="F"] .event-notes,
+[data-design="F"] .join-steps {
+  padding: 1rem 1.25rem 1.125rem;
+  border: 1px solid var(--chassis-edge);
+  border-radius: 0.875rem;
+  background: var(--f-metal);
+  box-shadow: inset 0 1px 0 var(--bevel-hi), inset 0 -1px 0 rgb(0 0 0 / 0.12), 0 2px 6px rgb(0 0 0 / 0.16);
+}
+[data-design="F"] .event-notes-title {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin-bottom: 0.625rem;
+  color: #3a3934;
+  font-family: var(--font-lcd);
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-shadow: var(--engrave);
+}
+[data-design="F"] .event-notes-title::after {
+  content: "";
+  flex: 1;
+  height: 0.5625rem;
+  background: repeating-linear-gradient(180deg, rgb(0 0 0 / 0.32) 0 1px, rgb(255 255 255 / 0.85) 1px 2px, transparent 2px 3px);
+}
+[data-design="F"] .event-notes-body { color: var(--color-text); font-size: 1rem; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
+[data-design="F"] .join-list { display: grid; gap: 0.375rem; margin: 0; padding: 0; list-style: none; }
+[data-design="F"] .join-step { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.5rem 0.625rem; border: 1px solid transparent; border-radius: 0.5rem; }
+[data-design="F"] .join-step.is-current { border-color: rgb(8 84 75 / 0.45); background: rgb(8 84 75 / 0.08); }
+[data-design="F"] .join-num {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid #2b2a26;
+  border-radius: 0.5rem;
+  background: linear-gradient(180deg, var(--lcd-top), var(--lcd-bottom));
+  color: var(--color-lcd-text);
+  font-family: var(--font-lcd);
+  font-size: 1.375rem;
+  font-weight: 600;
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.5), 0 1px 0 rgb(255 255 255 / 0.8);
+}
+[data-design="F"] .join-step:not(.is-current):not(.is-done) .join-num { background: linear-gradient(180deg, #0d5650, #0a4a44); }
+[data-design="F"] .join-text { display: grid; gap: 0.125rem; min-width: 0; padding-top: 0.125rem; }
+[data-design="F"] .join-title { color: var(--color-text); font-weight: 700; }
+[data-design="F"] .join-hint { color: var(--color-text-muted); font-size: 0.875rem; line-height: 1.35; }
+[data-design="F"] .join-step.is-done .join-title { color: var(--color-text-muted); }
+[data-design="F"] .join-state { font-weight: 500; }
+@media (max-width: 639px) {
+  [data-design="F"] .event-notes, [data-design="F"] .join-steps { padding: 0.875rem 1rem 1rem; }
+  [data-design="F"] .event-notes-body { font-size: 0.9375rem; }
+}
+
+/* 4 · Playlist: now performing / finished */
+[data-design="F"] .pl-row.is-current {
+  background: linear-gradient(90deg, rgb(255 207 122 / 0.16), rgb(127 251 246 / 0.08) 45%, transparent);
+  box-shadow: inset 4px 0 0 #ffcf7a;
+}
+[data-design="F"] .pl-row.is-current .pl-line { min-height: 2.75rem; font-size: 0.9375rem; }
+[data-design="F"] .pl-row.is-current .pl-name { font-weight: 700; }
+[data-design="F"] .pl-onair {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  background: #ffcf7a;
+  color: #2a1a0a;                   /* 11:1 on the lamp */
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-shadow: none;
+  box-shadow: 0 0 8px rgb(255 207 122 / 0.45);
+}
+[data-design="F"] .pl-row.is-done > .pl-line { opacity: 0.85; }
+[data-design="F"] .pl-row.is-done .pl-name,
+[data-design="F"] .pl-row.is-done .pl-song { color: var(--pl-dim); font-weight: 400; }
+[data-design="F"] .pl-row.is-done .pl-name a { color: inherit; }
+@media (prefers-reduced-motion: reduce) {
+  [data-design="F"] .pl-onair .live-dot .animate-ping { display: none; }
+}
+
+/* 5 · One sign-in banner for guests */
+[data-design="F"] .pl-note--guest {
+  margin: 0.125rem 0.75rem 0.5rem 3.25rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid rgb(127 251 246 / 0.4);
+  border-radius: 0.5rem;
+  background: rgb(127 251 246 / 0.06);
+  color: var(--pl-text);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+[data-design="F"] .pl-note--guest .pl-note-link { color: var(--pl-current); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+@media (max-width: 639px) {
+  [data-design="F"] .pl-note--guest { margin-left: 0.75rem; }
+  [data-design="F"] .pl-name a { min-width: 44px; }
+  [data-design="F"] .pl-note--guest .pl-note-link { display: flex; align-items: center; width: fit-content; min-height: 44px; margin-bottom: -0.5rem; }
+}
+
+/* ───────────────────────────────────────────────────────────── Header keys (Dec 2026)
+   Top-row links (nav, profile, log out) are real keys with a fill, not bare text.
+   F: raised silver keys; hover brightens, press sinks in; the current page stays pressed in with a lit lamp
+      (shape + lamp, not colour alone). admin: flat light keys (white fill + border); the current page gets an
+      accent fill, border and a bottom bar. The brand name (the event's name) truncates instead of pushing the tray. */
+.site-header .brand-name { max-width: 20rem; }
+.hdr-key { position: relative; display: inline-flex; align-items: center; gap: 0.5rem; text-decoration: none; }
+
+/* F · raised silver keys */
+:root[data-design="F"] .hdr-key {
+  min-height: 2.5rem;
+  padding-inline: 0.875rem;
+  border: 1px solid #6b675e;
+  border-radius: 0.375rem;
+  background: linear-gradient(180deg, #fdfcfa 0%, #ece9e2 40%, #cfcbc1 100%);
+  color: #3a3934;                   /* 7:1 on the darkest key tone */
+  font-weight: 600;
+  text-shadow: 0 1px 0 rgb(255 255 255 / 0.9);
+  box-shadow: inset 0 1px 0 #fff, inset 0 -2px 0 rgb(0 0 0 / 0.1), 0 1px 2px rgb(0 0 0 / 0.35);
+  transition: background-color 0.15s, box-shadow 0.15s, translate 0.1s;
+}
+:root[data-design="F"] .hdr-key:hover {
+  background: linear-gradient(180deg, #ffffff 0%, #f3f1eb 40%, #d8d5cb 100%);
+  color: #1f1e1b;
+}
+:root[data-design="F"] .hdr-key:active,
+:root[data-design="F"] .hdr-key[aria-current="page"] {
+  background: linear-gradient(180deg, #c3bfb5, #dedad2);
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.4), inset 0 -1px 0 rgb(255 255 255 / 0.5), 0 1px 0 rgb(255 255 255 / 0.7);
+}
+:root[data-design="F"] .hdr-key:active { translate: 0 1px; }
+:root[data-design="F"] .hdr-key[aria-current="page"] { color: #08544b; font-weight: 700; } /* 4.8:1 on the pressed key */
+:root[data-design="F"] .site-header .hdr-key .avatar { box-shadow: 0 0 0 1px rgb(0 0 0 / 0.25); }
+
+/* F · the lamp on the current key (header and mobile menu) */
+:root[data-design="F"] .hdr-key[aria-current="page"]::before,
+:root[data-design="F"] .mobile-menu a[aria-current="page"]::before {
+  content: "";
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 35%, #d9fffc, #2fd8c9 45%, #0b6b62 100%);
+  box-shadow: 0 0 0 1px #053d36, 0 0 6px rgb(127 251 246 / 0.85);
+}
+:root[data-design="F"] .mobile-menu a[aria-current="page"] { gap: 0.625rem; font-weight: 700; }
+:root[data-design="F"] .mobile-menu a:not([aria-current="page"]):active,
+:root[data-design="F"] .mobile-menu button:active { background: linear-gradient(180deg, #c3bfb5, #dedad2); box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.4); }
+
+/* F · language keys: a divider between EN and UA, the idle one brightens on hover */
+:root[data-design="F"] .site-header .hw-segment button + button { box-shadow: -1px 0 0 rgb(0 0 0 / 0.18); }
+:root[data-design="F"] .site-header .hw-segment button[aria-pressed="true"] { box-shadow: inset 1px 1px 3px rgb(0 0 0 / 0.4), inset -1px -1px 0 rgb(255 255 255 / 0.6); font-weight: 700; }
+:root[data-design="F"] .site-header .hw-segment button[aria-pressed="false"]:hover { background: rgb(255 255 255 / 0.55); color: #1f1e1b; }
+:root[data-design="F"] .site-header .hw-icon-btn[aria-expanded="true"] {
+  background: linear-gradient(180deg, #c3bfb5, #dedad2);
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.4);
+}
+
+/* admin · flat light keys */
+:root[data-design="admin"] .site-header { background: rgb(255 255 255 / 0.92); }
+:root[data-design="admin"] .hdr-key {
+  min-height: 2.5rem;
+  padding-inline: 0.875rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgb(16 24 40 / 0.06);
+  transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+:root[data-design="admin"] .site-header .hdr-key { background: var(--color-bg); border-color: #c3c9d3; }
+:root[data-design="admin"] .hdr-key:hover { background: var(--color-surface-2); border-color: var(--color-border-strong); }
+:root[data-design="admin"] .hdr-key:active { background: #e1e4ea; box-shadow: inset 0 1px 2px rgb(16 24 40 / 0.14); }
+:root[data-design="admin"] .hdr-key[aria-current="page"],
+:root[data-design="admin"] .mobile-menu a[aria-current="page"] {
+  border-color: var(--color-accent);
+  background: #e8f1fb;
+  color: var(--color-accent);       /* 5.9:1 on the tint */
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--color-accent);
+}
+:root[data-design="admin"] .site-header .hw-segment,
+:root[data-design="admin"] .site-header .hw-icon-btn {
+  background: var(--color-bg);
+  border-color: #c3c9d3;
+  box-shadow: 0 1px 2px rgb(16 24 40 / 0.06);
+}
+:root[data-design="admin"] .site-header .hw-icon-btn:hover { background: var(--color-surface-2); border-color: var(--color-border-strong); }
+:root[data-design="admin"] .site-header .hw-icon-btn[aria-expanded="true"] { background: #e1e4ea; box-shadow: inset 0 1px 2px rgb(16 24 40 / 0.14); }
+:root[data-design="admin"] .site-header .hw-segment button[aria-pressed="true"] {
+  background: #e8f1fb;
+  color: var(--color-accent);
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+:root[data-design="admin"] .site-header .hw-segment button[aria-pressed="false"]:hover { background: var(--color-surface-2); color: var(--color-text); }
+:root[data-design="admin"] .mobile-menu { background: rgb(255 255 255 / 0.97); }
+:root[data-design="admin"] .mobile-menu a,
+:root[data-design="admin"] .mobile-menu button {
+  margin-top: 0.375rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-weight: 500;
+}
+:root[data-design="admin"] .mobile-menu a[aria-current="page"] { box-shadow: inset 4px 0 0 var(--color-accent); }
+:root[data-design="admin"] .mobile-menu a:hover,
+:root[data-design="admin"] .mobile-menu button:hover { background: var(--color-surface-2); }
+
+/* Tight desktop rows (1024–1279px, an admin sees 6 links + profile + log out): compact keys, the profile key shows
+   only the avatar (the name stays as its accessible name), and the decorative grip gives its room up first. */
+:is([data-design^="E"], [data-design="F"]) .site-header .titlebar-grip { min-width: 0; margin-inline: 0.5rem; }
+@media (min-width: 1024px) and (max-width: 1279px) {
+  :root:is([data-design="F"], [data-design="admin"]) .site-header .hdr-key { padding-inline: 0.625rem; }
+  :root:is([data-design="F"], [data-design="admin"]) .site-header .hdr-key:has(.hdr-key-name) { padding-inline: 0.375rem; }
+  .site-header .hdr-key-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+/* Phones: the event name gets the room — no decorative grip, a slightly smaller name, then the ellipsis. */
+@media (max-width: 639px) {
+  :root:is([data-design^="E"], [data-design="F"]) .site-header .titlebar-grip { display: none; }
+  :root .site-header .brand-name { font-size: 0.875rem; }
+}

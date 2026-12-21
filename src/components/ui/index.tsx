@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ComponentProps, ReactNode } from "react";
+import { cloneElement, isValidElement, type ComponentProps, type ReactElement, type ReactNode } from "react";
 
 export function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(" ");
@@ -99,19 +99,31 @@ export function Field({
   optionalLabel?: string;
   children: ReactNode;
 }) {
+  // Tie the hint / error text to the control so screen readers announce it with the field (WCAG 1.3.1, 3.3.1).
+  const describedBy = error ? `${htmlFor}-error` : hint ? `${htmlFor}-hint` : undefined;
+  const control =
+    describedBy && isValidElement(children)
+      ? cloneElement(children as ReactElement<{ "aria-describedby"?: string }>, {
+          "aria-describedby": [...new Set([...((children.props as { "aria-describedby"?: string })["aria-describedby"]?.split(" ") ?? []), describedBy])]
+            .filter(Boolean)
+            .join(" "),
+        })
+      : children;
   return (
     <div className="space-y-1.5">
       <label htmlFor={htmlFor} className="block text-sm font-medium">
         {label}
         {optionalLabel && <span className="ml-1.5 font-normal text-muted">({optionalLabel})</span>}
       </label>
-      {children}
+      {control}
       {error ? (
         <p id={`${htmlFor}-error`} className="text-sm text-danger" role="alert">
           {error}
         </p>
       ) : hint ? (
-        <p className="text-sm text-muted">{hint}</p>
+        <p id={`${htmlFor}-hint`} className="text-sm text-muted">
+          {hint}
+        </p>
       ) : null}
     </div>
   );
@@ -151,10 +163,13 @@ export function Badge({ tone = "neutral", className, ...props }: ComponentProps<
 }
 
 /* ---------------------------------------------------------------- Layout helpers */
-export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
+export function PageHeader({ title, count, children }: { title: string; /** Total shown after the title: "Applications · 2". */ count?: number; children?: ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
-      <h1 className="display-type text-2xl sm:text-3xl">{title}</h1>
+      <h1 className="display-type text-2xl sm:text-3xl">
+        {title}
+        {count !== undefined && <span className="page-count font-normal tabular-nums text-muted"> · {count}</span>}
+      </h1>
       {children}
     </div>
   );

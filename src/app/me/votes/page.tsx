@@ -3,6 +3,7 @@ import { getDictionary } from "@/lib/i18n/server";
 import { requireUser } from "@/lib/data/session";
 import { getMyVoteHistory } from "@/lib/data/votes";
 import { Card, PageHeader } from "@/components/ui";
+import { format } from "@/lib/i18n/config";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getDictionary();
@@ -24,7 +25,8 @@ export default async function MyVotesPage() {
           {votes.map((v) => (
             <li key={v.id} className="lcd-row flex items-center gap-4 rounded-lg border border-border bg-surface/90 p-4">
               <span className="rating-readout flex size-12 shrink-0 items-center justify-center rounded-md border border-accent/40 bg-accent/10 font-mono text-xl font-bold text-accent">
-                {v.rating}
+                <span className="sr-only">{format(t.voting.yourRating, { r: v.rating })}</span>
+                <span aria-hidden>{v.rating}</span>
               </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold">{v.performer}</p>

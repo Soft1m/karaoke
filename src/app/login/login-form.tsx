@@ -39,14 +39,17 @@ export function LoginForm({ t, next }: { t: Dictionary["login"]; next: string })
     }
     setBusy(true);
     setError(null);
-    const { error: err } = await supabase.auth.signInWithOtp({
-      email: value,
-      options: {
-        shouldCreateUser: true,
-        // Fallback when the email template contains a link instead of a code
-        emailRedirectTo: `${window.location.origin}/auth/confirm?next=${encodeURIComponent(next)}`,
-      },
-    });
+    // A thrown network error must not leave the button stuck on "Sending…".
+    const { error: err } = await supabase.auth
+      .signInWithOtp({
+        email: value,
+        options: {
+          shouldCreateUser: true,
+          // Fallback when the email template contains a link instead of a code
+          emailRedirectTo: `${window.location.origin}/auth/confirm?next=${encodeURIComponent(next)}`,
+        },
+      })
+      .catch(() => ({ error: { message: t.networkError } as { message: string; status?: number; code?: string } }));
     setBusy(false);
     if (err) {
       setError(errorMessage(err, err.message));
@@ -66,7 +69,13 @@ export function LoginForm({ t, next }: { t: Dictionary["login"]; next: string })
     }
     setBusy(true);
     setError(null);
-    const { data, error: err } = await supabase.auth.verifyOtp({ email, token, type: "email" });
+    const res = await supabase.auth.verifyOtp({ email, token, type: "email" }).catch(() => null);
+    if (!res) {
+      setBusy(false);
+      setError(t.networkError);
+      return;
+    }
+    const { data, error: err } = res;
     if (err || !data.user) {
       setBusy(false);
       setError(errorMessage(err, t.invalidCode));

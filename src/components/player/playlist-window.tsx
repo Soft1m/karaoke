@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { format } from "@/lib/i18n/config";
 import { groupQueue, type QueueItem } from "@/lib/data/queue";
-import { cn } from "@/components/ui";
+import { LiveDot, cn } from "@/components/ui";
 import type { VotingContext } from "@/components/features/queue-sections";
 import { VoteControl } from "@/components/features/vote-control";
 
@@ -20,6 +20,7 @@ export function PlaylistWindow({
   currentUserId,
   voting,
   links,
+  loginNext = "/queue",
 }: {
   items: QueueItem[];
   t: Dictionary;
@@ -29,6 +30,8 @@ export function PlaylistWindow({
   currentUserId?: string;
   voting?: VotingContext;
   links: { href: string; label: string }[];
+  /** Where "Log in to rate" returns to. */
+  loginNext?: string;
 }) {
   const g = groupQueue(items);
   const waiting = limit ? g.waiting.slice(0, limit) : g.waiting;
@@ -39,19 +42,22 @@ export function PlaylistWindow({
   const vote = (item: QueueItem): ReactNode => {
     if (!voting?.open || item.queue_status !== "completed") return null;
     if (mine(item)) return <span className="text-sm text-muted">{t.voting.ownPerformance}</span>;
-    if (!voting.loggedIn)
-      return (
-        <a href="/login?next=%2Fqueue" className="text-sm font-semibold text-accent hover:underline">
-          {t.voting.loginToVote}
-        </a>
-      );
+    // Guests get one banner above the finished list instead of a link on every row.
+    if (!voting.loggedIn) return null;
     return <VoteControl performanceId={item.id} current={voting.myVotes[item.id] ?? null} min={voting.min} max={voting.max} t={t.voting} />;
   };
 
   const row = (item: QueueItem, n: number | null, meta: ReactNode, sub?: ReactNode) => (
     <li
       key={item.id}
-      className={cn("pl-row", item.queue_status === "performing" && "is-current", mine(item) && "is-selected", item.queue_status === "skipped" && "is-skipped")}
+      className={cn(
+        "pl-row",
+        item.queue_status === "performing" && "is-current",
+        mine(item) && "is-selected",
+        (item.queue_status === "completed" || item.queue_status === "skipped") && "is-done",
+        item.queue_status === "skipped" && "is-skipped",
+      )}
+      aria-current={item.queue_status === "performing" ? "true" : undefined}
     >
       <div className="pl-line">
         <span className="pl-num tabular-nums">{item.queue_status === "performing" ? <span aria-hidden className="lcd-glyph-play" /> : n ? `${n}.` : ""}</span>
@@ -76,7 +82,17 @@ export function PlaylistWindow({
   );
 
   const activeMeta = (item: QueueItem) =>
-    item.queue_status === "performing" ? t.queueStatus.performing : item.queue_status === "next" ? t.queueStatus.next : mine(item) ? t.queue.you : null;
+    item.queue_status === "performing" ? (
+      // "On air" lamp: a pulsing dot + text, so the state never relies on colour alone.
+      <span className="pl-onair">
+        <LiveDot />
+        {t.queueStatus.performing}
+      </span>
+    ) : item.queue_status === "next" ? (
+      t.queueStatus.next
+    ) : mine(item) ? (
+      t.queue.you
+    ) : null;
 
   return (
     <section className="pl-window e-only" aria-label={title}>
@@ -101,7 +117,17 @@ export function PlaylistWindow({
                   <span>{t.queue.done}</span>
                   <span className="tabular-nums">{g.done.length}</span>
                 </div>
-                {voting?.open && <p className="pl-note">{t.voting.votingOpen}</p>}
+                {voting?.open &&
+                  (voting.loggedIn ? (
+                    <p className="pl-note">{t.voting.votingOpen}</p>
+                  ) : (
+                    <p className="pl-note pl-note--guest">
+                      {t.voting.guestNote}{" "}
+                      <Link href={`/login?next=${encodeURIComponent(loginNext)}`} className="pl-note-link">
+                        {t.voting.loginToVote}
+                      </Link>
+                    </p>
+                  ))}
                 <ul className="pl-list" aria-label={t.queue.done}>
                   {g.done.map((item) => row(item, null, t.queueStatus[item.queue_status], vote(item)))}
                 </ul>

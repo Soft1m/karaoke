@@ -98,6 +98,7 @@ export function KaraokeStage(props: Props) {
   const [editing, setEditing] = useState<LyricLine[] | null>(null);
   const [savingEdit, startSave] = useTransition();
   const [applying, startApply] = useTransition();
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // "Sync now" target
   const [syncIdx, setSyncIdx] = useState(0);
@@ -124,14 +125,28 @@ export function KaraokeStage(props: Props) {
   // Progress bar (direct DOM writes)
   const barRef = useRef<HTMLDivElement>(null);
   const timeRef = useRef<HTMLSpanElement>(null);
+  const seekRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let raf = 0;
+    let lastSec = -1;
     const tick = () => {
       try {
         const ms = clock.getMs();
         const dur = clock.durationMs();
         if (barRef.current) barRef.current.style.width = dur ? `${Math.min(100, (ms / dur) * 100)}%` : "0%";
-        if (timeRef.current) timeRef.current.textContent = `${mmss(ms)}${dur ? ` / ${mmss(dur)}` : ""}`;
+        const sec = Math.floor(ms / 1000);
+        if (sec !== lastSec) {
+          lastSec = sec;
+          const text = `${mmss(ms)}${dur ? ` / ${mmss(dur)}` : ""}`;
+          if (timeRef.current) timeRef.current.textContent = text;
+          // Keep the seek slider's accessible value in step without re-rendering React every frame.
+          const seek = seekRef.current;
+          if (seek) {
+            seek.setAttribute("aria-valuemax", String(Math.round(dur / 1000)));
+            seek.setAttribute("aria-valuenow", String(Math.min(sec, Math.round(dur / 1000) || sec)));
+            seek.setAttribute("aria-valuetext", text);
+          }
+        }
       } catch {
         /* not ready */
       }
@@ -148,7 +163,7 @@ export function KaraokeStage(props: Props) {
   modeRef.current = mode;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code !== "Space" || (e.target as HTMLElement)?.closest("input, textarea, button, [role=radio]")) return;
+      if (e.code !== "Space" || (e.target as HTMLElement)?.closest("input, textarea, select, button, a, [role=radio], [role=slider], [contenteditable]")) return;
       e.preventDefault();
       if (playing) clock.pause();
       else clock.play();
@@ -167,8 +182,10 @@ export function KaraokeStage(props: Props) {
   };
   const saveEditing = () => {
     if (!editing) return;
+    setActionError(null);
     startSave(async () => {
-      const r = await saveManualLyrics(performanceId, editing);
+      const r = await saveManualLyrics(performanceId, editing).catch(() => ({ ok: false as const }));
+      if (!r.ok) setActionError(s.saveFailed);
       if (r.ok) {
         setLines(finalizeTimings(editing));
         offsetRef.current = 0;
@@ -207,7 +224,7 @@ export function KaraokeStage(props: Props) {
       {/* ── Control bar ──────────────────────────────────────────────── */}
       <div className="transport sticky top-16 z-30 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface/95 p-2 backdrop-blur">
         {(singerId || minusId) && (
-          <div role="radiogroup" className="hw-segment mode-switch flex rounded-md border border-border p-0.5">
+          <div role="radiogroup" aria-label={s.version} className="hw-segment mode-switch flex rounded-md border border-border p-0.5">
             {(
               [
                 ["singer", s.modeSinger, !!singerId],
@@ -244,16 +261,43 @@ export function KaraokeStage(props: Props) {
         <Button size="sm" variant="secondary" className="transport-key" onClick={() => clock.seekMs(0)} aria-label={k.restart}>
           <Icon name="prev" />
         </Button>
+        {/* Tall hit area (44px on phones) around the thin track; keyboard: ←/→ 5 s, Home/End. */}
         <div
-          className="seek h-2 min-w-24 flex-1 cursor-pointer overflow-hidden rounded-full bg-border"
+          ref={seekRef}
+          role="slider"
+          tabIndex={0}
+          aria-label={s.seek}
+          aria-valuemin={0}
+          aria-valuemax={0}
+          aria-valuenow={0}
+          className="flex h-9 min-w-24 flex-1 cursor-pointer items-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent max-sm:h-11"
           onClick={(e) => {
             const dur = clock.durationMs();
             if (!dur) return;
             const r = e.currentTarget.getBoundingClientRect();
-            clock.seekMs(((e.clientX - r.left) / r.width) * dur);
+            clock.seekMs(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * dur);
+          }}
+          onKeyDown={(e) => {
+            const dur = clock.durationMs();
+            const now = clock.getMs();
+            const to =
+              e.key === "ArrowRight" || e.key === "ArrowUp"
+                ? now + 5000
+                : e.key === "ArrowLeft" || e.key === "ArrowDown"
+                  ? now - 5000
+                  : e.key === "Home"
+                    ? 0
+                    : e.key === "End" && dur
+                      ? dur - 1000
+                      : null;
+            if (to === null) return;
+            e.preventDefault();
+            clock.seekMs(Math.max(0, dur ? Math.min(dur, to) : to));
           }}
         >
-          <div ref={barRef} className="seek-fill h-full bg-[image:var(--gradient-brand)]" style={{ width: "0%" }} />
+          <div className="seek h-2 w-full overflow-hidden rounded-full bg-border">
+            <div ref={barRef} className="seek-fill h-full bg-[image:var(--gradient-brand)]" style={{ width: "0%" }} />
+          </div>
         </div>
         <span ref={timeRef} className="time-readout font-mono text-xs text-muted">
           00:00
@@ -290,11 +334,20 @@ export function KaraokeStage(props: Props) {
           size="sm"
           variant="ghost"
           aria-label={k.fullscreen}
-          onClick={() => (document.fullscreenElement ? document.exitFullscreen() : stageRef.current?.requestFullscreen())}
+          onClick={() => {
+            // iOS Safari has no element fullscreen; never let the promise reject unhandled.
+            const req = document.fullscreenElement ? document.exitFullscreen?.() : stageRef.current?.requestFullscreen?.();
+            req?.catch(() => {});
+          }}
         >
           <Icon name="fullscreen" />
         </Button>
-        <Button size="sm" variant={panel === "settings" ? "primary" : "secondary"} onClick={() => setPanel(panel === "settings" ? "none" : "settings")}>
+        <Button
+          size="sm"
+          variant={panel === "settings" ? "primary" : "secondary"}
+          aria-expanded={panel === "settings"}
+          onClick={() => setPanel(panel === "settings" ? "none" : "settings")}
+        >
           <Icon name="settings" />
           {s.settings}
         </Button>
@@ -393,21 +446,27 @@ export function KaraokeStage(props: Props) {
             getQuery={() => ({ artist: props.artist, title: props.songTitle })}
             applyLabel={t.songPicker.apply}
             busy={applying}
-            onSelect={(sel) =>
+            onSelect={(sel) => {
+              setActionError(null);
               startApply(async () => {
                 const r = await applySongVersionAction(performanceId, {
                   originalUrl: sel.original?.url ?? undefined,
                   lrclibId: sel.lrclibId,
                   minusUrl: sel.minus?.url ?? null,
                   minusHasLyrics: !!sel.minus,
-                });
+                }).catch(() => ({ ok: false as const }));
                 if (r.ok) {
                   setPanel("none");
                   router.refresh();
-                }
-              })
-            }
+                } else setActionError(s.saveFailed);
+              });
+            }}
           />
+          {actionError && (
+            <p role="alert" className="text-sm text-danger">
+              {actionError}
+            </p>
+          )}
         </div>
       )}
 
@@ -417,6 +476,7 @@ export function KaraokeStage(props: Props) {
           defaultQuery={`${props.artist} ${props.songTitle}`}
           videoDurationMs={yt.duration}
           t={k}
+          failedLabel={s.saveFailed}
           onPicked={(newLines, title) => {
             setLines(newLines);
             setSourceTitle(title);
@@ -442,13 +502,18 @@ export function KaraokeStage(props: Props) {
               <div className="flex h-[60vh] flex-col gap-2 p-3 lg:h-[72vh]">
                 <p className="text-xs text-muted">{s.editing}</p>
                 <LinesEditor lines={editing} onChange={setEditing} getNow={() => clock.getMs()} t={t.lyricsEditor} className="flex-1" />
-                <div className="flex gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button onClick={saveEditing} disabled={savingEdit}>
                     {s.save}
                   </Button>
                   <Button variant="ghost" onClick={() => setEditing(null)}>
                     {s.cancel}
                   </Button>
+                  {actionError && (
+                    <p role="alert" className="text-sm text-danger">
+                      {actionError}
+                    </p>
+                  )}
                 </div>
               </div>
             ) : lines && timed ? (
@@ -513,7 +578,7 @@ function TrackLinkForm({ performanceId, current, t, onDone }: { performanceId: s
       }}
     >
       <p className="text-xs text-muted">{t.karaoke.changeTrackHint}</p>
-      <Input type="url" value={url} onChange={(e) => setUrl(e.target.value)} className="h-9 text-sm" />
+      <Input type="url" value={url} onChange={(e) => setUrl(e.target.value)} aria-label={t.karaoke.changeTrack} className="h-9 text-sm" />
       <label className="flex items-center gap-2 text-xs">
         <input type="checkbox" checked={hasLyrics} onChange={(e) => setHasLyrics(e.target.checked)} className="accent-[var(--color-accent)]" />
         {t.karaoke.videoHasLyrics}
@@ -521,7 +586,11 @@ function TrackLinkForm({ performanceId, current, t, onDone }: { performanceId: s
       <Button size="sm" type="submit" disabled={pending}>
         {t.karaoke.save}
       </Button>
-      {error && <p className="text-xs text-danger">{error}</p>}
+      {error && (
+        <p role="alert" className="text-xs text-danger">
+          {error}
+        </p>
+      )}
     </form>
   );
 }
@@ -531,21 +600,24 @@ function LyricsPicker({
   defaultQuery,
   videoDurationMs,
   t,
+  failedLabel,
   onPicked,
 }: {
   performanceId: string;
   defaultQuery: string;
   videoDurationMs: number;
   t: Dictionary["karaoke"];
+  failedLabel: string;
   onPicked: (lines: LyricLine[], title: string) => void;
 }) {
   const [query, setQuery] = useState(defaultQuery);
   const [results, setResults] = useState<LrclibCandidate[] | null>(null);
+  const [error, setError] = useState(false);
   const [pending, start] = useTransition();
   const search = () =>
     start(async () => {
-      const r = await searchLyricsCandidates(performanceId, query);
-      setResults(r.ok ? r.candidates : []);
+      const r = await searchLyricsCandidates(performanceId, query).catch(() => null);
+      setResults(r?.ok ? r.candidates : []);
     });
   useEffect(() => {
     search();
@@ -563,13 +635,20 @@ function LyricsPicker({
           search();
         }}
       >
-        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.searchLyrics} className="h-9 text-sm" />
+        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.searchLyrics} aria-label={t.searchLyrics} className="h-9 text-sm" />
         <Button size="sm" type="submit" disabled={pending}>
           {t.search}
         </Button>
       </form>
+      {error && (
+        <p role="alert" className="text-sm text-danger">
+          {failedLabel}
+        </p>
+      )}
       {pending || results === null ? (
-        <p className="animate-pulse text-sm text-muted">{t.findingLyrics}</p>
+        <p role="status" className="animate-pulse text-sm text-muted motion-reduce:animate-none">
+          {t.findingLyrics}
+        </p>
       ) : sorted.length === 0 ? (
         <p className="text-sm text-muted">{t.noResults}</p>
       ) : (
@@ -596,8 +675,10 @@ function LyricsPicker({
                   disabled={pending}
                   onClick={() =>
                     start(async () => {
-                      const r = await importLyricsCandidate(performanceId, c.id);
-                      if (r.ok) onPicked(r.lines, r.sourceTitle);
+                      setError(false);
+                      const r = await importLyricsCandidate(performanceId, c.id).catch(() => null);
+                      if (r?.ok) onPicked(r.lines, r.sourceTitle);
+                      else setError(true);
                     })
                   }
                 >

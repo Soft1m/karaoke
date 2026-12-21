@@ -234,25 +234,47 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
     refreshLive(room);
   };
 
+  /** Releases the room, the audio graph and every per-track element (used by disconnect, errors and drops). */
+  const teardown = async () => {
+    const room = roomRef.current;
+    roomRef.current = null;
+    await room?.disconnect().catch(() => {});
+    await mixer.current?.ctx.close().catch(() => {});
+    mixer.current = null;
+    if (audioBox.current) audioBox.current.innerHTML = "";
+    setLive([]);
+    setLines(null);
+    setInfo(null);
+    setScreenTrack(null);
+    lyricsFor.current = null;
+    pos.current = null;
+  };
+
   const connect = async () => {
     setError(null);
     setStatus("connecting");
+    let room: Room | null = null;
     try {
       const tok = await getHostLiveToken();
       if (!tok.ok) throw new Error(tok.error === "notConfigured" ? t.notConfigured : tok.error === "noEvent" ? t.noEvent : t.forbidden);
       mixer.current = buildMixer();
       await mixer.current.ctx.resume();
-      const room = new Room({ adaptiveStream: false });
-      room
-        .on(RoomEvent.TrackSubscribed, (track, pub) => onSubscribed(track, pub, room))
-        .on(RoomEvent.TrackUnsubscribed, (track, pub) => onUnsubscribed(track, pub, room))
-        .on(RoomEvent.ParticipantConnected, () => refreshLive(room))
+      const r = new Room({ adaptiveStream: false });
+      room = r;
+      r.on(RoomEvent.TrackSubscribed, (track, pub) => onSubscribed(track, pub, r))
+        .on(RoomEvent.TrackUnsubscribed, (track, pub) => onUnsubscribed(track, pub, r))
+        .on(RoomEvent.ParticipantConnected, () => refreshLive(r))
         .on(RoomEvent.ParticipantDisconnected, (p) => {
           if (pos.current?.identity === p.identity) pos.current = null;
-          refreshLive(room);
+          refreshLive(r);
         })
-        .on(RoomEvent.TrackPublished, () => refreshLive(room))
-        .on(RoomEvent.Disconnected, () => setStatus("idle"))
+        .on(RoomEvent.TrackPublished, () => refreshLive(r))
+        .on(RoomEvent.Disconnected, () => {
+          // Dropped by the network/server (our own disconnect clears roomRef first): free the mixer too.
+          if (roomRef.current !== r) return;
+          void teardown();
+          setStatus("idle");
+        })
         .on(RoomEvent.DataReceived, (payload, participant, _kind, topic) => {
           if (topic !== "pos" || !participant) return;
           try {
@@ -274,29 +296,22 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
             /* ignore */
           }
         });
-      await room.connect(tok.url, tok.token);
-      await room.startAudio();
-      roomRef.current = room;
-      refreshLive(room);
+      await r.connect(tok.url, tok.token);
+      await r.startAudio();
+      roomRef.current = r;
+      refreshLive(r);
       setStatus("connected");
     } catch (e) {
+      // Don't leak a half-open room or a running AudioContext; a retry builds fresh ones.
+      roomRef.current = room;
+      await teardown();
       setError(e instanceof Error ? e.message : String(e));
       setStatus("error");
     }
   };
 
   const disconnect = async () => {
-    await roomRef.current?.disconnect();
-    roomRef.current = null;
-    await mixer.current?.ctx.close().catch(() => {});
-    mixer.current = null;
-    if (audioBox.current) audioBox.current.innerHTML = "";
-    setLive([]);
-    setLines(null);
-    setInfo(null);
-    setScreenTrack(null);
-    lyricsFor.current = null;
-    pos.current = null;
+    await teardown();
     setStatus("idle");
   };
 
@@ -337,9 +352,13 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
       if (id && lyricsFor.current !== id) {
         lyricsFor.current = id;
         setLines(null);
-        getStageLyrics(id).then((l) => {
-          if (lyricsFor.current === id) setLines(l);
-        });
+        getStageLyrics(id)
+          .then((l) => {
+            if (lyricsFor.current === id) setLines(l);
+          })
+          .catch(() => {
+            /* no lyrics: the stage falls back to the performer's screen */
+          });
       }
       raf = requestAnimationFrame(tick);
     };
@@ -454,7 +473,11 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
           </Button>
           {outputAlive && <Badge tone="success">{t.outputActive}</Badge>}
         </div>
-        {error && <p className="text-sm text-danger">{error}</p>}
+        {error && (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        )}
         <p className="text-sm text-muted">{outputAlive ? t.outputActiveHint : t.hostHint}</p>
       </Card>
 
@@ -463,7 +486,7 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
           {current ? (
             <div className="flex flex-wrap items-center gap-2">
               <span className="flex items-center gap-1.5 font-semibold text-danger">
-                <span className="size-2 animate-pulse rounded-full bg-danger" /> {t.onAir}
+                <span aria-hidden className="size-2 animate-pulse rounded-full bg-danger motion-reduce:animate-none" /> {t.onAir}
               </span>
               <span className="font-semibold">{current.performers}</span>
               <span className="text-muted">{current.song}</span>
@@ -491,7 +514,7 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
           <HostMixer t={t} settings={settings} update={update} voiceRef={voiceBar} musicRef={musicBar} latencyMs={info?.latencyMs ?? null} />
 
           <div className="flex flex-wrap items-center gap-2">
-            <div role="radiogroup" className="flex rounded-md border border-border p-0.5">
+            <div role="radiogroup" aria-label={t.viewLabel} className="flex rounded-md border border-border p-0.5">
               {(
                 [
                   ["auto", t.viewAuto],

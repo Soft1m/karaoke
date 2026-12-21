@@ -1,5 +1,5 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { Badge, Button, Icon, cn } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { formatTime } from "@/lib/domain/lyrics";
@@ -51,9 +51,9 @@ export function SongPicker({
       return;
     }
     start(async () => {
-      const r = await findSongVersionsAction(artist, title);
-      if (!r.ok) {
-        setError(t.needArtistTitle);
+      const r = await findSongVersionsAction(artist, title).catch(() => null);
+      if (!r || !r.ok) {
+        setError(!r ? t.failed : r.error === "auth" ? t.needLogin : t.needArtistTitle);
         return;
       }
       setError(null);
@@ -72,7 +72,11 @@ export function SongPicker({
         <Icon name="search" />
         {pending ? t.searching : versions ? t.refind : t.find}
       </Button>
-      {error && <p className="text-sm text-warning">{error}</p>}
+      {error && (
+        <p role="alert" className="text-sm text-warning">
+          {error}
+        </p>
+      )}
 
       {versions && !pending && (
         <div className="grid gap-3 lg:grid-cols-2">
@@ -89,6 +93,7 @@ export function SongPicker({
               <>
                 <p className="text-xs text-muted">{t.singerHint.replace("{len}", mmss(versions.lyrics.durationSec * 1000))}</p>
                 <VideoChoices
+                  label={t.singerTitle}
                   videos={versions.originals}
                   selected={original}
                   noneLabel={t.none}
@@ -118,6 +123,7 @@ export function SongPicker({
               <>
                 <p className="text-xs text-muted">{t.minusHint}</p>
                 <VideoChoices
+                  label={t.minusTitle}
                   videos={versions.karaoke}
                   selected={minus}
                   noneLabel={t.none}
@@ -147,6 +153,7 @@ export function SongPicker({
 }
 
 export function VideoChoices({
+  label,
   videos,
   selected,
   noneLabel,
@@ -154,6 +161,7 @@ export function VideoChoices({
   badge,
   onChange,
 }: {
+  label?: string;
   videos: TrackVideo[];
   selected: TrackVideo | null;
   noneLabel: string;
@@ -162,11 +170,13 @@ export function VideoChoices({
   onChange: (v: TrackVideo | null) => void;
 }) {
   const options: (TrackVideo | null)[] = [...videos, null];
+  // Scoped to this group: the page can hold two pickers ("with voice" and "minus"), each with a "none" option.
+  const groupRef = useRef<HTMLDivElement>(null);
   const move = (from: number, step: number) => {
     const next = options[(from + step + options.length) % options.length];
     onChange(next);
     requestAnimationFrame(() => {
-      const el = document.querySelector<HTMLElement>(`[data-choice="${next?.videoId ?? "none"}"]`);
+      const el = groupRef.current?.querySelector<HTMLElement>(`[data-choice="${next?.videoId ?? "none"}"]`);
       el?.focus();
     });
   };
@@ -183,7 +193,7 @@ export function VideoChoices({
     }
   };
   return (
-    <div className="max-h-80 space-y-1 overflow-y-auto" role="radiogroup">
+    <div ref={groupRef} className="max-h-80 space-y-1 overflow-y-auto" role="radiogroup" aria-label={label}>
       {videos.map((v, idx) => {
         const active = selected?.videoId === v.videoId;
         return (
@@ -197,7 +207,7 @@ export function VideoChoices({
             <div
               role="radio"
               aria-checked={active}
-              tabIndex={0}
+              tabIndex={active ? 0 : -1}
               data-choice={v.videoId}
               onClick={() => onChange(v)}
               onKeyDown={keys(idx, v)}
@@ -232,7 +242,7 @@ export function VideoChoices({
       <div
         role="radio"
         aria-checked={!selected}
-        tabIndex={0}
+        tabIndex={!selected ? 0 : -1}
         data-choice="none"
         onClick={() => onChange(null)}
         onKeyDown={keys(videos.length, null)}

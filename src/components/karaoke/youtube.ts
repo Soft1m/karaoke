@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 /* Minimal typings for the YouTube IFrame Player API (https://developers.google.com/youtube/iframe_api_reference) */
 type YTPlayer = {
@@ -41,6 +41,14 @@ declare global {
 }
 
 let apiPromise: Promise<YTNamespace> | null = null;
+
+const safe = <T,>(fn: () => T, fallback: T): T => {
+  try {
+    return fn();
+  } catch {
+    return fallback;
+  }
+};
 function loadYouTubeApi(): Promise<YTNamespace> {
   if (window.YT?.Player) return Promise.resolve(window.YT);
   if (!apiPromise) {
@@ -144,39 +152,36 @@ export function useYouTubePlayer(mountRef: React.RefObject<HTMLDivElement | null
   }, [videoId, mountRef]);
 
   const ready = () => (readyRef.current ? playerRef.current : null);
-  const safe = <T,>(fn: () => T, fallback: T): T => {
-    try {
-      return fn();
-    } catch {
-      return fallback;
-    }
-  };
 
-  const clock: PlaybackClock = {
-    getMs() {
-      const p = ready();
-      if (!p) return 0;
-      const now = performance.now();
-      const reported = safe(() => p.getCurrentTime(), 0) * 1000;
-      const a = anchor.current;
-      if (!a.playing) return reported;
-      // Re-anchor whenever the player reports a new value; otherwise extrapolate.
-      if (Math.abs(reported - a.ytMs) > 1) {
-        const extrapolated = a.ytMs + (now - a.at);
-        // Accept the player's value unless it's a stale step behind our estimate (< 300 ms).
-        if (reported > extrapolated || extrapolated - reported > 300) anchor.current = { ytMs: reported, at: now, playing: true };
-        else return extrapolated;
-      }
-      return anchor.current.ytMs + (now - anchor.current.at);
-    },
-    play: () => safe(() => ready()?.playVideo(), undefined),
-    pause: () => safe(() => ready()?.pauseVideo(), undefined),
-    seekMs: (ms) => {
-      safe(() => ready()?.seekTo(Math.max(0, ms) / 1000, true), undefined);
-      anchor.current = { ytMs: Math.max(0, ms), at: performance.now(), playing: anchor.current.playing };
-    },
-    durationMs: () => safe(() => ready()?.getDuration() ?? 0, 0) * 1000,
-  };
+  // Stable identity: the clock only reads refs, so consumers (rAF loops, effects) don't restart every render.
+  const clock = useMemo<PlaybackClock>(() => {
+    const player = () => (readyRef.current ? playerRef.current : null);
+    return {
+      getMs() {
+        const p = player();
+        if (!p) return 0;
+        const now = performance.now();
+        const reported = safe(() => p.getCurrentTime(), 0) * 1000;
+        const a = anchor.current;
+        if (!a.playing) return reported;
+        // Re-anchor whenever the player reports a new value; otherwise extrapolate.
+        if (Math.abs(reported - a.ytMs) > 1) {
+          const extrapolated = a.ytMs + (now - a.at);
+          // Accept the player's value unless it's a stale step behind our estimate (< 300 ms).
+          if (reported > extrapolated || extrapolated - reported > 300) anchor.current = { ytMs: reported, at: now, playing: true };
+          else return extrapolated;
+        }
+        return anchor.current.ytMs + (now - anchor.current.at);
+      },
+      play: () => safe(() => player()?.playVideo(), undefined),
+      pause: () => safe(() => player()?.pauseVideo(), undefined),
+      seekMs: (ms) => {
+        safe(() => player()?.seekTo(Math.max(0, ms) / 1000, true), undefined);
+        anchor.current = { ytMs: Math.max(0, ms), at: performance.now(), playing: anchor.current.playing };
+      },
+      durationMs: () => safe(() => player()?.getDuration() ?? 0, 0) * 1000,
+    };
+  }, []);
 
   const setVolume = (v: number) =>
     safe(() => {
@@ -196,22 +201,25 @@ export function useYouTubePlayer(mountRef: React.RefObject<HTMLDivElement | null
 export function useManualClock() {
   const state = useRef({ startedAt: 0, base: 0, running: false });
   const [running, setRunning] = useState(false);
-  const clock: PlaybackClock = {
-    getMs: () => (state.current.running ? state.current.base + performance.now() - state.current.startedAt : state.current.base),
-    play: () => {
-      if (state.current.running) return;
-      state.current = { ...state.current, startedAt: performance.now(), running: true };
-      setRunning(true);
-    },
-    pause: () => {
-      if (!state.current.running) return;
-      state.current = { base: clock.getMs(), startedAt: 0, running: false };
-      setRunning(false);
-    },
-    seekMs: (ms) => {
-      state.current = { ...state.current, base: ms, startedAt: performance.now() };
-    },
-    durationMs: () => 0,
-  };
+  const clock = useMemo<PlaybackClock>(() => {
+    const c: PlaybackClock = {
+      getMs: () => (state.current.running ? state.current.base + performance.now() - state.current.startedAt : state.current.base),
+      play: () => {
+        if (state.current.running) return;
+        state.current = { ...state.current, startedAt: performance.now(), running: true };
+        setRunning(true);
+      },
+      pause: () => {
+        if (!state.current.running) return;
+        state.current = { base: c.getMs(), startedAt: 0, running: false };
+        setRunning(false);
+      },
+      seekMs: (ms) => {
+        state.current = { ...state.current, base: Math.max(0, ms), startedAt: performance.now() };
+      },
+      durationMs: () => 0,
+    };
+    return c;
+  }, []);
   return { running, clock };
 }

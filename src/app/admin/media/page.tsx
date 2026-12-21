@@ -2,8 +2,9 @@ import Link from "next/link";
 import { getDictionary } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { getAdminCurrentEvent } from "@/lib/data/admin";
-import { Badge, ButtonLink, Card, Input, PageHeader } from "@/components/ui";
+import { Badge, ButtonLink, Card, PageHeader } from "@/components/ui";
 import { LinkEditor } from "./link-editor";
+import { EmptyState, SearchBox } from "../data-table";
 
 export default async function AdminMediaPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const [{ q = "" }, { locale, t }, event] = await Promise.all([searchParams, getDictionary(), getAdminCurrentEvent()]);
@@ -36,18 +37,20 @@ export default async function AdminMediaPage({ searchParams }: { searchParams: P
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
-      <PageHeader title={m.title}>
+      <PageHeader title={m.title} count={data?.length ?? 0}>
         <ButtonLink href={`/admin/applications/new?event=${event.id}`} variant="secondary" size="sm">
           + {t.adminApps.addManual}
         </ButtonLink>
       </PageHeader>
       <p className="text-sm text-muted">{m.note}</p>
-      <form role="search">
-        <Input name="q" type="search" defaultValue={q} placeholder={m.search} aria-label={m.search} className="sm:max-w-md" />
-      </form>
+      <SearchBox q={q.trim()} placeholder={m.search} keep={{}} clearHref="/admin/media" t={t.adminTable} className="sm:max-w-lg" />
 
       {rows.length === 0 ? (
-        <Card className="text-muted">{m.empty}</Card>
+        term ? (
+          <EmptyState title={t.adminTable.nothingFound} body={m.emptyFiltered} resetHref="/admin/media" resetLabel={t.adminTable.clearSearch} />
+        ) : (
+          <EmptyState title={m.empty} body={m.emptyBody} />
+        )
       ) : (
         <div className="lcd-panel overflow-x-auto rounded-lg border border-border">
           <table className="w-full min-w-[44rem] text-sm">

@@ -6,7 +6,7 @@ export default function NotFound() {
       <p className="text-5xl font-bold text-gradient">404</p>
       <p className="text-muted">Page not found · Сторінку не знайдено</p>
       <ButtonLink href="/" variant="secondary">
-        ←
+        ← Home · На головну
       </ButtonLink>
     </Card>
   );
