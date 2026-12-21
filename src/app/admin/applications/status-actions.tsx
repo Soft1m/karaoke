@@ -54,7 +54,7 @@ export function StatusActions({ id, name, t }: { id: string; name: string; t: Di
         </button>
       </div>
       {error && (
-        <p role="alert" className="max-w-56 whitespace-normal text-xs text-danger">
+        <p role="alert" className="max-w-56 whitespace-normal text-sm text-danger">
           {error}
         </p>
       )}

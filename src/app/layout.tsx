@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import { getDictionary } from "@/lib/i18n/server";
 import { getSiteTitle } from "@/lib/data/events";
 import { DesignSync } from "@/components/layout/design-sync";
 import { SiteHeader } from "@/components/layout/site-header";
+import { ADMIN_THEME_COOKIE, parseAdminTheme } from "@/lib/admin-theme";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -20,8 +21,10 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const { locale, t } = await getDictionary();
   const plain = (await headers()).get("x-plain-ui") === "1";
+  // Admin light/dark/auto; only takes effect with data-design="admin" (tokens.css), harmless on public pages.
+  const adminTheme = parseAdminTheme((await cookies()).get(ADMIN_THEME_COOKIE)?.value);
   return (
-    <html lang={locale} data-design={plain ? "admin" : "F"} className={`${GeistSans.variable} ${GeistMono.variable}`}>
+    <html lang={locale} data-design={plain ? "admin" : "F"} data-admin-theme={adminTheme} className={`${GeistSans.variable} ${GeistMono.variable}`}>
       <body className="min-h-dvh antialiased">
         <DesignSync />
         {/* WCAG 2.4.1: keyboard users can jump past the header; invisible until focused */}
@@ -33,7 +36,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         </a>
         <SiteHeader />
         <main id="main" tabIndex={-1} className="mx-auto w-full outline-none max-w-[var(--content-width)] px-4 py-8 sm:px-6 sm:py-10">{children}</main>
-        <footer className="site-footer mx-auto max-w-[var(--content-width)] px-4 pb-10 pt-6 text-sm text-muted sm:px-6">
+        <footer className="site-footer mx-auto max-w-[var(--content-width)] px-4 pb-10 pt-6 text-center text-sm text-balance text-muted sm:px-6">
           {t.footer.note}
         </footer>
       </body>

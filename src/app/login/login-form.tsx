@@ -113,7 +113,7 @@ export function LoginForm({ t, next }: { t: Dictionary["login"]; next: string })
         <Button type="submit" size="lg" className="w-full" disabled={busy}>
           {busy ? t.sending : t.sendCode}
         </Button>
-        <p className="text-xs text-muted">{t.privacyNote}</p>
+        <p className="text-sm text-muted">{t.privacyNote}</p>
       </form>
     );
   }

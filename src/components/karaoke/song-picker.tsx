@@ -91,7 +91,7 @@ export function SongPicker({
               <p className="text-sm text-warning">{t.singerNoMatch}</p>
             ) : (
               <>
-                <p className="text-xs text-muted">{t.singerHint.replace("{len}", mmss(versions.lyrics.durationSec * 1000))}</p>
+                <p className="text-sm text-muted">{t.singerHint.replace("{len}", mmss(versions.lyrics.durationSec * 1000))}</p>
                 <VideoChoices
                   label={t.singerTitle}
                   videos={versions.originals}
@@ -121,7 +121,7 @@ export function SongPicker({
               <p className="text-sm text-muted">{t.noKaraoke}</p>
             ) : (
               <>
-                <p className="text-xs text-muted">{t.minusHint}</p>
+                <p className="text-sm text-muted">{t.minusHint}</p>
                 <VideoChoices
                   label={t.minusTitle}
                   videos={versions.karaoke}
@@ -221,7 +221,7 @@ export function VideoChoices({
               )}
               <div className="min-w-0 flex-1">
                 <p className="line-clamp-2 text-sm">{v.title}</p>
-                <p className="flex items-center gap-1.5 text-xs text-muted">
+                <p className="flex items-center gap-1.5 text-sm text-muted">
                   <span className="truncate">{v.channel}</span>· <span className="font-mono">{mmss(v.durationMs)}</span>
                   {badge?.(v)}
                 </p>

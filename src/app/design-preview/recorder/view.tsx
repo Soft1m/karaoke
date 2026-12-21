@@ -11,13 +11,13 @@ export function RecorderPreview({ t }: { t: Dictionary["live"] }) {
   const [cleanup, setCleanup] = useState(true);
   const [db, setDb] = useState(-48);
   return (
-    <section className="recorder space-y-3 rounded-lg border border-danger/60 bg-danger/5 p-3 text-sm">
+    <section className="recorder golive space-y-3 rounded-lg border border-danger/60 bg-danger/5 p-4 text-sm sm:p-5">
       <style>{`.rec-meter:first-child{--level:.58!important}.rec-meter:nth-child(2){--level:.36!important}`}</style>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="flex items-center gap-1.5 font-semibold text-danger">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="flex items-center gap-2 text-base font-semibold text-danger">
           <LiveDot /> {t.onAir}
         </span>
-        <Button size="sm" variant="secondary" className="ml-auto">
+        <Button variant="secondary" className="ml-auto">
           {t.stop}
         </Button>
       </div>
@@ -32,12 +32,12 @@ export function RecorderPreview({ t }: { t: Dictionary["live"] }) {
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" className="size-4 accent-[var(--color-accent)]" checked={gate} onChange={(e) => setGate(e.target.checked)} />
             {t.noiseGate}
-            <span className={cn("ml-1 rounded px-1.5 text-xs", "bg-success/15 text-success")}>{t.gateOpen}</span>
+            <span className={cn("ml-1 rounded px-1.5 text-sm", "bg-success/15 text-success")}>{t.gateOpen}</span>
           </label>
           <Slider label={t.gateThreshold} value={db} min={-70} max={-20} step={1} suffix=" dB" onChange={setDb} />
-          <p className="text-xs text-muted">{t.gateHint}</p>
+          <p className="text-sm text-muted">{t.gateHint}</p>
         </div>
-        <p className="text-xs text-muted sm:col-span-2">{t.hostMixes}</p>
+        <p className="text-sm text-muted sm:col-span-2">{t.hostMixes}</p>
       </div>
     </section>
   );

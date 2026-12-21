@@ -115,7 +115,7 @@ export function VuMeter({ label, icon, low, high }: { label: string; icon: "micS
 export function LevelBar({ label }: { label: string }) {
   return (
     <div>
-      <p className="mb-1 text-xs text-muted">{label}</p>
+      <p className="mb-1 text-sm text-muted">{label}</p>
       <div className="meter-track h-2 overflow-hidden rounded-full bg-border">
         <div className="meter-fill h-full bg-success" style={{ width: "calc(var(--level, 0) * 100%)" }} />
       </div>

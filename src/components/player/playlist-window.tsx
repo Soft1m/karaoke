@@ -138,14 +138,16 @@ export function PlaylistWindow({
       </div>
 
       <footer className="pl-strip">
-        <nav className="flex flex-wrap gap-2" aria-label={title}>
-          {links.map((l) => (
-            <Link key={l.href} href={l.href} className="hw-btn">
-              {l.label}
-            </Link>
-          ))}
-        </nav>
-        <span className="lcd-readout tabular-nums">
+        {links.length > 0 && (
+          <nav className="flex flex-wrap gap-2" aria-label={title}>
+            {links.map((l) => (
+              <Link key={l.href} href={l.href} className="hw-btn">
+                {l.label}
+              </Link>
+            ))}
+          </nav>
+        )}
+        <span className="lcd-readout ml-auto tabular-nums">
           {format(t.player.total, { n: items.length })}
         </span>
       </footer>

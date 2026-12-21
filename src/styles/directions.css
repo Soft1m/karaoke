@@ -2593,8 +2593,8 @@
   box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.4);
 }
 
-/* admin · flat light keys */
-:root[data-design="admin"] .site-header { background: rgb(255 255 255 / 0.92); }
+/* admin · flat keys (light and dark: colours come from the admin tokens in tokens.css) */
+:root[data-design="admin"] .site-header { background: var(--admin-header-bg); }
 :root[data-design="admin"] .hdr-key {
   min-height: 2.5rem;
   padding-inline: 0.875rem;
@@ -2603,40 +2603,42 @@
   background: var(--color-surface);
   color: var(--color-text);
   font-weight: 500;
-  box-shadow: 0 1px 2px rgb(16 24 40 / 0.06);
+  box-shadow: 0 1px 2px var(--admin-shadow);
   transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s;
 }
-:root[data-design="admin"] .site-header .hdr-key { background: var(--color-bg); border-color: #c3c9d3; }
+:root[data-design="admin"] .site-header .hdr-key { background: var(--color-bg); border-color: var(--admin-key-border); }
 :root[data-design="admin"] .hdr-key:hover { background: var(--color-surface-2); border-color: var(--color-border-strong); }
-:root[data-design="admin"] .hdr-key:active { background: #e1e4ea; box-shadow: inset 0 1px 2px rgb(16 24 40 / 0.14); }
+:root[data-design="admin"] .hdr-key:active { background: var(--admin-key-pressed); box-shadow: inset 0 1px 2px var(--admin-shadow-press); }
 :root[data-design="admin"] .hdr-key[aria-current="page"],
 :root[data-design="admin"] .mobile-menu a[aria-current="page"] {
   border-color: var(--color-accent);
-  background: #e8f1fb;
-  color: var(--color-accent);       /* 5.9:1 on the tint */
+  background: var(--admin-tint);
+  color: var(--color-accent);       /* 5.8:1 light, 6.9:1 dark on the tint */
   font-weight: 600;
   box-shadow: inset 0 -2px 0 var(--color-accent);
 }
 :root[data-design="admin"] .site-header .hw-segment,
 :root[data-design="admin"] .site-header .hw-icon-btn {
   background: var(--color-bg);
-  border-color: #c3c9d3;
-  box-shadow: 0 1px 2px rgb(16 24 40 / 0.06);
+  border-color: var(--admin-key-border);
+  box-shadow: 0 1px 2px var(--admin-shadow);
 }
+:root[data-design="admin"] .site-header .hw-segment button { color: var(--color-text-muted); }
+:root[data-design="admin"] .site-header .hw-icon-btn { color: var(--color-text); }
 :root[data-design="admin"] .site-header .hw-icon-btn:hover { background: var(--color-surface-2); border-color: var(--color-border-strong); }
-:root[data-design="admin"] .site-header .hw-icon-btn[aria-expanded="true"] { background: #e1e4ea; box-shadow: inset 0 1px 2px rgb(16 24 40 / 0.14); }
+:root[data-design="admin"] .site-header .hw-icon-btn[aria-expanded="true"] { background: var(--admin-key-pressed); box-shadow: inset 0 1px 2px var(--admin-shadow-press); }
 :root[data-design="admin"] .site-header .hw-segment button[aria-pressed="true"] {
-  background: #e8f1fb;
+  background: var(--admin-tint);
   color: var(--color-accent);
   font-weight: 700;
   box-shadow: inset 0 0 0 1px var(--color-accent);
 }
 :root[data-design="admin"] .site-header .hw-segment button[aria-pressed="false"]:hover { background: var(--color-surface-2); color: var(--color-text); }
-:root[data-design="admin"] .mobile-menu { background: rgb(255 255 255 / 0.97); }
+:root[data-design="admin"] .mobile-menu { background: var(--admin-header-bg); }
 :root[data-design="admin"] .mobile-menu a,
 :root[data-design="admin"] .mobile-menu button {
   margin-top: 0.375rem;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--admin-key-border);
   background: var(--color-bg);
   color: var(--color-text);
   font-weight: 500;
@@ -2644,6 +2646,38 @@
 :root[data-design="admin"] .mobile-menu a[aria-current="page"] { box-shadow: inset 4px 0 0 var(--color-accent); }
 :root[data-design="admin"] .mobile-menu a:hover,
 :root[data-design="admin"] .mobile-menu button:hover { background: var(--color-surface-2); }
+
+/* admin · theme switch (Light / Dark / Auto) in the admin tab row */
+.theme-switch {
+  display: inline-flex;
+  flex: none;
+  padding: 0.1875rem;
+  border: 1px solid var(--admin-key-border, var(--color-border-strong));
+  border-radius: calc(var(--radius-button) + 0.1875rem);
+  background: var(--color-bg);
+}
+.theme-switch button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.25rem;
+  padding: 0 0.75rem;
+  border-radius: var(--radius-button);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.theme-switch button:hover { background: var(--color-surface-2); color: var(--color-text); }
+.theme-switch button[aria-pressed="true"] {
+  background: var(--admin-tint, var(--color-surface-2));
+  color: var(--color-accent);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+@media (max-width: 639px) {
+  .theme-switch button { min-height: 44px; min-width: 44px; justify-content: center; }
+}
 
 /* Tight desktop rows (1024–1279px, an admin sees 6 links + profile + log out): compact keys, the profile key shows
    only the avatar (the name stays as its accessible name), and the decorative grip gives its room up first. */
@@ -2665,3 +2699,153 @@
   :root:is([data-design^="E"], [data-design="F"]) .site-header .titlebar-grip { display: none; }
   :root .site-header .brand-name { font-size: 0.875rem; }
 }
+
+/* ───────────────────────────────────────────────────────────── UI pass 2 (Dec 2026) · readability and fit
+   1 · Hero LCD: the big line and the "Up next" readout wrap (balanced) and step down in size for long strings
+       (data-len s/m/l, set in player-hero.tsx) instead of being clipped at the LCD edge.
+   2 · Playlist: 16px rows, 14px status labels, numbers in a fixed right-aligned column; notes line up with titles.
+   3 · Karaoke settings drawer + Go live panel: readable 14px helper text attached to its action. */
+
+/* 1 · Hero LCD */
+[data-design="F"] .player .lcd-big {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+  line-height: 0.95;
+}
+[data-design="F"] .player .lcd-big[data-len="m"] { font-size: clamp(2.25rem, 9.5cqi, 5.5rem); }
+[data-design="F"] .player .lcd-big[data-len="l"] { font-size: clamp(1.875rem, 8cqi, 4.25rem); line-height: 1; }
+[data-design="F"] .player .readout-value[data-len] {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  font-size: 2.25rem;
+}
+[data-design="F"] .player .readout-value[data-len="m"] { font-size: 1.75rem; line-height: 1.05; }
+[data-design="F"] .player .readout-value[data-len="l"] { font-size: 1.375rem; line-height: 1.1; }
+@media (max-width: 767px) {
+  [data-design="F"] .player .lcd-big { font-size: clamp(2.25rem, 13cqi, 4rem); }
+  [data-design="F"] .player .lcd-big[data-len="m"] { font-size: clamp(1.875rem, 10cqi, 3.25rem); }
+  [data-design="F"] .player .lcd-big[data-len="l"] { font-size: clamp(1.625rem, 8cqi, 2.75rem); }
+  [data-design="F"] .player .readout-value[data-len] { font-size: 1.75rem; }
+  [data-design="F"] .player .readout-value[data-len="m"] { font-size: 1.5rem; }
+  [data-design="F"] .player .readout-value[data-len="l"] { font-size: 1.25rem; }
+}
+/* the song line wraps too when motion is reduced (see marquee.tsx) */
+[data-design="F"] .lcd-line.whitespace-normal { text-wrap: balance; }
+
+/* 2 · Playlist */
+[data-design="F"] .pl-line {
+  grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+  align-items: baseline;                /* number and status sit on the first line of a wrapped title */
+  align-content: center;
+  gap: 0.625rem;
+  min-height: 2.75rem;
+  padding: 0.375rem 0.875rem;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+[data-design="F"] .pl-num { font-size: 0.9375rem; }
+[data-design="F"] .pl-title { white-space: normal; overflow-wrap: anywhere; }
+[data-design="F"] .pl-meta { font-size: 0.875rem; font-weight: 600; }
+[data-design="F"] .pl-row.is-current .pl-line { min-height: 3.25rem; font-size: 1.0625rem; }
+[data-design="F"] .pl-onair { gap: 0.4375rem; padding: 0.1875rem 0.625rem; font-size: 0.8125rem; }
+[data-design="F"] .pl-divider { padding: 0.625rem 0.875rem 0.375rem 3.75rem; font-size: 0.875rem; letter-spacing: 0.02em; }
+[data-design="F"] .pl-note { padding: 0 0.875rem 0.625rem 3.75rem; font-size: 0.9375rem; }
+[data-design="F"] .pl-note--guest { margin: 0.25rem 0.875rem 0.625rem 3.75rem; padding: 0.625rem 0.875rem; font-size: 0.9375rem; }
+[data-design="F"] .pl-empty { padding: 0.625rem 0.875rem 0.375rem 3.75rem; color: var(--pl-text); font-size: 1rem; }
+[data-design="F"] .pl-empty:only-child { padding: 1rem; }
+[data-design="F"] .pl-sub { padding: 0 0.875rem 0.875rem 3.75rem; }
+[data-design="F"] .pl-strip .hw-btn { font-size: 0.875rem; }
+@media (max-width: 639px) {
+  [data-design="F"] .pl-line { grid-template-columns: 1.75rem minmax(0, 1fr) auto; gap: 0.5rem; min-height: 3.25rem; padding: 0.5rem 0.75rem; font-size: 1rem; }
+  [data-design="F"] .pl-name,
+  [data-design="F"] .pl-song { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+  [data-design="F"] .pl-song { font-size: 0.9375rem; }
+  [data-design="F"] .pl-row.is-current .pl-line { font-size: 1rem; }
+  [data-design="F"] .pl-meta { font-size: 0.8125rem; }
+  [data-design="F"] .pl-divider { padding-left: 3rem; }
+  [data-design="F"] .pl-note { padding-left: 3rem; }
+  [data-design="F"] .pl-empty { padding-left: 3rem; }
+  [data-design="F"] .pl-empty:only-child { padding: 1rem 0.75rem; }
+  [data-design="F"] .pl-note--guest { margin-left: 0.75rem; }
+  [data-design="F"] .pl-sub { padding: 0 0.75rem 0.875rem; }
+}
+
+/* Phones: the event name in the header may take two lines instead of being cut to "Голос Лумобота 2…" */
+@media (max-width: 639px) {
+  .site-header .brand-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    line-height: 1.15;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* 3 · Karaoke settings drawer (all designs) */
+.drawer-title { font-size: 0.9375rem; font-weight: 700; }
+.drawer-tiles { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
+.drawer-tile { display: grid; align-content: start; gap: 0.5rem; min-width: 0; }
+.drawer-hint { color: var(--color-text-muted); font-size: 0.875rem; line-height: 1.45; }
+.drawer-link {
+  justify-self: start;
+  color: var(--color-accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.drawer-link:hover { text-decoration-thickness: 2px; }
+.drawer-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+.drawer-tip .icon { margin-top: 0.0625rem; }
+
+/* F: engraved section labels (like the event plates) and light inset tiles on the metal */
+[data-design="F"] .drawer-title {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  color: #3a3934;
+  font-family: var(--font-lcd);
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-shadow: var(--engrave);
+}
+[data-design="F"] .drawer-title::after {
+  content: "";
+  flex: 1;
+  height: 0.5625rem;
+  background: repeating-linear-gradient(180deg, rgb(0 0 0 / 0.32) 0 1px, rgb(255 255 255 / 0.85) 1px 2px, transparent 2px 3px);
+}
+[data-design="F"] .drawer-tile {
+  padding: 0.75rem;
+  border: 1px solid rgb(0 0 0 / 0.2);
+  border-radius: 0.625rem;
+  background: rgb(255 255 255 / 0.28);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7), 0 1px 0 rgb(255 255 255 / 0.4);
+}
+[data-design="F"] .drawer-hint,
+[data-design="F"] .drawer-tip { color: #3f3e39; }          /* ≥ 6:1 on the metal */
+[data-design="F"] .drawer-link { color: #08544b; }
+[data-design="F"] .drawer-tip { border-top-color: rgb(0 0 0 / 0.18); box-shadow: 0 -1px 0 rgb(255 255 255 / 0.55); }
+[data-design="F"] .drawer .offset-readout { flex: 1; max-width: 8rem; }
+
+/* 3 · Go live panel */
+[data-design="F"] .golive .golive-hint { color: #3f3e39; }
+[data-design="F"] .golive .golive-error { border-color: rgb(161 43 34 / 0.45); background: rgb(255 255 255 / 0.35); color: #8f2a1f; }
+[data-design="F"] .golive .golive-help ol { color: #3f3e39; }

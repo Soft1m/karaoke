@@ -505,7 +505,7 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
                   </span>
                 </>
               )}
-              {live.length > 1 && <span className="text-xs text-warning">{t.multipleLive.replace("{n}", String(live.length))}</span>}
+              {live.length > 1 && <span className="text-sm text-warning">{t.multipleLive.replace("{n}", String(live.length))}</span>}
             </div>
           ) : (
             <Card className="text-center text-muted">{t.waiting}</Card>
@@ -534,7 +534,7 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
                 </button>
               ))}
             </div>
-            {autoScreen && <span className="text-xs text-muted">{t.autoScreenNote}</span>}
+            {autoScreen && <span className="text-sm text-muted">{t.autoScreenNote}</span>}
           </div>
 
           {stageVisual(false)}

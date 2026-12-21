@@ -13,8 +13,8 @@ export default async function KaraokePreview() {
     <div className="space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs uppercase tracking-[0.25em] text-accent">{fakeEvent.name}</p>
-          <h1 className="truncate text-2xl font-bold sm:text-3xl">
+          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-accent">{fakeEvent.name}</p>
+          <h1 className="text-balance break-words text-2xl font-bold sm:text-3xl">
             {p.song_title} <span className="font-normal text-muted">— {p.artist}</span>
           </h1>
           <p className="text-sm text-muted">{p.owner_display_name}</p>

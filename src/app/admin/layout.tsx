@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { requireAdmin } from "@/lib/data/session";
 import { getDictionary } from "@/lib/i18n/server";
 import { format } from "@/lib/i18n/config";
 import { createClient } from "@/lib/supabase/server";
 import { getAdminCurrentEvent } from "@/lib/data/admin";
 import { getSiteTitle } from "@/lib/data/events";
+import { ADMIN_THEME_COOKIE, adminThemeLabels, parseAdminTheme } from "@/lib/admin-theme";
 import { AdminNav } from "./admin-nav";
 
 // Every /admin route is server-gated here; RLS enforces the same rule in the database.
@@ -30,10 +32,13 @@ async function countPending(): Promise<number> {
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   await requireAdmin();
-  const [{ t }, pending] = await Promise.all([getDictionary(), countPending()]);
+  const [{ t }, pending, jar] = await Promise.all([getDictionary(), countPending(), cookies()]);
+  const theme = parseAdminTheme(jar.get(ADMIN_THEME_COOKIE)?.value);
   return (
     <div className="space-y-6">
       <AdminNav
+        theme={theme}
+        themeLabels={adminThemeLabels(t.adminNav)}
         links={[
           { href: "/admin", label: t.adminNav.dashboard },
           { href: "/admin/event", label: t.adminNav.event },

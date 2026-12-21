@@ -35,6 +35,13 @@
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
+/* The smallest step of the type scale is 13px (Tailwind's default is 12px): used only for metadata such as badges,
+   table headings and timings. Explanatory text uses text-sm (14px) or larger. */
+@theme {
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.125rem;
+}
+
 html {
   color-scheme: dark;
 }

@@ -32,6 +32,10 @@ export function PlayerHero({
       )
     : null;
   const p = g.performing;
+  // The big LCD line wraps instead of clipping; long strings (a long name, the "nobody on stage" message)
+  // also get a smaller size so they stay within two lines.
+  const big = p ? p.owner_display_name : event ? t.queue.nobodyOnStage : t.home.heroTitle;
+  const nextName = g.next ? g.next.owner_display_name : "—";
   const inQueue =
     !!currentUserId && items.some((i) => i.owner_user_id === currentUserId || i.participants.some((x) => x.user_id === currentUserId));
 
@@ -73,14 +77,18 @@ export function PlayerHero({
               </span>
             )}
           </div>
-          <p className="lcd-big">{p ? p.owner_display_name : event ? t.queue.nobodyOnStage : t.home.heroTitle}</p>
+          <p className="lcd-big" data-len={lenClass(big, 12, 20)}>
+            {big}
+          </p>
           {p && <Marquee className="lcd-line">{`${p.song_title} — ${p.artist}`}</Marquee>}
         </div>
 
         <div className="player-side">
           <div className="readout">
             <span className="readout-key">{t.queue.upNext}</span>
-            <span className="readout-value">{g.next ? g.next.owner_display_name : "—"}</span>
+            <span className="readout-value" data-len={lenClass(nextName, 7, 11)}>
+              {nextName}
+            </span>
           </div>
           <div className="readout">
             <span className="readout-key">{t.queue.waiting}</span>
@@ -121,6 +129,12 @@ export function PlayerHero({
     <EventInfo t={t} description={event?.description ?? t.home.heroBody} hasEvent={!!event} registrationOpen={registrationOpen} loggedIn={loggedIn} inQueue={inQueue} />
     </>
   );
+}
+
+/** Size class for LCD text that must fit without clipping: s (short), m, l (long). */
+function lenClass(text: string, short: number, medium: number): "s" | "m" | "l" {
+  const n = [...text].length;
+  return n <= short ? "s" : n <= medium ? "m" : "l";
 }
 
 /**

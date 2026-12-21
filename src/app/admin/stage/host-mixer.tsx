@@ -32,7 +32,7 @@ export function HostMixer({
     <Card className="mixer space-y-3">
       <div className="mixer-head">
         <h3 className="font-semibold">{t.hostMixTitle}</h3>
-        <p className="text-xs text-muted">{t.hostMixHint}</p>
+        <p className="text-sm text-muted">{t.hostMixHint}</p>
       </div>
 
       <div className="mixer-deck grid gap-3 sm:grid-cols-2">
@@ -68,7 +68,7 @@ export function HostMixer({
         </div>
       </div>
 
-      <p className="text-xs text-muted">{t.hostSyncHint}</p>
+      <p className="text-sm text-muted">{t.hostSyncHint}</p>
       {latencyMs != null && latencyMs !== settings.syncMs && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="text-muted">{t.latencyHint.replace("{ms}", String(latencyMs))}</span>

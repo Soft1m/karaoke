@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { Badge, Button, Icon, Input, cn } from "@/components/ui";
+import { Badge, Button, ButtonLink, Icon, Input, cn } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { format } from "@/lib/i18n/config";
 import {
@@ -29,6 +29,9 @@ import { LyricsView } from "./lyrics-view";
 import { LinesEditor } from "./lines-editor";
 import { SongPicker } from "./song-picker";
 import { GoLive } from "@/components/live/go-live";
+
+/** Keys in the settings tiles: full tile width; a long label wraps instead of overflowing the key. */
+const tileKey = "h-auto min-h-11 w-full whitespace-normal py-2 text-center leading-tight";
 
 const OFFSET_LIMIT = 300_000;
 const mmss = (ms: number) => formatTime(ms).slice(0, 5);
@@ -367,24 +370,33 @@ export function KaraokeStage(props: Props) {
         t={t.live}
       />
 
-      {/* ── Settings drawer ──────────────────────────────────────────── */}
+      {/* ── Settings drawer ──────────────────────────────────────────────
+          Timing on the left (when there are timed lyrics), the song/lyrics/track actions as a responsive
+          grid of tiles on the right: each action keeps its explanation right under it. */}
       {panel === "settings" && (
-        <div className="drawer grid gap-3 rounded-lg border border-accent/40 bg-surface p-3 text-sm md:grid-cols-2">
+        <div
+          className={cn(
+            "drawer grid gap-5 rounded-lg border border-accent/40 bg-surface p-4 text-sm sm:p-5",
+            lines && timed && showOurLyrics && "lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start",
+          )}
+        >
           {lines && timed && showOurLyrics && (
-            <section className="space-y-2">
-              <h3 className="font-semibold">{s.timing}</h3>
-              <Button size="sm" className="h-auto w-full whitespace-normal py-2 text-left" onClick={syncNow}>
+            <section className="drawer-section max-w-xl space-y-3 lg:max-w-none" aria-labelledby="drawer-timing">
+              <h3 id="drawer-timing" className="drawer-title">
+                {s.timing}
+              </h3>
+              <Button size="sm" className="h-auto min-h-11 w-full justify-start whitespace-normal py-2 text-left" onClick={syncNow}>
                 <Icon name="target" />
                 {k.syncNow}: «{lines[syncIdx]?.text ?? ""}»
               </Button>
-              <p className="text-xs text-muted">{k.syncHint}</p>
+              <p className="drawer-hint">{k.syncHint}</p>
               <div className="flex items-center justify-between gap-1">
                 {[-1000, -250].map((d) => (
                   <Button key={d} size="sm" variant="secondary" onClick={() => applyTiming(offsetRef.current + d)}>
                     {d === -1000 ? "−1 s" : "−¼"}
                   </Button>
                 ))}
-                <span className="offset-readout min-w-16 text-center font-mono">
+                <span className="offset-readout min-w-16 justify-center text-center font-mono">
                   {offsetMs > 0 ? "+" : ""}
                   {(offsetMs / 1000).toFixed(2)} s
                 </span>
@@ -394,21 +406,21 @@ export function KaraokeStage(props: Props) {
                   </Button>
                 ))}
               </div>
-              <div className="flex items-center justify-between text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                 <span>
                   {k.tempo}: <span className="font-mono">{(rate * 100).toFixed(1)}%</span>
                 </span>
                 {(rate !== 1 || offsetMs !== 0) && (
-                  <button
-                    type="button"
-                    className="text-muted hover:text-text"
+                  <Button
+                    size="sm"
+                    variant="ghost"
                     onClick={() => {
                       setAnchors([]);
                       applyTiming(0, 1);
                     }}
                   >
                     {k.tempoReset}
-                  </button>
+                  </Button>
                 )}
               </div>
               <Button size="sm" variant="secondary" className="w-full" onClick={startEditing}>
@@ -417,23 +429,46 @@ export function KaraokeStage(props: Props) {
               </Button>
             </section>
           )}
-          <section className="space-y-2">
-            <Button size="sm" variant="secondary" className="w-full" onClick={() => setPanel("song")}>
-              <Icon name="search" />
-              {s.changeSong}
-            </Button>
-            {lines && (
-              <Button size="sm" variant="ghost" className="w-full" onClick={() => setPanel("lyrics")}>
-                {k.wrongLyrics}
-              </Button>
-            )}
-            <Link href={`/karaoke/${performanceId}/lyrics`} className="block text-center text-xs text-muted hover:text-text">
-              {s.pasteOwn}
-            </Link>
-            {sourceTitle && <p className="text-center text-xs text-muted">{format(k.lyricsFound, { title: sourceTitle })}</p>}
-            <TrackLinkForm performanceId={performanceId} current={props.trackUrl} t={t} onDone={() => router.refresh()} />
-            <p className="text-xs text-muted">{k.discordTip}</p>
+          <section className="drawer-section space-y-3" aria-labelledby="drawer-song">
+            <h3 id="drawer-song" className="drawer-title">
+              {s.songTools}
+            </h3>
+            <div className="drawer-tiles grid gap-3">
+              <div className="drawer-tile">
+                <Button variant="secondary" className={tileKey} onClick={() => setPanel("song")}>
+                  <Icon name="search" />
+                  {s.changeSong}
+                </Button>
+                <p className="drawer-hint">{s.changeSongHint}</p>
+              </div>
+              <div className="drawer-tile">
+                {lines ? (
+                  <Button variant="secondary" className={tileKey} onClick={() => setPanel("lyrics")}>
+                    <Icon name="note" />
+                    {k.wrongLyrics}
+                  </Button>
+                ) : (
+                  <ButtonLink href={`/karaoke/${performanceId}/lyrics`} variant="secondary" className={tileKey}>
+                    <Icon name="edit" />
+                    {s.pasteOwn}
+                  </ButtonLink>
+                )}
+                <p className="drawer-hint">
+                  {lines ? (sourceTitle ? format(k.lyricsFound, { title: sourceTitle }) : s.lyricsHint) : k.lyricsNotFound}
+                </p>
+                {lines && (
+                  <Link href={`/karaoke/${performanceId}/lyrics`} className="drawer-link">
+                    {s.pasteOwn}
+                  </Link>
+                )}
+              </div>
+              <TrackLinkForm performanceId={performanceId} current={props.trackUrl} t={t} onDone={() => router.refresh()} />
+            </div>
           </section>
+          <p className="drawer-tip lg:col-span-full">
+            <Icon name="headphones" size={18} />
+            <span>{k.discordTip}</span>
+          </p>
         </div>
       )}
 
@@ -494,13 +529,14 @@ export function KaraokeStage(props: Props) {
         {showOurLyrics && (
           <div
             className={cn(
-              "order-2 min-h-[60vh] overflow-hidden rounded-lg border border-accent/30 lg:order-1 lg:min-h-[72vh]",
+              "order-2 overflow-hidden rounded-lg border border-accent/30 lg:order-1",
+              (lines || editing) && "min-h-[60vh] lg:min-h-[72vh]",
               !editing && lines && timed ? "stage-surface bg-stage bg-[image:var(--stage-backdrop)] text-stage-text" : "bg-surface/60",
             )}
           >
             {editing ? (
               <div className="flex h-[60vh] flex-col gap-2 p-3 lg:h-[72vh]">
-                <p className="text-xs text-muted">{s.editing}</p>
+                <p className="text-sm text-muted">{s.editing}</p>
                 <LinesEditor lines={editing} onChange={setEditing} getNow={() => clock.getMs()} t={t.lyricsEditor} className="flex-1" />
                 <div className="flex flex-wrap items-center gap-2">
                   <Button onClick={saveEditing} disabled={savingEdit}>
@@ -528,7 +564,20 @@ export function KaraokeStage(props: Props) {
                 ))}
               </div>
             ) : (
-              <div className="flex h-[60vh] items-center justify-center p-6 text-center text-muted lg:h-[72vh]">{k.lyricsNotFound}</div>
+              // No lyrics: a compact empty state with the two ways forward, not a tall empty screen.
+              <div className="lyrics-empty flex h-full min-h-56 flex-col items-center justify-center gap-4 p-6 text-center">
+                <p className="text-base text-muted">{k.lyricsNotFound}</p>
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Button variant="secondary" onClick={() => setPanel("lyrics")}>
+                    <Icon name="search" />
+                    {k.chooseLyrics}
+                  </Button>
+                  <ButtonLink href={`/karaoke/${performanceId}/lyrics`} variant="secondary">
+                    <Icon name="edit" />
+                    {s.pasteOwn}
+                  </ButtonLink>
+                </div>
+              </div>
             )}
           </div>
         )}
@@ -544,7 +593,7 @@ export function KaraokeStage(props: Props) {
           )}
           {embedBlocked && <p className="rounded-lg border border-warning/50 bg-warning/5 p-3 text-sm">{k.embedBlocked}</p>}
           {mode === "singer" && <Badge tone="success">{s.modeSingerHint}</Badge>}
-          {mode === "minus" && showOurLyrics && lines && timed && <p className="text-xs text-warning">{s.minusDrift}</p>}
+          {mode === "minus" && showOurLyrics && lines && timed && <p className="text-sm text-warning">{s.minusDrift}</p>}
         </div>
       </div>
     </div>
@@ -559,13 +608,17 @@ function TrackLinkForm({ performanceId, current, t, onDone }: { performanceId: s
   const [pending, start] = useTransition();
   if (!open)
     return (
-      <button type="button" className="block w-full text-center text-xs text-muted hover:text-text" onClick={() => setOpen(true)}>
-        {t.karaoke.changeTrack}
-      </button>
+      <div className="drawer-tile">
+        <Button variant="secondary" className={tileKey} aria-expanded={false} onClick={() => setOpen(true)}>
+          <Icon name="playSolid" />
+          {t.karaoke.changeTrack}
+        </Button>
+        <p className="drawer-hint">{t.karaoke.changeTrackHint}</p>
+      </div>
     );
   return (
     <form
-      className="space-y-2"
+      className="drawer-tile col-span-full space-y-3"
       onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
@@ -577,17 +630,35 @@ function TrackLinkForm({ performanceId, current, t, onDone }: { performanceId: s
         });
       }}
     >
-      <p className="text-xs text-muted">{t.karaoke.changeTrackHint}</p>
-      <Input type="url" value={url} onChange={(e) => setUrl(e.target.value)} aria-label={t.karaoke.changeTrack} className="h-9 text-sm" />
-      <label className="flex items-center gap-2 text-xs">
+      <label htmlFor={`track-url-${performanceId}`} className="block font-semibold">
+        {t.karaoke.changeTrack}
+      </label>
+      <p id={`track-url-hint-${performanceId}`} className="drawer-hint">
+        {t.karaoke.changeTrackHint}
+      </p>
+      <Input
+        id={`track-url-${performanceId}`}
+        type="url"
+        value={url}
+        onChange={(e) => setUrl(e.target.value)}
+        aria-describedby={`track-url-hint-${performanceId}`}
+        aria-invalid={error ? true : undefined}
+        className="text-base"
+      />
+      <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={hasLyrics} onChange={(e) => setHasLyrics(e.target.checked)} className="accent-[var(--color-accent)]" />
         {t.karaoke.videoHasLyrics}
       </label>
-      <Button size="sm" type="submit" disabled={pending}>
-        {t.karaoke.save}
-      </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" type="submit" disabled={pending}>
+          {t.karaoke.save}
+        </Button>
+        <Button size="sm" variant="ghost" type="button" onClick={() => setOpen(false)}>
+          {t.stage.cancel}
+        </Button>
+      </div>
       {error && (
-        <p role="alert" className="text-xs text-danger">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}
@@ -659,7 +730,7 @@ function LyricsPicker({
               <li key={c.id} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-surface-2">
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{c.title}</p>
-                  <p className="truncate text-xs text-muted">
+                  <p className="truncate text-sm text-muted">
                     {c.artist}
                     {c.album ? ` · ${c.album}` : ""}
                   </p>

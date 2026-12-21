@@ -280,36 +280,40 @@ export function GoLive({
   }, []);
 
   return (
-    <section className={cn("recorder space-y-3 rounded-lg border p-3 text-sm", status === "live" ? "border-danger/60 bg-danger/5" : "border-border bg-surface")}>
-      <div className="flex flex-wrap items-center gap-2">
-        {status === "live" ? (
-          <>
-            <span className="flex items-center gap-1.5 font-semibold text-danger">
-              <span aria-hidden className="size-2 animate-pulse rounded-full bg-danger motion-reduce:animate-none" /> {t.onAir}
-            </span>
-            <Button size="sm" variant="secondary" className="ml-auto" onClick={() => void stop()}>
-              {t.stop}
-            </Button>
-          </>
-        ) : (
-          <>
-            <Button size="sm" onClick={() => void start()} disabled={status === "starting"}>
-              <Icon name="mic" />
-              {status === "starting" ? t.starting : t.goLive}
-            </Button>
-            <span className="text-xs text-muted">{t.hint}</span>
-          </>
-        )}
-      </div>
+    <section
+      className={cn(
+        "recorder golive space-y-3 rounded-lg border p-4 text-sm sm:p-5",
+        status === "live" ? "border-danger/60 bg-danger/5" : "border-border bg-surface",
+      )}
+    >
+      {status === "live" ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="flex items-center gap-2 text-base font-semibold text-danger">
+            <span aria-hidden className="size-2.5 animate-pulse rounded-full bg-danger motion-reduce:animate-none" /> {t.onAir}
+          </span>
+          <Button variant="secondary" className="ml-auto" onClick={() => void stop()}>
+            {t.stop}
+          </Button>
+        </div>
+      ) : (
+        // The key and its one-line description side by side; on phones the description goes under the key.
+        <div className="golive-head grid items-center gap-x-4 gap-y-2 sm:grid-cols-[auto_minmax(0,1fr)]">
+          <Button onClick={() => void start()} disabled={status === "starting"} className="max-sm:w-full">
+            <Icon name="mic" />
+            {status === "starting" ? t.starting : t.goLive}
+          </Button>
+          <p className="golive-hint text-sm text-muted">{t.hint}</p>
+        </div>
+      )}
       {error && (
-        <p role="alert" className="text-xs text-danger">
+        <p role="alert" className="golive-error rounded-md border border-danger/40 bg-danger/5 px-3 py-2 text-sm font-medium text-danger">
           {error}
         </p>
       )}
       {status !== "live" && (
-        <details className="golive-help text-xs">
+        <details className="golive-help text-sm">
           <summary className="cursor-pointer font-semibold text-muted hover:text-text">{t.howTo}</summary>
-          <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-muted">
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted">
             <li>{t.step1}</li>
             <li>{t.step2}</li>
             <li>{t.step3}</li>
@@ -329,7 +333,7 @@ export function GoLive({
               <input type="checkbox" className="size-4 accent-[var(--color-accent)]" checked={mic.gate} onChange={(e) => updateMic({ gate: e.target.checked })} />
               {t.noiseGate}
               {mic.gate && (
-                <span className={cn("ml-1 rounded px-1.5 text-xs", gateOpen ? "bg-success/15 text-success" : "bg-border text-muted")}>
+                <span className={cn("ml-1 rounded px-1.5 text-sm", gateOpen ? "bg-success/15 text-success" : "bg-border text-muted")}>
                   {gateOpen ? t.gateOpen : t.gateClosed}
                 </span>
               )}
@@ -337,9 +341,9 @@ export function GoLive({
             {mic.gate && (
               <Slider label={t.gateThreshold} value={mic.gateDb} min={-70} max={-20} step={1} suffix=" dB" onChange={(v) => updateMic({ gateDb: v })} />
             )}
-            <p className="text-xs text-muted">{t.gateHint}</p>
+            <p className="text-sm text-muted">{t.gateHint}</p>
           </div>
-          <p className="text-xs text-muted sm:col-span-2">{t.hostMixes}</p>
+          <p className="text-sm text-muted sm:col-span-2">{t.hostMixes}</p>
         </div>
       )}
     </section>
@@ -399,7 +403,7 @@ export function Slider({
 }) {
   return (
     <label className="block">
-      <span className="mb-1 flex justify-between text-xs text-muted">
+      <span className="mb-1 flex justify-between gap-3 text-sm text-muted">
         {label}
         <span className="font-mono">
           {value}

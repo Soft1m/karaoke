@@ -44,7 +44,7 @@ export default async function PublicProfilePage({ params }: { params: Promise<{ 
       <Card className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
         <Avatar url={profile.avatar_url} name={profile.display_name} size={88} />
         <div className="min-w-0 space-y-1">
-          <h1 className="truncate text-2xl font-bold">{profile.display_name}</h1>
+          <h1 className="break-words text-2xl font-bold">{profile.display_name}</h1>
           <dl className="flex flex-wrap justify-center gap-x-5 gap-y-1 text-sm text-muted sm:justify-start">
             {profile.discord_nickname && (
               <div>

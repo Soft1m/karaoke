@@ -43,7 +43,7 @@ export function LinkEditor({ id, url, t }: { id: string; url: string; t: Diction
           <Icon name="close" />
         </Button>
       </div>
-      {error && <p className="text-xs text-danger">{t.invalidLink}</p>}
+      {error && <p className="text-sm text-danger">{t.invalidLink}</p>}
     </div>
   );
 }
