@@ -2539,8 +2539,21 @@
    Top-row links (nav, profile, log out) are real keys with a fill, not bare text.
    F: raised silver keys; hover brightens, press sinks in; the current page stays pressed in with a lit lamp
       (shape + lamp, not colour alone). admin: flat light keys (white fill + border); the current page gets an
-      accent fill, border and a bottom bar. The brand name (the event's name) truncates instead of pushing the tray. */
-.site-header .brand-name { max-width: 20rem; }
+      accent fill, border and a bottom bar. The brand name (the event's name) is never cut with "…": the links go into
+      the menu button earlier instead (site-header.tsx), and a very long name wraps onto a second line. */
+.site-header .brand { flex-shrink: 1; }
+.site-header .brand-name {
+  max-width: 24rem;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  white-space: normal;
+  line-height: 1.15;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
 .hdr-key { position: relative; display: inline-flex; align-items: center; gap: 0.5rem; text-decoration: none; }
 
 /* F · raised silver keys */
@@ -2707,7 +2720,21 @@
     white-space: nowrap;
   }
 }
-/* Phones: the event name gets the room — no decorative grip, a slightly smaller name, then the ellipsis. */
+/* An admin's row (6 links, .is-wide) shows its links from 1280px on: compact keys and an avatar-only profile key there
+   too, so the full event name still fits on one line in UA and EN. */
+@media (min-width: 1280px) {
+  :root:is([data-design="F"], [data-design="admin"]) .site-header.is-wide .hdr-key { padding-inline: 0.625rem; }
+  :root:is([data-design="F"], [data-design="admin"]) .site-header.is-wide .hdr-key:has(.hdr-key-name) { padding-inline: 0.375rem; }
+  .site-header.is-wide .hdr-key-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+/* Phones: the event name gets the room — no decorative grip, a slightly smaller name, two lines at most. */
 @media (max-width: 639px) {
   :root:is([data-design^="E"], [data-design="F"]) .site-header .titlebar-grip { display: none; }
   :root .site-header .brand-name { font-size: 0.875rem; }
@@ -2787,18 +2814,8 @@
   [data-design="F"] .pl-sub { padding: 0 0.75rem 0.875rem; }
 }
 
-/* Phones: the event name in the header may take two lines instead of being cut to "Голос Лумобота 2…" */
-@media (max-width: 639px) {
-  .site-header .brand-name {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    white-space: normal;
-    line-height: 1.15;
-    overflow-wrap: anywhere;
-  }
-}
+/* Phones: the event name in the header may take two lines instead of being cut to "Голос Лумобота 2…"
+   (the two-line rule now applies at every width, see "Header keys"). */
 
 /* 3 · Karaoke settings drawer (all designs) */
 .drawer-title { font-size: 0.9375rem; font-weight: 700; }

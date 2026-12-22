@@ -47,6 +47,9 @@ const AIR_KEY = "karaoke.live.host.air";
 const DEFAULTS: HostSettings = { volume: 100, voiceVol: 100, musicVol: 80, syncMs: 80, lyricsDelay: 150, view: "auto" };
 const STALE_MS = 1500;
 const OUTPUT_CHANNEL = "karaoke-stage-output";
+const OUTPUT_URL = "/admin/stage/output";
+/** The stage tab's window name: lets the button find an open stage tab again instead of opening a second one. */
+const OUTPUT_NAME = "karaoke-stage-output";
 const mmss = (ms: number) => {
   const s = Math.max(0, Math.floor(ms / 1000));
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
@@ -156,7 +159,9 @@ export function HostStage({
   useEffect(() => {
     setSettings(loadSettings());
     setAirChoice(loadAirChoice());
-  }, []);
+    // Named, so the Stage page's button finds this tab again instead of opening a second one.
+    if (variant === "output") window.name = OUTPUT_NAME;
+  }, [variant]);
   // Settings changed in another window (the control page drives the output window)
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
@@ -207,6 +212,38 @@ export function HostStage({
       ch.close();
     };
   }, [variant, status]);
+  // The stage window: a separate browser tab with the picture, caption and sound, shared in Discord (Go Live).
+  const outputWin = useRef<Window | null>(null);
+  const [outputNote, setOutputNote] = useState<null | "opened" | "focused" | "blocked">(null);
+  const openOutput = () => {
+    // Everything here runs synchronously inside the click: an await before window.open would get it blocked as a pop-up.
+    let w = outputWin.current && !outputWin.current.closed ? outputWin.current : null;
+    if (!w && outputAlive) {
+      // Open in a tab we have no handle to (e.g. typed by hand): a second one would play the sound twice.
+      setOutputNote("focused");
+      return;
+    }
+    let fresh = false;
+    if (!w) {
+      // window.open("", name) finds a stage tab this page opened before (also after a reload of this page) WITHOUT
+      // reloading it — reloading would cut what is on air. If there is none, it opens a new blank tab.
+      w = window.open("", OUTPUT_NAME);
+      if (!w || w.closed) {
+        setOutputNote("blocked");
+        return;
+      }
+      try {
+        fresh = w.location.href === "about:blank";
+      } catch {
+        fresh = true;
+      }
+      if (fresh) w.location.replace(new URL(OUTPUT_URL, window.location.href).href);
+      outputWin.current = w;
+    }
+    w.focus();
+    setOutputNote(fresh ? "opened" : "focused");
+  };
+
   const update = (patch: Partial<HostSettings>) =>
     setSettings((s) => {
       const next = { ...s, ...patch };
@@ -517,7 +554,7 @@ export function HostStage({
             <Button size="lg" onClick={() => void connect()} disabled={status === "connecting"}>
               ▶ {status === "connecting" ? t.starting : t.startOutput}
             </Button>
-            <p className="max-w-md text-center text-sm text-muted">{t.outputHint}</p>
+            <p className="max-w-md text-center text-sm text-stage-text/80">{t.outputHint}</p>
             {error && (
               <p role="alert" className="text-sm text-danger">
                 {error}
@@ -544,10 +581,7 @@ export function HostStage({
               {status === "connecting" ? t.starting : t.listen}
             </Button>
           )}
-          <Button
-            variant="secondary"
-            onClick={() => window.open("/admin/stage/output", "karaoke-stage-output", "popup=yes,width=1280,height=760")}
-          >
+          <Button variant="secondary" onClick={openOutput}>
             <Icon name="window" />
             {t.openOutput}
           </Button>
@@ -556,6 +590,22 @@ export function HostStage({
         {error && (
           <p role="alert" className="text-sm text-danger">
             {error}
+          </p>
+        )}
+        {outputNote && (
+          <p role="status" className="text-sm font-medium">
+            {outputNote === "blocked" ? (
+              <>
+                {t.outputBlocked}{" "}
+                <a href={OUTPUT_URL} target={OUTPUT_NAME} className="text-accent underline underline-offset-2">
+                  {t.outputLink}
+                </a>
+              </>
+            ) : outputNote === "focused" ? (
+              t.outputFocused
+            ) : (
+              t.outputOpened
+            )}
           </p>
         )}
         <p className="text-sm text-muted">{outputAlive ? t.outputActiveHint : t.hostHint}</p>

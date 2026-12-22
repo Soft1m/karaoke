@@ -3,7 +3,7 @@ import { getDictionary } from "@/lib/i18n/server";
 import { getCurrentUser } from "@/lib/data/session";
 import { getActiveEventName } from "@/lib/data/events";
 import { signOut } from "@/lib/auth/actions";
-import { Avatar, ButtonLink } from "@/components/ui";
+import { Avatar, ButtonLink, cn } from "@/components/ui";
 import { LocaleSwitcher } from "./locale-switcher";
 import { CurrentLink, MobileNav, NavLinks } from "./mobile-nav";
 
@@ -27,9 +27,12 @@ export async function SiteHeader() {
         ]
       : []),
   ];
+  // An admin has 6 links + profile + log out: at 1024–1279px that row has no room for the full event name,
+  // so their links move into the menu button until 1280px instead of cutting the name.
+  const wide = links.length > 4;
 
   return (
-    <header className="site-header sticky top-0 z-40 border-b border-border/70 bg-bg/85 backdrop-blur-md">
+    <header className={cn("site-header sticky top-0 z-40 border-b border-border/70 bg-bg/85 backdrop-blur-md", wide && "is-wide")}>
       <div className="mx-auto flex h-16 max-w-[var(--content-width)] items-center gap-2 px-4 sm:gap-4 sm:px-6">
         <Link href="/" title={brandName} className="brand flex min-w-0 items-center gap-2">
           <span aria-hidden className="brand-mark inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-inverse">
@@ -38,10 +41,10 @@ export async function SiteHeader() {
               <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
             </svg>
           </span>
-          <span className="brand-name display-type min-w-0 truncate text-base sm:text-lg">{brandName}</span>
+          <span className="brand-name display-type min-w-0 text-base sm:text-lg">{brandName}</span>
         </Link>
 
-        <nav aria-label={t.nav.main} className="ml-2 hidden shrink-0 items-center gap-1.5 lg:flex">
+        <nav aria-label={t.nav.main} className={cn("ml-2 hidden shrink-0 items-center gap-1.5", wide ? "xl:flex" : "lg:flex")}>
           <NavLinks links={links} />
         </nav>
 
@@ -49,7 +52,7 @@ export async function SiteHeader() {
         <div className="header-tray ml-auto flex shrink-0 items-center gap-2">
           <LocaleSwitcher locale={locale} label={t.nav.language} />
           {current ? (
-            <div className="hidden items-center gap-2 lg:flex">
+            <div className={cn("hidden items-center gap-2", wide ? "xl:flex" : "lg:flex")}>
               <CurrentLink
                 href="/me/profile"
                 title={current.profile.display_name}
@@ -73,6 +76,7 @@ export async function SiteHeader() {
           )}
           <MobileNav
             links={links}
+            desktopFrom={wide ? "xl" : "lg"}
             menuLabel={t.nav.menu}
             account={
               current

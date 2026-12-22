@@ -34,11 +34,14 @@ export function NavLinks({ links }: { links: NavLink[] }) {
 
 export function MobileNav({
   links,
+  desktopFrom = "lg",
   menuLabel,
   account,
   signOutAction,
 }: {
   links: NavLink[];
+  /** From this width the header shows the links itself and the menu button goes away. */
+  desktopFrom?: "lg" | "xl";
   menuLabel: string;
   account: { href: string; label: string; logoutLabel?: string };
   signOutAction: () => Promise<void>;
@@ -60,7 +63,7 @@ export function MobileNav({
   }, [open]);
 
   return (
-    <div className="lg:hidden">
+    <div className={desktopFrom === "xl" ? "xl:hidden" : "lg:hidden"}>
       <button
         ref={toggleRef}
         type="button"

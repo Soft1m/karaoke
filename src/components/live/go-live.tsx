@@ -3,38 +3,28 @@ import { useEffect, useRef, useState } from "react";
 import { AudioPresets, Room, RoomEvent, Track } from "livekit-client";
 import { Button, Icon, cn } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
+import { format } from "@/lib/i18n/config";
 import { getPerformerLiveToken } from "@/app/live-actions";
 import { canGoLive, isPerformanceOver, type LiveStatus } from "@/lib/domain/live";
-import { createNoiseGate } from "./noise-gate";
+import type { createNoiseGate } from "./noise-gate";
 import { useLiveStatus } from "./use-live-status";
+import { MIC_DEFAULTS, buildVoiceChain, loadMic, micConstraints, peakLevel, saveMic, type MicSettings } from "./voice-chain";
 import { LevelBar, VuMeter } from "@/components/player/controls";
 
 type Status = "idle" | "starting" | "live" | "error";
+type Gate = Awaited<ReturnType<typeof createNoiseGate>>;
 type Rig = {
   room: Room;
   ctx: AudioContext;
   streams: MediaStream[];
   latencyMs: number;
   micTrack: MediaStreamTrack;
-  gate: Awaited<ReturnType<typeof createNoiseGate>>;
+  gate: Gate;
   voiceMeter: AnalyserNode;
   musicMeter: AnalyserNode;
 };
 
 const RAW_AUDIO = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
-const MIC_KEY = "karaoke.live.mic.v1";
-type MicSettings = { cleanup: boolean; gate: boolean; gateDb: number };
-const MIC_DEFAULTS: MicSettings = { cleanup: true, gate: true, gateDb: -45 };
-const micConstraints = (cleanup: boolean) => ({ echoCancellation: cleanup, noiseSuppression: cleanup, autoGainControl: false });
-function loadMic(): MicSettings {
-  try {
-    const raw = window.localStorage.getItem(MIC_KEY);
-    if (raw) return { ...MIC_DEFAULTS, ...(JSON.parse(raw) as Partial<MicSettings>) };
-  } catch {
-    /* storage unavailable */
-  }
-  return MIC_DEFAULTS;
-}
 
 /** A failure with a message that is already translated for the performer. */
 class LiveError extends Error {}
@@ -74,11 +64,7 @@ export function GoLive({
   const updateMic = (patch: Partial<MicSettings>) => {
     const next = { ...mic, ...patch };
     setMic(next);
-    try {
-      window.localStorage.setItem(MIC_KEY, JSON.stringify(next));
-    } catch {
-      /* storage unavailable */
-    }
+    saveMic(next); // the sound check and the next broadcast use the same settings
     const r = rig.current;
     if (!r) return;
     if (patch.gate !== undefined) r.gate.setEnabled(next.gate);
@@ -156,25 +142,10 @@ export function GoLive({
       // latency; the host can use this as a hint for their voice ↔ music sync.
       const latencyMs = Math.round(((ctx.outputLatency || 0.02) + (ctx.baseLatency || 0.01)) * 1000 + 40);
 
+      //    (the voice chain is shared with the sound check, so the singer hears there what goes on air)
       const voiceOut = ctx.createMediaStreamDestination();
-      const micMono = ctx.createGain();
-      micMono.channelCount = 1;
-      micMono.channelCountMode = "explicit";
-      micMono.channelInterpretation = "speakers";
-      const comp = ctx.createDynamicsCompressor();
-      comp.threshold.value = -24;
-      comp.knee.value = 10;
-      comp.ratio.value = 3;
-      comp.attack.value = 0.005;
-      comp.release.value = 0.2;
-      const makeup = ctx.createGain();
-      makeup.gain.value = 2;
-      const gate = await createNoiseGate(ctx, ms.gateDb, setGateOpen);
-      gate.setEnabled(ms.gate);
-      const voiceLimiter = limiter(ctx);
-      const voiceMeter = ctx.createAnalyser();
-      ctx.createMediaStreamSource(mic).connect(micMono).connect(gate.node).connect(comp).connect(makeup).connect(voiceLimiter).connect(voiceOut);
-      voiceLimiter.connect(voiceMeter);
+      const { output: voiceProcessed, meter: voiceMeter, gate } = await buildVoiceChain(ctx, mic, ms, setGateOpen);
+      voiceProcessed.connect(voiceOut);
 
       const musicOut = ctx.createMediaStreamDestination();
       musicOut.channelCount = 2;
@@ -243,12 +214,7 @@ export function GoLive({
   useEffect(() => {
     if (status !== "live") return;
     const buf = new Float32Array(1024);
-    const level = (a: AnalyserNode) => {
-      a.getFloatTimeDomainData(buf);
-      let peak = 0;
-      for (const v of buf) peak = Math.max(peak, Math.abs(v));
-      return Math.min(1, peak);
-    };
+    const level = (a: AnalyserNode) => peakLevel(a, buf);
     let raf = 0;
     const draw = () => {
       const r = rig.current;
@@ -338,6 +304,8 @@ export function GoLive({
           {error}
         </p>
       )}
+      {/* Gone while connecting and on air: unmounting releases its mic, audio and recording before the broadcast takes the mic. */}
+      {(status === "idle" || status === "error") && <SoundCheck mic={mic} onMic={updateMic} gateOpen={gateOpen} setGateOpen={setGateOpen} t={t} />}
       {status !== "live" && (
         <details className="golive-help text-sm">
           <summary className="cursor-pointer font-semibold text-muted hover:text-text">{t.howTo}</summary>
@@ -352,25 +320,7 @@ export function GoLive({
         <div className="grid gap-3 sm:grid-cols-2">
           <LevelMeter label={t.micLevel} icon="micSolid" t={t} meterRef={voiceBar} />
           <LevelMeter label={t.musicLevel} icon="noteSolid" t={t} meterRef={musicBar} />
-          <div className="space-y-2 sm:col-span-2">
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" className="size-4 accent-[var(--color-accent)]" checked={mic.cleanup} onChange={(e) => updateMic({ cleanup: e.target.checked })} />
-              {t.noiseCleanup}
-            </label>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" className="size-4 accent-[var(--color-accent)]" checked={mic.gate} onChange={(e) => updateMic({ gate: e.target.checked })} />
-              {t.noiseGate}
-              {mic.gate && (
-                <span className={cn("ml-1 rounded px-1.5 text-sm", gateOpen ? "bg-success/15 text-success" : "bg-border text-muted")}>
-                  {gateOpen ? t.gateOpen : t.gateClosed}
-                </span>
-              )}
-            </label>
-            {mic.gate && (
-              <Slider label={t.gateThreshold} value={mic.gateDb} min={-70} max={-20} step={1} suffix=" dB" onChange={(v) => updateMic({ gateDb: v })} />
-            )}
-            <p className="text-sm text-muted">{t.gateHint}</p>
-          </div>
+          <MicControls mic={mic} onMic={updateMic} gateOpen={gateOpen} t={t} />
           <p className="text-sm text-muted sm:col-span-2">{t.hostMixes}</p>
         </div>
       )}
@@ -378,14 +328,292 @@ export function GoLive({
   );
 }
 
-function limiter(ctx: AudioContext) {
-  const l = ctx.createDynamicsCompressor();
-  l.threshold.value = -2;
-  l.knee.value = 0;
-  l.ratio.value = 20;
-  l.attack.value = 0.002;
-  l.release.value = 0.1;
-  return l;
+/** Noise/echo suppression, the noise gate with its live state and threshold: the same controls in the sound check and on air. */
+function MicControls({
+  mic,
+  onMic,
+  gateOpen,
+  t,
+}: {
+  mic: MicSettings;
+  onMic: (patch: Partial<MicSettings>) => void;
+  gateOpen: boolean;
+  t: Dictionary["live"];
+}) {
+  return (
+    <div className="space-y-2 sm:col-span-2">
+      <label className="flex min-h-11 items-center gap-2 text-sm">
+        <input type="checkbox" className="size-4 shrink-0 accent-[var(--color-accent)]" checked={mic.cleanup} onChange={(e) => onMic({ cleanup: e.target.checked })} />
+        {t.noiseCleanup}
+      </label>
+      <label className="flex min-h-11 items-center gap-2 text-sm">
+        <input type="checkbox" className="size-4 shrink-0 accent-[var(--color-accent)]" checked={mic.gate} onChange={(e) => onMic({ gate: e.target.checked })} />
+        {t.noiseGate}
+        {mic.gate && (
+          <span className={cn("ml-1 rounded px-1.5 text-sm", gateOpen ? "bg-success/15 text-success" : "bg-border text-muted")}>
+            {gateOpen ? t.gateOpen : t.gateClosed}
+          </span>
+        )}
+      </label>
+      {mic.gate && <Slider label={t.gateThreshold} value={mic.gateDb} min={-70} max={-20} step={1} suffix=" dB" onChange={(v) => onMic({ gateDb: v })} />}
+      <p className="text-sm text-muted">{t.gateHint}</p>
+    </div>
+  );
+}
+
+type Check = {
+  ctx: AudioContext;
+  stream: MediaStream;
+  micTrack: MediaStreamTrack;
+  gate: Gate;
+  meter: AnalyserNode;
+  /** Processed voice → the singer's own headphones; silent unless "hear myself" is on. */
+  monitor: GainNode;
+  /** Processed voice for the 10-second recording. */
+  recOut: MediaStreamAudioDestinationNode;
+  /** The cleanup value the mic was opened or last re-tuned with. */
+  cleanup: boolean;
+};
+const CLIP_SECONDS = 10;
+
+/**
+ * Sound check: opens the microphone with exactly the processing that goes on air, but never connects to the stage
+ * and sends nothing anywhere. The singer sees the level and the gate, can hear themselves live (headphones) and
+ * record a short clip to play back. Allowed at any time — also while waiting in the queue — because nothing is broadcast.
+ * Settings changed here are saved and used by the next broadcast.
+ */
+function SoundCheck({
+  mic,
+  onMic,
+  gateOpen,
+  setGateOpen,
+  t,
+}: {
+  mic: MicSettings;
+  onMic: (patch: Partial<MicSettings>) => void;
+  gateOpen: boolean;
+  setGateOpen: (open: boolean) => void;
+  t: Dictionary["live"];
+}) {
+  const [state, setState] = useState<"off" | "starting" | "on">("off");
+  const [error, setError] = useState<string | null>(null);
+  const [listen, setListen] = useState(false);
+  const [recLeft, setRecLeft] = useState<number | null>(null);
+  const [clip, setClip] = useState<string | null>(null);
+  const rig = useRef<Check | null>(null);
+  const meterRef = useRef<HTMLDivElement>(null);
+  const recorder = useRef<{ mr: MediaRecorder; discard: boolean; timers: number[] } | null>(null);
+  const clipUrl = useRef<string | null>(null);
+  const unmounted = useRef(false);
+  const canRecord = typeof window !== "undefined" && typeof window.MediaRecorder !== "undefined";
+
+  const dropClip = () => {
+    if (clipUrl.current) URL.revokeObjectURL(clipUrl.current);
+    clipUrl.current = null;
+    setClip(null);
+  };
+  const stopRecording = (discard: boolean) => {
+    const r = recorder.current;
+    if (!r) return;
+    r.discard = discard;
+    r.timers.forEach((id) => window.clearTimeout(id));
+    if (r.mr.state !== "inactive") r.mr.stop();
+  };
+
+  const stop = () => {
+    stopRecording(true);
+    recorder.current = null;
+    const r = rig.current;
+    rig.current = null;
+    if (r) {
+      r.stream.getTracks().forEach((tr) => tr.stop());
+      void r.ctx.close().catch(() => {});
+    }
+    dropClip();
+    setRecLeft(null);
+    setListen(false);
+    setGateOpen(false);
+    if (!unmounted.current) setState("off");
+  };
+
+  const start = async () => {
+    setError(null);
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setError(t.checkUnsupported);
+      return;
+    }
+    setState("starting");
+    let stream: MediaStream | null = null;
+    let ctx: AudioContext | null = null;
+    try {
+      const ms = loadMic();
+      stream = await navigator.mediaDevices.getUserMedia({ audio: micConstraints(ms.cleanup) });
+      ctx = new AudioContext({ latencyHint: "interactive" });
+      await ctx.resume();
+      const chain = await buildVoiceChain(ctx, stream, ms, setGateOpen);
+      const monitor = ctx.createGain();
+      monitor.gain.value = 0;
+      chain.output.connect(monitor).connect(ctx.destination);
+      const recOut = ctx.createMediaStreamDestination();
+      chain.output.connect(recOut);
+      if (unmounted.current) throw new Error("unmounted");
+      rig.current = { ctx, stream, micTrack: chain.micTrack, gate: chain.gate, meter: chain.meter, monitor, recOut, cleanup: ms.cleanup };
+      setListen(false);
+      setState("on");
+    } catch (e) {
+      stream?.getTracks().forEach((tr) => tr.stop());
+      void ctx?.close().catch(() => {});
+      if (unmounted.current) return;
+      const name = e instanceof Error ? e.name : "";
+      if (name !== "NotAllowedError" && name !== "NotFoundError") console.error(e);
+      setError(name === "NotAllowedError" ? t.checkDenied : name === "NotFoundError" ? t.noMicrophone : t.checkFailed);
+      setState("off");
+    }
+  };
+
+  // Settings changed here (or on another control) re-tune the running check at once.
+  useEffect(() => {
+    const r = rig.current;
+    if (!r) return;
+    r.gate.setEnabled(mic.gate);
+    r.gate.setThreshold(mic.gateDb);
+    if (r.cleanup !== mic.cleanup) {
+      r.cleanup = mic.cleanup;
+      void r.micTrack.applyConstraints(micConstraints(mic.cleanup)).catch(() => {});
+    }
+  }, [mic, state]);
+
+  // Hearing yourself: a short ramp, so switching doesn't click.
+  useEffect(() => {
+    const r = rig.current;
+    if (r) r.monitor.gain.setTargetAtTime(listen ? 1 : 0, r.ctx.currentTime, 0.02);
+  }, [listen, state]);
+
+  // Mic meter
+  useEffect(() => {
+    if (state !== "on") return;
+    const buf = new Float32Array(1024);
+    let raf = 0;
+    const draw = () => {
+      const r = rig.current;
+      if (r) meterRef.current?.style.setProperty("--level", peakLevel(r.meter, buf).toFixed(3));
+      raf = requestAnimationFrame(draw);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, [state]);
+
+  // Leaving the page (or going live, which unmounts this) releases the mic, the audio graph and the recording.
+  const stopRef = useRef(stop);
+  stopRef.current = stop;
+  useEffect(() => {
+    unmounted.current = false;
+    const release = stopRef;
+    return () => {
+      unmounted.current = true;
+      release.current();
+    };
+  }, []);
+
+  const record = () => {
+    const r = rig.current;
+    if (!r || !canRecord || recorder.current) return;
+    dropClip();
+    let mr: MediaRecorder;
+    try {
+      mr = new MediaRecorder(r.recOut.stream);
+    } catch {
+      setError(t.checkNoRecorder);
+      return;
+    }
+    const chunks: Blob[] = [];
+    const entry = { mr, discard: false, timers: [] as number[] };
+    mr.ondataavailable = (e) => {
+      if (e.data.size > 0) chunks.push(e.data);
+    };
+    mr.onstop = () => {
+      entry.timers.forEach((id) => window.clearTimeout(id));
+      if (recorder.current === entry) recorder.current = null;
+      if (unmounted.current) return;
+      setRecLeft(null);
+      if (entry.discard || chunks.length === 0) return;
+      const url = URL.createObjectURL(new Blob(chunks, { type: mr.mimeType || "audio/webm" }));
+      clipUrl.current = url;
+      setClip(url);
+    };
+    recorder.current = entry;
+    mr.start();
+    setRecLeft(CLIP_SECONDS);
+    for (let s = 1; s < CLIP_SECONDS; s++) entry.timers.push(window.setTimeout(() => setRecLeft(CLIP_SECONDS - s), s * 1000));
+    entry.timers.push(window.setTimeout(() => stopRecording(false), CLIP_SECONDS * 1000));
+  };
+
+  const recording = recLeft !== null;
+  return (
+    <div className="soundcheck space-y-3 border-t border-border pt-3">
+      <div className="grid items-center gap-x-4 gap-y-2 sm:grid-cols-[auto_minmax(0,1fr)]">
+        <Button
+          variant="secondary"
+          onClick={() => (state === "on" ? stop() : void start())}
+          disabled={state === "starting"}
+          aria-describedby="soundcheck-hint"
+          className="max-sm:w-full"
+        >
+          <Icon name="headphones" />
+          {state === "on" ? t.checkStop : state === "starting" ? t.checkStarting : t.checkStart}
+        </Button>
+        <p id="soundcheck-hint" className="golive-hint text-sm text-muted">
+          {t.checkHint}
+        </p>
+      </div>
+      {error && (
+        <p role="alert" className="golive-error rounded-md border border-danger/40 bg-danger/5 px-3 py-2 text-sm font-medium text-danger">
+          {error}
+        </p>
+      )}
+      {state === "on" && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <LevelMeter label={t.micLevel} icon="micSolid" t={t} meterRef={meterRef} />
+          <div className="space-y-3">
+            <div>
+              <label className="flex min-h-11 items-center gap-2 text-sm font-semibold">
+                <input type="checkbox" className="size-4 shrink-0 accent-[var(--color-accent)]" checked={listen} onChange={(e) => setListen(e.target.checked)} aria-describedby="soundcheck-warn" />
+                {t.checkListen}
+              </label>
+              <p id="soundcheck-warn" className="golive-hint flex gap-2 text-sm text-muted">
+                <Icon name="headphones" size={16} className="mt-0.5 shrink-0" />
+                {t.checkListenWarn}
+              </p>
+            </div>
+            {canRecord && (
+              <div className="space-y-2">
+                <Button variant="secondary" onClick={() => (recording ? stopRecording(false) : record())} className="max-sm:w-full">
+                  {recording ? (
+                    <>
+                      <span aria-hidden className="size-2.5 animate-pulse rounded-full bg-danger motion-reduce:animate-none" />
+                      {format(t.checkRecording, { s: recLeft })}
+                    </>
+                  ) : (
+                    <>
+                      <Icon name="micSolid" />
+                      {clip ? t.checkRecordAgain : t.checkRecord}
+                    </>
+                  )}
+                </Button>
+                {clip && !recording && (
+                  <div className="space-y-1">
+                    <p className="golive-hint text-sm text-muted">{t.checkClip}</p>
+                    <audio controls src={clip} aria-label={t.checkClipLabel} className="w-full" />
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+          <MicControls mic={mic} onMic={onMic} gateOpen={gateOpen} t={t} />
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** Level meter wrapper: the audio loop writes --level on it; plain bar by default, VU needle in the player designs. */
