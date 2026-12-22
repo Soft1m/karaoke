@@ -79,10 +79,10 @@ export function SongPicker({
       )}
 
       {versions && !pending && (
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {/* With the singer's voice */}
           <section className="picker-list space-y-2 rounded-lg border border-accent/40 bg-surface p-3">
-            <h3 className="font-semibold">{t.singerTitle}</h3>
+            <h2 className="font-semibold">{t.singerTitle}</h2>
             {!versions.lyrics ? (
               <p className="text-sm text-muted">{t.noLyrics}</p>
             ) : !versions.youtube ? (
@@ -114,7 +114,7 @@ export function SongPicker({
 
           {/* Minus */}
           <section className="picker-list space-y-2 rounded-lg border border-border bg-surface p-3">
-            <h3 className="font-semibold">{t.minusTitle}</h3>
+            <h2 className="font-semibold">{t.minusTitle}</h2>
             {!versions.youtube ? (
               <p className="text-sm text-warning">{t.notConfigured}</p>
             ) : versions.karaoke.length === 0 ? (
@@ -246,7 +246,7 @@ export function VideoChoices({
         data-choice="none"
         onClick={() => onChange(null)}
         onKeyDown={keys(videos.length, null)}
-        className={cn("w-full cursor-pointer rounded-md px-2 py-1.5 text-left text-xs max-sm:flex max-sm:min-h-11 max-sm:items-center", !selected ? "text-accent" : "text-muted hover:text-text")}
+        className={cn("w-full cursor-pointer rounded-md px-2 py-1.5 text-left text-sm max-sm:flex max-sm:min-h-11 max-sm:items-center", !selected ? "text-accent" : "text-muted hover:text-text")}
       >
         {!selected ? "● " : "○ "}
         {noneLabel}

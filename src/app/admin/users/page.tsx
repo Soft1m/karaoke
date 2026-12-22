@@ -1,8 +1,9 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { getDictionary } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/data/session";
-import { format } from "@/lib/i18n/config";
+import { SITE_TIME_ZONE, format, intlLocale } from "@/lib/i18n/config";
 import { Avatar, Badge, PageHeader, cn } from "@/components/ui";
 import type { Tables } from "@/lib/supabase/database.types";
 import { DataTable, EmptyState, FilterChip, SearchBox, SortHeader, compareBy, readSort, rowClass, stretchedLink, theadClass, type SortDir } from "../data-table";
@@ -89,6 +90,11 @@ function UsersTable({
   );
 }
 
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getDictionary();
+  return { title: t.adminUsers.title };
+}
+
 export default async function AdminUsersPage({
   searchParams,
 }: {
@@ -106,14 +112,15 @@ export default async function AdminUsersPage({
 
   let query = supabase.from("profiles").select("*").order("created_at", { ascending: false }).limit(300);
   if (term) query = query.or(`display_name.ilike.%${term}%,discord_nickname.ilike.%${term}%`);
-  const [{ data: found }, { data: requests }, { count: total }] = await Promise.all([
+  const [{ data: found, error }, { data: requests }, { count: total }] = await Promise.all([
     query,
     supabase.from("profiles").select("*").not("deletion_requested_at", "is", null).order("deletion_requested_at"),
     supabase.from("profiles").select("id", { count: "exact", head: true }),
   ]);
-  const dateFmt = new Intl.DateTimeFormat(locale === "uk" ? "uk-UA" : "en-GB", { dateStyle: "medium" });
+  const dateFmt = new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: "medium", timeZone: SITE_TIME_ZONE });
 
-  const all = found ?? [];
+  if (error) throw error;
+  const all = found;
   const counts = { all: all.length, admin: all.filter((p) => p.role === "admin").length, disabled: all.filter((p) => p.status === "disabled").length };
   const { col, dir } = readSort(sortParam, dirParam, SORTS, ["joined", "desc"]);
   const users = all

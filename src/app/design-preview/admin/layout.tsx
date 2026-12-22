@@ -11,6 +11,7 @@ export default async function AdminPreviewLayout({ children }: { children: React
   return (
     <div className="space-y-6">
       <AdminNav
+        label={t.admin.title}
         theme={parseAdminTheme(jar.get(ADMIN_THEME_COOKIE)?.value)}
         themeLabels={adminThemeLabels(t.adminNav)}
         links={[

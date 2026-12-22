@@ -2,7 +2,9 @@ import type { Tables } from "@/lib/supabase/database.types";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import type { Locale } from "@/lib/i18n/config";
 import { groupQueue, type QueueItem } from "@/lib/data/queue";
+import { isRegistrationOpen } from "@/lib/domain/event";
 import { ButtonLink, Icon, cn } from "@/components/ui";
+import { LocalTime } from "@/components/ui/local-time";
 import { Marquee } from "./marquee";
 import { ghostOf } from "./lcd";
 
@@ -23,14 +25,9 @@ export function PlayerHero({
   currentUserId?: string;
 }) {
   const g = groupQueue(items);
-  const registrationOpen = event?.status === "registration_open";
+  const registrationOpen = !!event && isRegistrationOpen(event);
   const isLive = event?.status === "live";
   const queueIsPrimary = !registrationOpen && loggedIn;
-  const date = event?.starts_at
-    ? new Intl.DateTimeFormat(locale === "uk" ? "uk-UA" : "en-GB", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(
-        new Date(event.starts_at),
-      )
-    : null;
   const p = g.performing;
   // The big LCD line wraps instead of clipping; long strings (a long name, the "nobody on stage" message)
   // also get a smaller size so they stay within two lines.
@@ -68,12 +65,16 @@ export function PlayerHero({
                 </span>
               </span>
             )}
-            {date && (
+            {event?.starts_at && (
               <span className="lcd-date">
                 <Icon name="clockSolid" size={16} className="lcd-icon" />
-                <span className="lcd-num tabular-nums" data-ghost={ghostOf(date)}>
-                  {date}
-                </span>
+                <LocalTime
+                  iso={event.starts_at}
+                  locale={locale}
+                  options={{ day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }}
+                  className="lcd-num tabular-nums"
+                  ghost
+                />
               </span>
             )}
           </div>

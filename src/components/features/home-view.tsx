@@ -2,10 +2,12 @@ import Link from "next/link";
 import type { Tables } from "@/lib/supabase/database.types";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { format, type Locale } from "@/lib/i18n/config";
+import { isRegistrationOpen } from "@/lib/domain/event";
 import { groupQueue, type QueueItem } from "@/lib/data/queue";
 import type { PublicLeaderboardRow } from "@/lib/data/votes";
 import { LeaderboardList } from "@/components/features/leaderboard-list";
 import { Avatar, ButtonLink, Card, Icon, LiveDot, SectionTitle, cn } from "@/components/ui";
+import { LocalTime } from "@/components/ui/local-time";
 import { QueueSections } from "@/components/features/queue-sections";
 import { YourTurnBanner } from "@/components/features/your-turn-banner";
 import { PlayerHero } from "@/components/player/player-hero";
@@ -31,8 +33,7 @@ export function HomeView({
 }) {
   const loggedIn = !!currentUserId;
   const votingOpen = !!event?.voting_open && !event?.results_finalized_at;
-  const dateFmt = new Intl.DateTimeFormat(locale === "uk" ? "uk-UA" : "en-GB", { dateStyle: "full", timeStyle: "short" });
-  const registrationOpen = event?.status === "registration_open";
+  const registrationOpen = !!event && isRegistrationOpen(event);
   const isLive = event?.status === "live";
   const showQueue = event && (isLive || items.length > 0);
   const g = groupQueue(items);
@@ -62,7 +63,7 @@ export function HomeView({
                   {isLive && <LiveDot />}
                   {t.home.status[event.status]}
                 </span>
-                {event.starts_at && <span className="text-muted">{dateFmt.format(new Date(event.starts_at))}</span>}
+                {event.starts_at && <LocalTime iso={event.starts_at} locale={locale} options={{ dateStyle: "full", timeStyle: "short" }} className="text-muted" />}
               </div>
             ) : (
               <p className="text-sm font-semibold text-accent">{t.home.heroKicker}</p>

@@ -40,6 +40,7 @@ describe("application validation", () => {
     expect(mapApplicationDbError("registration is closed")).toBe("registrationClosed");
     expect(mapApplicationDbError("maximum number of performances reached")).toBe("eventFull");
     expect(mapApplicationDbError("a duet has exactly one additional performer")).toBe("participants");
+    expect(mapApplicationDbError("you have already performed in this event")).toBe("alreadyPerformed");
     expect(mapApplicationDbError("weird")).toBe("generic");
   });
 });

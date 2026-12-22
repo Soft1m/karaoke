@@ -21,6 +21,13 @@ export function VoteControl({
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<number | null>(current);
   const [saved, setSaved] = useState<number | null>(current);
+  // The server value can change under us (votes reset by an admin, a vote from another tab).
+  const [lastCurrent, setLastCurrent] = useState(current);
+  if (current !== lastCurrent) {
+    setLastCurrent(current);
+    setSaved(current);
+    if (!open) setSelected(current);
+  }
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
   const scores = Array.from({ length: max - min + 1 }, (_, i) => min + i);

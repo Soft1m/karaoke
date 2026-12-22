@@ -7,7 +7,7 @@ import { parseEvent, type EventErrors } from "@/lib/domain/event";
 export type EventFormState =
   | { status: "idle" }
   | { status: "saved"; id: string }
-  | { status: "error"; errors: EventErrors };
+  | { status: "error"; id: string | null; errors: EventErrors };
 
 export async function saveEvent(_prev: EventFormState, formData: FormData): Promise<EventFormState> {
   await requireAdmin();
@@ -24,14 +24,14 @@ export async function saveEvent(_prev: EventFormState, formData: FormData): Prom
     is_public: formData.get("is_public") === "on",
     auto_approve: formData.get("auto_approve") === "on",
   });
-  if (!parsed.ok) return { status: "error", errors: parsed.errors };
+  if (!parsed.ok) return { status: "error", id, errors: parsed.errors };
 
   const supabase = await createClient();
   const query = id
     ? supabase.from("events").update(parsed.data).eq("id", id).select("id").single()
     : supabase.from("events").insert(parsed.data).select("id").single();
   const { data, error } = await query;
-  if (error || !data) return { status: "error", errors: { form: "generic" } };
+  if (error || !data) return { status: "error", id, errors: { form: "generic" } };
 
   revalidatePath("/", "layout");
   return { status: "saved", id: data.id };

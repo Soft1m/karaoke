@@ -1,14 +1,22 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { getDictionary } from "@/lib/i18n/server";
+import { SITE_TIME_ZONE, intlLocale } from "@/lib/i18n/config";
 import { createClient } from "@/lib/supabase/server";
 import { getAdminCurrentEvent, listEventsForAdmin } from "@/lib/data/admin";
 import { Badge, ButtonLink, Card, PageHeader, cn } from "@/components/ui";
 import { DataTable, EmptyState, FilterChip, SearchBox, SortHeader, compareBy, readSort, rowClass, stretchedLink, theadClass, type SortDir } from "../data-table";
+import { RealtimeRefresh } from "@/components/features/realtime-refresh";
 import { StatusActions, StatusAnnouncer } from "./status-actions";
 
 const FILTERS = ["all", "pending", "approved", "rejected", "cancelled"] as const;
 const SORTS = ["name", "song", "status", "date"] as const;
 const tone = { pending: "warning", approved: "success", rejected: "danger", cancelled: "neutral" } as const;
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getDictionary();
+  return { title: t.adminApps.title };
+}
 
 export default async function AdminApplicationsPage({
   searchParams,
@@ -35,12 +43,13 @@ export default async function AdminApplicationsPage({
 
   const supabase = await createClient();
   // One query for the whole event: the chips show a count per status, filtering and sorting happen here.
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("performances")
     .select("id, owner_display_name, owner_user_id, song_title, artist, performance_type, application_status, created_at, performance_participants(display_name)")
     .eq("event_id", event.id)
     .order("created_at", { ascending: false });
-  const all = data ?? [];
+  if (error) throw error;
+  const all = data;
   // Search: name (incl. co-performers) or song / artist, case-insensitive. Chip counts follow the search.
   const q = qParam.trim().slice(0, 60);
   const term = q.toLocaleLowerCase();
@@ -65,7 +74,7 @@ export default async function AdminApplicationsPage({
             ? compareBy(dir, (p) => statusOrder[p.application_status], (p) => p.created_at)
             : compareBy(dir, (p) => p.created_at),
     );
-  const dateFmt = new Intl.DateTimeFormat(locale === "uk" ? "uk-UA" : "en-GB", { dateStyle: "short", timeStyle: "short" });
+  const dateFmt = new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: "short", timeStyle: "short", timeZone: SITE_TIME_ZONE });
   const qs = (patch: Record<string, string | undefined>) => {
     const params = new URLSearchParams();
     const merged = { event: eventParam, status, sort: sortParam, dir: dirParam, q: q || undefined, ...patch };
@@ -77,6 +86,7 @@ export default async function AdminApplicationsPage({
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
+      <RealtimeRefresh eventId={event.id} />
       <PageHeader title={x.title} count={all.length}>
         <ButtonLink href={`/admin/applications/new?event=${event.id}`}>+ {x.addManual}</ButtonLink>
       </PageHeader>

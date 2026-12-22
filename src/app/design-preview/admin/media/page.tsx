@@ -39,7 +39,7 @@ export default async function MediaPreview() {
                   <Badge>{r.source_platform}</Badge>
                 </td>
                 <td className="px-3 py-3">
-                  <LinkEditor id={r.id} url={r.track_url} t={m} />
+                  <LinkEditor id={r.id} url={r.track_url} song={r.song_title} t={m} />
                 </td>
                 <td className="whitespace-nowrap px-3 py-3 text-muted">{`1${2 + (i % 3)}.12.26`}</td>
               </tr>

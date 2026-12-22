@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { cn } from "@/components/ui";
 import type { AdminTheme } from "@/lib/admin-theme";
 import { ThemeSwitch } from "./theme-switch";
@@ -14,9 +15,12 @@ export type AdminNavLink = {
 
 export function AdminNav({
   links,
+  label,
   theme,
   themeLabels,
 }: {
+  /** Accessible name of the tab row. */
+  label: string;
   links: AdminNavLink[];
   theme: AdminTheme;
   themeLabels: { group: string; light: string; dark: string; auto: string; autoHint: string };
@@ -24,9 +28,16 @@ export function AdminNav({
   const pathname = usePathname();
   // The live stage keeps the player look, so the admin theme switch does not apply there.
   const onStage = pathname === "/admin/stage" || pathname.startsWith("/admin/stage/");
+  // On a phone the row scrolls sideways: keep the current tab in view.
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = navRef.current;
+    const tab = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (nav && tab) nav.scrollLeft = tab.offsetLeft - (nav.clientWidth - tab.offsetWidth) / 2;
+  }, [pathname]);
   return (
     <div className="admin-bar flex flex-wrap items-center gap-x-4 gap-y-2">
-      <nav aria-label="Admin" className="admin-nav -mx-1 flex min-w-0 flex-auto gap-1 overflow-x-auto border-b border-border pb-px">
+      <nav ref={navRef} aria-label={label} className="admin-nav relative -mx-1 flex min-w-0 flex-auto gap-1 overflow-x-auto border-b border-border pb-px">
         {links.map((l) => {
           const active = l.href === "/admin" ? pathname === "/admin" : pathname.startsWith(l.href);
           return (
@@ -35,7 +46,7 @@ export function AdminNav({
               href={l.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "inline-flex items-center whitespace-nowrap border-b-2 px-3 py-2.5 text-sm transition-colors",
+                "inline-flex items-center whitespace-nowrap border-b-2 px-3 py-2.5 text-sm transition-colors focus-visible:-outline-offset-2",
                 active ? "border-accent text-accent" : "border-transparent text-muted hover:text-text",
               )}
             >

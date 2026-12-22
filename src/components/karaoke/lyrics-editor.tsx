@@ -29,7 +29,8 @@ export function LyricsEditor({
   const [armDelete, setArmDelete] = useState(false);
   const [pending, start] = useTransition();
   const mountRef = useRef<HTMLDivElement>(null);
-  const yt = useYouTubePlayer(mountRef, videoId);
+  // The player box is on the page only once there are lines: with videoId from the start the player never mounted.
+  const yt = useYouTubePlayer(mountRef, lines.length > 0 ? videoId : null);
   const manual = useManualClock();
   const clock = videoId && yt.status !== "error" ? yt.clock : manual.clock;
   const timed = lines.filter((l) => l.startMs !== null).length;
@@ -63,7 +64,13 @@ export function LyricsEditor({
           {videoId && (
             <div className="relative mx-auto aspect-video max-w-xl overflow-hidden rounded-md bg-black">
               <div ref={mountRef} className="absolute inset-0 [&>iframe]:h-full [&>iframe]:w-full" />
+              {yt.status === "loading" && <p className="absolute inset-0 flex items-center justify-center text-sm text-white/80">{t.karaoke.loadingPlayer}</p>}
             </div>
+          )}
+          {videoId && yt.status === "error" && (
+            <p role="status" className="rounded-lg border border-warning/50 bg-warning/5 p-3 text-sm">
+              {[100, 101, 150].includes(yt.errorCode ?? 0) ? t.karaoke.embedBlocked : t.karaoke.playerFailed}
+            </p>
           )}
           <div className="flex gap-2">
             <Button variant="secondary" aria-label={t.karaoke.play} onClick={() => clock.play()}>
@@ -79,6 +86,7 @@ export function LyricsEditor({
             onChange={(l) => {
               setLines(l);
               setSaved(false);
+              setFailed(false);
             }}
             getNow={() => clock.getMs()}
             t={e}
@@ -113,7 +121,8 @@ export function LyricsEditor({
                 setArmDelete(false);
                 start(async () => {
                   const r = await deleteLyricsAction(performanceId).catch(() => ({ ok: false }));
-                  if (!r.ok) return setFailed(true);
+                  setFailed(!r.ok);
+                  if (!r.ok) return;
                   setLines([]);
                   setText("");
                 });

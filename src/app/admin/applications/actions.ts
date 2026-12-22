@@ -77,11 +77,12 @@ export async function saveAdminApplication(_prev: AdminAppState, formData: FormD
   return { status: "saved", id: data };
 }
 
-export type StatusChangeResult = { ok: true } | { ok: false; code: "generic" | "eventFull" | "notFound" };
+export type StatusChangeResult = { ok: true } | { ok: false; code: "generic" | "changed" };
 
 /**
- * Inline "Approve / Reject" from the applications table. Goes through the same admin_save_performance RPC
- * as the edit form (admin check in the RPC + one "performance.update" audit entry), keeping every other field as is.
+ * "Approve / Reject" from the applications table and the queue. Updates only application_status, so a member's edit
+ * made at the same moment is kept, and only while the row is pending: a cancelled or already reviewed application is
+ * never revived. RLS allows the update to admins; the performances_audit trigger logs it ("performances.update").
  */
 export async function setApplicationStatusAction(id: string, status: "approved" | "rejected"): Promise<StatusChangeResult> {
   await requireAdmin();
@@ -89,45 +90,29 @@ export async function setApplicationStatusAction(id: string, status: "approved" 
   if (!input.success) return { ok: false, code: "generic" };
 
   const supabase = await createClient();
-  const { data: p } = await supabase
+  const { data, error } = await supabase
     .from("performances")
-    .select("*, performance_participants(user_id, display_name, created_at)")
+    .update({ application_status: input.data.status })
     .eq("id", input.data.id)
-    .maybeSingle();
-  if (!p) return { ok: false, code: "notFound" };
-
-  const participants = [...p.performance_participants]
-    .sort((a, b) => a.created_at.localeCompare(b.created_at))
-    .map(({ user_id, display_name }) => ({ user_id, display_name }));
-  const { error } = await supabase.rpc("admin_save_performance", {
-    p_id: p.id,
-    p_event_id: p.event_id,
-    p_owner_user_id: p.owner_user_id,
-    p_owner_display_name: p.owner_display_name,
-    p_performance_type: p.performance_type,
-    p_song_title: p.song_title,
-    p_artist: p.artist,
-    p_track_url: p.track_url,
-    p_source_platform: p.source_platform,
-    p_additional_notes: p.additional_notes,
-    p_application_status: input.data.status,
-    p_participants: participants,
-  });
-  if (error) return { ok: false, code: mapApplicationDbError(error.message) === "eventFull" ? "eventFull" : "generic" };
+    .eq("application_status", "pending")
+    .select("id");
   revalidatePath("/", "layout");
-  return { ok: true };
+  if (error) return { ok: false, code: "generic" };
+  return data.length > 0 ? { ok: true } : { ok: false, code: "changed" };
 }
 
-export async function updateTrackUrlAction(performanceId: string, url: string): Promise<{ ok: boolean }> {
+export async function updateTrackUrlAction(performanceId: string, url: string): Promise<{ ok: true } | { ok: false; code: "invalid" | "generic" }> {
   await requireAdmin();
   const { normalizeTrackUrl, detectSourcePlatform } = await import("@/lib/domain/media");
   const normalized = normalizeTrackUrl(url);
-  if (!normalized) return { ok: false };
+  if (!normalized || !z.string().uuid().safeParse(performanceId).success) return { ok: false, code: "invalid" };
   const supabase = await createClient();
-  const { error } = await supabase
+  // .select(): RLS or a deleted row would otherwise look like a success with 0 rows changed.
+  const { data, error } = await supabase
     .from("performances")
     .update({ track_url: normalized, source_platform: detectSourcePlatform(normalized) })
-    .eq("id", performanceId);
-  revalidatePath("/admin", "layout");
-  return { ok: !error };
+    .eq("id", performanceId)
+    .select("id");
+  revalidatePath("/", "layout");
+  return !error && data.length > 0 ? { ok: true } : { ok: false, code: "generic" };
 }

@@ -1,8 +1,14 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { getDictionary } from "@/lib/i18n/server";
 import { getAdminCurrentEvent, listEventsForAdmin } from "@/lib/data/admin";
 import { Badge, ButtonLink, Card, PageHeader, cn } from "@/components/ui";
 import { EventForm } from "./event-form";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getDictionary();
+  return { title: t.adminEvent.title };
+}
 
 export default async function AdminEventPage({ searchParams }: { searchParams: Promise<{ id?: string; new?: string }> }) {
   const [{ id, new: isNew }, { t }, events, current] = await Promise.all([

@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getDictionary } from "@/lib/i18n/server";
@@ -6,7 +7,8 @@ import { Avatar, Card, CardTitle } from "@/components/ui";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function loadProfile(id: string) {
+/** Cached per request: the page title and the page itself both need it. */
+const loadProfile = cache(async (id: string) => {
   if (!UUID_RE.test(id)) return null;
   const supabase = await createClient();
   // Only public columns are selected; contact rows are filtered by RLS (is_public).
@@ -26,11 +28,11 @@ async function loadProfile(id: string) {
       .limit(20),
   ]);
   return profile ? { profile, contact, history: history ?? [] } : null;
-}
+});
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
-  const data = await loadProfile((await params).id);
-  return { title: data?.profile.display_name ?? "Profile" };
+  const [data, { t }] = await Promise.all([params.then((p) => loadProfile(p.id)), getDictionary()]);
+  return { title: data?.profile.display_name ?? t.publicProfile.notFound };
 }
 
 export default async function PublicProfilePage({ params }: { params: Promise<{ id: string }> }) {

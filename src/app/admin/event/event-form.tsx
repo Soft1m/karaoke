@@ -7,6 +7,8 @@ import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { format } from "@/lib/i18n/config";
 import { EVENT_STATUSES } from "@/lib/domain/event";
 import type { Tables } from "@/lib/supabase/database.types";
+import { Select } from "../select";
+import { guarded, useFocusInvalid } from "../use-admin-action";
 import { saveEvent, type EventFormState } from "./actions";
 
 /** ISO → value for <input type="datetime-local"> in the admin's own timezone. */
@@ -21,8 +23,16 @@ const DATE_FIELDS = ["starts_at", "registration_start", "registration_end"] as c
 
 export function EventForm({ event, t }: { event: Tables<"events"> | null; t: Dictionary }) {
   const router = useRouter();
-  const [state, action, pending] = useActionState<EventFormState, FormData>(saveEvent, { status: "idle" });
-  const errors = state.status === "error" ? state.errors : {};
+  const [state, action, pending] = useActionState<EventFormState, FormData>(
+    guarded(saveEvent, { status: "error", id: event?.id ?? null, errors: { form: "generic" } }),
+    { status: "idle" },
+  );
+  // The component stays mounted when another event is picked: a result belongs only to the event it was for.
+  const mine = state.status !== "idle" && state.id === (event?.id ?? null);
+  const errors = mine && state.status === "error" ? state.errors : {};
+  const formRef = useFocusInvalid(state, state.status === "error");
+  // Created, but the redirect to its page is still loading: a second click would create a duplicate.
+  const redirecting = state.status === "saved" && !event;
   const e = t.adminEvent;
 
   useEffect(() => {
@@ -47,7 +57,7 @@ export function EventForm({ event, t }: { event: Tables<"events"> | null; t: Dic
   };
 
   return (
-    <form onSubmit={submit} className="space-y-6" key={event?.id ?? "new"} noValidate>
+    <form ref={formRef} onSubmit={submit} className="space-y-6" key={event?.id ?? "new"} noValidate>
       <input type="hidden" name="id" value={event?.id ?? ""} />
       <Card className="space-y-5">
         <Field label={e.name} htmlFor="name" error={msg(errors.name)}>
@@ -61,18 +71,13 @@ export function EventForm({ event, t }: { event: Tables<"events"> | null; t: Dic
             <Input id="starts_at" name="starts_at" aria-invalid={!!errors.starts_at} type="datetime-local" defaultValue={toLocalInput(event?.starts_at ?? null)} />
           </Field>
           <Field label={e.status} htmlFor="status">
-            <select
-              id="status"
-              name="status"
-              defaultValue={event?.status ?? "draft"}
-              className="h-11 w-full rounded-md border border-border bg-bg/60 px-3 text-text focus:border-accent focus:outline-none"
-            >
+            <Select id="status" name="status" defaultValue={event?.status ?? "draft"}>
               {EVENT_STATUSES.map((s) => (
                 <option key={s} value={s}>
                   {t.home.status[s]}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
         </div>
       </Card>
@@ -96,18 +101,18 @@ export function EventForm({ event, t }: { event: Tables<"events"> | null; t: Dic
           </Field>
         </div>
         <div className="space-y-1">
-          <Checkbox name="auto_approve" label={e.autoApprove} defaultChecked={event?.auto_approve ?? true} />
-          <p className="pl-8 text-sm text-muted">{e.autoApproveHint}</p>
+          <Checkbox name="auto_approve" label={e.autoApprove} aria-describedby="auto_approve-hint" defaultChecked={event?.auto_approve ?? true} />
+          <p id="auto_approve-hint" className="pl-8 text-sm text-muted">{e.autoApproveHint}</p>
         </div>
         <Checkbox name="is_public" label={e.isPublic} defaultChecked={event?.is_public ?? true} />
       </Card>
 
       <div className="flex items-center gap-4">
-        <Button type="submit" size="lg" disabled={pending}>
-          {pending ? t.common.saving : event ? e.save : e.create}
+        <Button type="submit" size="lg" disabled={pending || redirecting}>
+          {pending || redirecting ? t.common.saving : event ? e.save : e.create}
         </Button>
         <p aria-live="polite" role="status" className="text-sm">
-          {state.status === "saved" && <span className="text-success">{e.saved}</span>}
+          {mine && state.status === "saved" && <span className="text-success">{e.saved}</span>}
           {errors.form && <span className="text-danger">{t.common.somethingWentWrong}</span>}
         </p>
       </div>

@@ -103,10 +103,10 @@ export function LinesEditor({
             )}
           >
             <TimeInput value={l.startMs} onCommit={(ms) => setTime(i, ms)} label={t.timeLabel} />
-            <SmallBtn label="-0.1 s" onClick={() => l.startMs !== null && setTime(i, l.startMs - 100)}>
+            <SmallBtn label={`−0.1 ${t.seconds}`} onClick={() => l.startMs !== null && setTime(i, l.startMs - 100)}>
               −.1
             </SmallBtn>
-            <SmallBtn label="+0.1 s" onClick={() => l.startMs !== null && setTime(i, l.startMs + 100)}>
+            <SmallBtn label={`+0.1 ${t.seconds}`} onClick={() => l.startMs !== null && setTime(i, l.startMs + 100)}>
               +.1
             </SmallBtn>
             <SmallBtn label={t.setFromPlayer} onClick={() => setTime(i, getNow())}>

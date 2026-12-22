@@ -50,6 +50,7 @@ export default async function KaraokePage({ params }: { params: Promise<{ id: st
         originalUrl={p.original_url}
         trackUrl={p.track_url}
         videoHasLyrics={p.video_has_lyrics}
+        liveStatus={{ application_status: p.application_status, queue_status: p.queue_status }}
         initialLines={data.lyrics?.lines ?? null}
         initialOffsetMs={data.lyrics?.offsetMs ?? 0}
         initialRate={data.lyrics?.rate ?? 1}

@@ -37,7 +37,7 @@ The site is in English and Ukrainian.
 - Votes are 1–10. The ranking is by **total points**.
   - The leaderboard and all results are **admin-only**, enforced in the UI and by RLS.
   - There is no average rating.
-  - Ties are resolved manually by the admins.
+  - Ties: performers with the same total points share the place; if several share first place, all of them are winners (owner, 2026-12-22).
 - "My votes" is personal: each user sees only their own ratings.
 - No CSV export. Account deletion has a 7-day grace period.
 - Hosting is free tier; the site lives for about a month. Budget for paid services: up to $100 in total. Ask before any subscription.

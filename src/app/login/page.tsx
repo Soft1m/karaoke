@@ -11,8 +11,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t.login.title };
 }
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
-  const { next } = await searchParams;
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string }> }) {
+  const { next, error } = await searchParams;
   const nextPath = safeNextPath(next);
   if (await getCurrentUser()) redirect(nextPath);
   const { t } = await getDictionary();
@@ -24,7 +24,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <h1 className="text-2xl font-bold tracking-tight">{t.login.title}</h1>
           <p className="text-sm text-muted">{t.login.subtitle}</p>
         </div>
-        <LoginForm t={t.login} next={nextPath} />
+        <LoginForm t={t.login} next={nextPath} linkFailed={error === "link"} />
       </Card>
     </div>
   );

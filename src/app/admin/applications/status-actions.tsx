@@ -1,11 +1,14 @@
 "use client";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import { format } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { cn } from "@/components/ui";
+import { useAdminAction } from "../use-admin-action";
 import { setApplicationStatusAction } from "./actions";
 
 const ANNOUNCE = "admin-apps:announce";
+type Message = { text: string; failed?: boolean };
+const announce = (detail: Message) => window.dispatchEvent(new CustomEvent<Message>(ANNOUNCE, { detail }));
 
 /**
  * Approve / Reject keys for a pending row. They sit above the row's stretched link (relative z-10).
@@ -13,21 +16,24 @@ const ANNOUNCE = "admin-apps:announce";
  * so the result is announced by <StatusAnnouncer> at page level, which outlives the row.
  */
 export function StatusActions({ id, name, t }: { id: string; name: string; t: Dictionary["adminApps"] }) {
-  const [pending, start] = useTransition();
+  const { pending, run } = useAdminAction();
   const [busy, setBusy] = useState<"approved" | "rejected" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const run = (status: "approved" | "rejected") => {
+  const decide = (status: "approved" | "rejected") => {
     setError(null);
     setBusy(status);
-    start(async () => {
+    run(async () => {
       const res = await setApplicationStatusAction(id, status).catch(() => ({ ok: false as const, code: "generic" as const }));
       if (res.ok) {
-        window.dispatchEvent(new CustomEvent(ANNOUNCE, { detail: format(status === "approved" ? t.approvedMsg : t.rejectedMsg, { name }) }));
+        announce({ text: format(status === "approved" ? t.approvedMsg : t.rejectedMsg, { name }) });
+      } else if (res.code === "changed") {
+        announce({ text: format(t.statusChanged, { name }), failed: true }); // the refreshed row has no keys left
       } else {
-        setError(res.code === "eventFull" ? t.errors.eventFull : t.statusFailed);
+        setError(t.statusFailed);
       }
       setBusy(null);
+      return res;
     });
   };
 
@@ -38,7 +44,7 @@ export function StatusActions({ id, name, t }: { id: string; name: string; t: Di
       <div role="group" aria-label={format(t.decisionFor, { name })} aria-busy={pending || undefined} className="flex flex-wrap gap-2">
         <button
           type="button"
-          onClick={() => run("approved")}
+          onClick={() => decide("approved")}
           disabled={pending}
           className={cn(key, "border-success/50 bg-success/10 text-success hover:bg-success/20")}
         >
@@ -46,7 +52,7 @@ export function StatusActions({ id, name, t }: { id: string; name: string; t: Di
         </button>
         <button
           type="button"
-          onClick={() => run("rejected")}
+          onClick={() => decide("rejected")}
           disabled={pending}
           className={cn(key, "border-danger/40 bg-surface text-danger hover:bg-danger/10")}
         >
@@ -64,15 +70,20 @@ export function StatusActions({ id, name, t }: { id: string; name: string; t: Di
 
 /** Polite live region for the inline status changes; also visible as a short confirmation line. */
 export function StatusAnnouncer() {
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useState<Message>({ text: "" });
+  const ref = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    const on = (e: Event) => setMsg((e as CustomEvent<string>).detail);
+    const on = (e: Event) => {
+      setMsg((e as CustomEvent<Message>).detail);
+      // The pressed key goes away with its row; without this a keyboard user is thrown back to the top of the page.
+      if (document.activeElement === document.body) ref.current?.focus({ preventScroll: true });
+    };
     window.addEventListener(ANNOUNCE, on);
     return () => window.removeEventListener(ANNOUNCE, on);
   }, []);
   return (
-    <p role="status" aria-live="polite" className={cn("text-sm font-medium text-success", !msg && "sr-only")}>
-      {msg}
+    <p ref={ref} tabIndex={-1} role="status" aria-live="polite" className={cn("rounded-sm text-sm font-medium", msg.failed ? "text-danger" : "text-success", !msg.text && "sr-only")}>
+      {msg.text}
     </p>
   );
 }

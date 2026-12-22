@@ -16,7 +16,7 @@ export function YourTurnBanner({ items, userId, t }: { items: QueueItem[]; userI
       <p className="flex-1">
         <span className="display-type flex items-center gap-2 text-lg leading-snug">
           <Icon name={mine.queue_status === "performing" ? "play" : "next"} className="your-turn-icon text-accent" />
-          {t.karaoke.yourTurn}
+          {mine.queue_status === "performing" ? t.karaoke.yourTurn : t.karaoke.youAreNext}
         </span>
         <span className="mt-1 block pl-6 text-sm text-muted">
           {mine.song_title} — {mine.artist}

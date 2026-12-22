@@ -4,9 +4,12 @@ import { Room, RoomEvent, Track, type RemoteParticipant, type RemoteTrack, type 
 import { Badge, Button, Card, Icon, LiveDot, cn } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import type { LyricLine } from "@/lib/domain/lyrics";
+import { isAirChoiceActive, pickOnAir, type AirChoice } from "@/lib/domain/stage";
 import { LyricsView } from "@/components/karaoke/lyrics-view";
 import { Slider } from "@/components/live/go-live";
+import { AirPanel } from "./air-panel";
 import { HostMixer } from "./host-mixer";
+import { usePerforming } from "./use-performing";
 import { ghostOf } from "@/components/player/lcd";
 import { getHostLiveToken, getStageLyrics } from "@/app/live-actions";
 
@@ -35,10 +38,12 @@ type Mixer = {
   master: GainNode;
   voiceMeter: AnalyserNode;
   musicMeter: AnalyserNode;
-  sources: Map<string, { node: MediaStreamAudioSourceNode; el: HTMLMediaElement }>;
+  sources: Map<string, { node: MediaStreamAudioSourceNode; el: HTMLMediaElement; bus: GainNode; identity: string }>;
 };
 
 const STORAGE_KEY = "karaoke.live.host.v2"; // v2: absolute settings (performer sends unmixed audio)
+/** Who the host put on air. Its own key: a live decision shared with the output window, not a saved setting. */
+const AIR_KEY = "karaoke.live.host.air";
 const DEFAULTS: HostSettings = { volume: 100, voiceVol: 100, musicVol: 80, syncMs: 80, lyricsDelay: 150, view: "auto" };
 const STALE_MS = 1500;
 const OUTPUT_CHANNEL = "karaoke-stage-output";
@@ -55,6 +60,14 @@ function loadSettings(): HostSettings {
     /* storage unavailable */
   }
   return DEFAULTS;
+}
+
+function loadAirChoice(): AirChoice {
+  try {
+    return JSON.parse(window.localStorage.getItem(AIR_KEY) ?? "null") as AirChoice;
+  } catch {
+    return null;
+  }
 }
 
 function parseMeta(p: RemoteParticipant): Live {
@@ -94,7 +107,18 @@ function buildMixer(): Mixer {
  * Host side: receives the performer's voice, music and stage picture and mixes them HERE with the
  * host's own settings. Share THIS tab with sound to Discord (Go Live) to broadcast the performance.
  */
-export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]; k: Dictionary["karaoke"]; variant?: "control" | "output" }) {
+export function HostStage({
+  t,
+  k,
+  variant = "control",
+  eventId = null,
+}: {
+  t: Dictionary["live"];
+  k: Dictionary["karaoke"];
+  variant?: "control" | "output";
+  /** The active event: its "performing" performance is on air by default. */
+  eventId?: string | null;
+}) {
   const [status, setStatus] = useState<"idle" | "connecting" | "connected" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
   const [live, setLive] = useState<Live[]>([]);
@@ -114,11 +138,30 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
 
-  useEffect(() => setSettings(loadSettings()), []);
+  // Exactly one performer is on air: the one whose turn it is in the queue, unless the host decides otherwise.
+  const performingId = usePerforming(eventId);
+  const [airChoice, setAirChoice] = useState<AirChoice>(null);
+  const onAir = pickOnAir(live, airChoice, performingId);
+  const onAirRef = useRef<string | null>(null);
+  onAirRef.current = onAir;
+  const chooseAir = (choice: AirChoice) => {
+    setAirChoice(choice);
+    try {
+      window.localStorage.setItem(AIR_KEY, JSON.stringify(choice));
+    } catch {
+      /* storage unavailable: the choice still works in this window */
+    }
+  };
+
+  useEffect(() => {
+    setSettings(loadSettings());
+    setAirChoice(loadAirChoice());
+  }, []);
   // Settings changed in another window (the control page drives the output window)
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.key === STORAGE_KEY) setSettings(loadSettings());
+      if (e.key === AIR_KEY) setAirChoice(loadAirChoice());
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
@@ -194,12 +237,10 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
         .map(parseMeta),
     );
 
-  const onSubscribed = (track: RemoteTrack, pub: RemoteTrackPublication, room: Room) => {
+  const onSubscribed = (track: RemoteTrack, pub: RemoteTrackPublication, identity: string, room: Room) => {
     const m = mixer.current;
-    if (track.kind === Track.Kind.Video) {
-      // The <video> may not be mounted yet (tracks arrive while connecting) — attached in an effect below.
-      setScreenTrack(track);
-    } else if (m) {
+    // Video is picked up by the on-air effect below.
+    if (track.kind !== Track.Kind.Video && m) {
       // Chrome only feeds remote WebRTC audio into Web Audio while the stream also plays in a media
       // element. Use our OWN silent element, not track.attach(): LiveKit's startAudio() un-mutes every
       // attached element, which made each track play twice (once here, once through the mixer).
@@ -212,8 +253,9 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
       void el.play().catch(() => {});
       const node = m.ctx.createMediaStreamSource(new MediaStream([track.mediaStreamTrack]));
       const isMusic = pub.trackName === "music" || pub.source === Track.Source.ScreenShareAudio;
-      node.connect(isMusic ? m.musicBus : m.voiceBus);
-      m.sources.set(pub.trackSid, { node, el });
+      const bus = isMusic ? m.musicBus : m.voiceBus;
+      if (identity === onAirRef.current) node.connect(bus);
+      m.sources.set(pub.trackSid, { node, el, bus, identity });
     }
     refreshLive(room);
   };
@@ -233,6 +275,33 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
     }
     refreshLive(room);
   };
+
+  // Receive and mix only the performer on air. Switching cuts the old sound at once, before the server confirms.
+  useEffect(() => {
+    const room = roomRef.current;
+    if (!room || status !== "connected") return;
+    for (const s of mixer.current?.sources.values() ?? []) {
+      if (s.identity === onAir) s.node.connect(s.bus); // connecting again is a no-op
+      else s.node.disconnect();
+    }
+    let picture: RemoteTrack | null = null;
+    for (const p of room.remoteParticipants.values()) {
+      const wanted = p.identity === onAir;
+      for (const pub of p.trackPublications.values()) {
+        if (pub.isDesired !== wanted) pub.setSubscribed(wanted);
+        if (wanted && pub.isSubscribed && pub.track?.kind === Track.Kind.Video) picture = pub.track;
+      }
+    }
+    setScreenTrack(picture);
+  }, [onAir, live, status]);
+
+  // Another performer: drop the previous one's position and lyrics.
+  useEffect(() => {
+    pos.current = null;
+    lyricsFor.current = null;
+    setInfo(null);
+    setLines(null);
+  }, [onAir]);
 
   /** Releases the room, the audio graph and every per-track element (used by disconnect, errors and drops). */
   const teardown = async () => {
@@ -256,12 +325,16 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
     let room: Room | null = null;
     try {
       const tok = await getHostLiveToken();
-      if (!tok.ok) throw new Error(tok.error === "notConfigured" ? t.notConfigured : tok.error === "noEvent" ? t.noEvent : t.forbidden);
+      if (!tok.ok) {
+        setError(tok.error === "notConfigured" ? t.notConfigured : tok.error === "noEvent" ? t.noEvent : t.forbidden);
+        setStatus("error");
+        return;
+      }
       mixer.current = buildMixer();
       await mixer.current.ctx.resume();
       const r = new Room({ adaptiveStream: false });
       room = r;
-      r.on(RoomEvent.TrackSubscribed, (track, pub) => onSubscribed(track, pub, r))
+      r.on(RoomEvent.TrackSubscribed, (track, pub, p) => onSubscribed(track, pub, p.identity, r))
         .on(RoomEvent.TrackUnsubscribed, (track, pub) => onUnsubscribed(track, pub, r))
         .on(RoomEvent.ParticipantConnected, () => refreshLive(r))
         .on(RoomEvent.ParticipantDisconnected, (p) => {
@@ -269,14 +342,16 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
           refreshLive(r);
         })
         .on(RoomEvent.TrackPublished, () => refreshLive(r))
+        .on(RoomEvent.TrackUnpublished, () => refreshLive(r))
         .on(RoomEvent.Disconnected, () => {
           // Dropped by the network/server (our own disconnect clears roomRef first): free the mixer too.
           if (roomRef.current !== r) return;
           void teardown();
+          setError(t.stageLost);
           setStatus("idle");
         })
         .on(RoomEvent.DataReceived, (payload, participant, _kind, topic) => {
-          if (topic !== "pos" || !participant) return;
+          if (topic !== "pos" || !participant || participant.identity !== onAirRef.current) return;
           try {
             const m = JSON.parse(new TextDecoder().decode(payload));
             if (m.type !== "pos") return;
@@ -296,7 +371,7 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
             /* ignore */
           }
         });
-      await r.connect(tok.url, tok.token);
+      await r.connect(tok.url, tok.token, { autoSubscribe: false }); // only the performer on air, see the effect above
       await r.startAudio();
       roomRef.current = r;
       refreshLive(r);
@@ -305,7 +380,8 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
       // Don't leak a half-open room or a running AudioContext; a retry builds fresh ones.
       roomRef.current = room;
       await teardown();
-      setError(e instanceof Error ? e.message : String(e));
+      console.error(e);
+      setError(t.stageFailed); // LiveKit's own messages are technical and English only
       setStatus("error");
     }
   };
@@ -386,7 +462,7 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
     return p.ms + elapsed - settingsRef.current.lyricsDelay;
   }, []);
 
-  const current = live.find((l) => l.identity === info?.identity) ?? live[0];
+  const current = live.find((l) => l.identity === onAir);
   // Minus with lyrics burned into the video → our lyrics don't match it; show the performer's screen.
   const autoScreen = !!info && info.mode === "minus" && info.videoHasLyrics;
   const showScreen = hasScreen && (settings.view === "screen" || (settings.view === "auto" && (autoScreen || !lines?.length)));
@@ -416,7 +492,7 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
           />
         ) : (
           <div className={cn("flex items-center justify-center px-6 text-center text-stage-text/70", fill ? "h-full text-xl" : "h-40 text-sm")}>
-            {current ? (settings.view === "screen" ? t.noScreen : t.noLyrics) : t.waiting}
+            {current ? (settings.view === "screen" ? t.noScreen : t.noLyrics) : live.length > 0 ? t.airNobody : t.waiting}
           </div>
         ))}
       {current && (
@@ -442,7 +518,11 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
               ▶ {status === "connecting" ? t.starting : t.startOutput}
             </Button>
             <p className="max-w-md text-center text-sm text-muted">{t.outputHint}</p>
-            {error && <p className="text-sm text-danger">{error}</p>}
+            {error && (
+              <p role="alert" className="text-sm text-danger">
+                {error}
+              </p>
+            )}
           </div>
         )}
         <div ref={audioBox} className="hidden" />
@@ -505,10 +585,20 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
                   </span>
                 </>
               )}
-              {live.length > 1 && <span className="text-sm text-warning">{t.multipleLive.replace("{n}", String(live.length))}</span>}
             </div>
           ) : (
-            <Card className="text-center text-muted">{t.waiting}</Card>
+            live.length === 0 && <Card className="text-center text-muted">{t.waiting}</Card>
+          )}
+          {live.length > 0 && (
+            <AirPanel
+              live={live}
+              onAir={onAir}
+              performingId={performingId}
+              manual={isAirChoiceActive(airChoice, performingId)}
+              t={t}
+              onPick={(identity) => chooseAir({ identity, during: performingId, at: Date.now() })}
+              onFollow={() => chooseAir(null)}
+            />
           )}
 
           <HostMixer t={t} settings={settings} update={update} voiceRef={voiceBar} musicRef={musicBar} latencyMs={info?.latencyMs ?? null} />

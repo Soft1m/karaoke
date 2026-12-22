@@ -85,6 +85,7 @@ export function MobileNav({
               <li key={l.href}>
                 <Link
                   href={l.href}
+                  onClick={() => setOpen(false)} // also closes it when the link is the current page
                   className="flex min-h-12 items-center rounded-md px-3 text-base hover:bg-surface-2"
                   aria-current={isCurrent(pathname, l.href) ? "page" : undefined}
                 >

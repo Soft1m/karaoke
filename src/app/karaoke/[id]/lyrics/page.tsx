@@ -1,12 +1,19 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getDictionary } from "@/lib/i18n/server";
 import { requireUser } from "@/lib/data/session";
 import { getKaraokeData } from "@/lib/data/karaoke";
+import { toTrackTime } from "@/lib/domain/lyrics";
 import { getYouTubeVideoId } from "@/lib/domain/media";
 import { Card, PageHeader } from "@/components/ui";
 import { LyricsEditor } from "@/components/karaoke/lyrics-editor";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getDictionary();
+  return { title: t.lyricsEditor.title };
+}
 
 export default async function LyricsEditorPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -24,7 +31,8 @@ export default async function LyricsEditorPage({ params }: { params: Promise<{ i
       <LyricsEditor
         performanceId={id}
         videoId={getYouTubeVideoId(data.performance.original_url ?? data.performance.track_url)}
-        initialLines={data.lyrics?.lines ?? null}
+        // Saving here resets the offset and tempo tuned on the karaoke screen, so bake them into the times first.
+        initialLines={data.lyrics ? toTrackTime(data.lyrics.lines, data.lyrics.offsetMs, data.lyrics.rate) : null}
         t={t}
       />
     </div>

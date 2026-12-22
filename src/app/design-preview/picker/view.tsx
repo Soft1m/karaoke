@@ -17,7 +17,7 @@ export function PickerPreview({ t }: { t: Dictionary["songPicker"] }) {
         <Icon name="search" />
         {t.refind}
       </Button>
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         <section className="picker-list space-y-2 rounded-lg border border-accent/40 bg-surface p-3">
           <h3 className="font-semibold">{t.singerTitle}</h3>
           <p className="text-xs text-muted">{t.singerHint.replace("{len}", "03:34")}</p>

@@ -51,7 +51,7 @@ export function SortHeader({
     <th scope="col" aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : undefined} className={cn("px-3 py-2.5 font-semibold", className)}>
       <Link href={href(col, next)} scroll={false} className={cn("inline-flex items-center gap-1 hover:text-text", active && "text-text")}>
         {label}
-        <span aria-hidden className={cn("text-[0.625rem]", !active && "opacity-30")}>
+        <span aria-hidden className={cn("text-[0.625rem]", !active && "opacity-70")}>
           {active ? (dir === "asc" ? "▲" : "▼") : "▲▼"}
         </span>
       </Link>
@@ -61,7 +61,7 @@ export function SortHeader({
 
 export function DataTable({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn("admin-table overflow-x-auto rounded-lg border border-border bg-surface", className)}>
+    <div className={cn("admin-table relative overflow-x-auto rounded-lg border border-border bg-surface", className)}>
       <table className="w-full border-collapse text-sm">{children}</table>
     </div>
   );

@@ -2425,7 +2425,7 @@
 }
 
 /* 3 · Event description plate + how-to steps */
-[data-design="F"] .event-info { display: grid; gap: 1rem; width: 100%; max-width: 52rem; margin-inline: auto; align-items: start; }
+[data-design="F"] .event-info { display: grid; gap: 1rem; width: 100%; max-width: 52rem; margin-inline: auto; }
 @media (min-width: 768px) {
   [data-design="F"] .event-info.has-steps { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
 }
@@ -2646,6 +2646,19 @@
 :root[data-design="admin"] .mobile-menu a[aria-current="page"] { box-shadow: inset 4px 0 0 var(--color-accent); }
 :root[data-design="admin"] .mobile-menu a:hover,
 :root[data-design="admin"] .mobile-menu button:hover { background: var(--color-surface-2); }
+
+/* admin · phone checkboxes: the shared tick is a white SVG, 2:1 on the light-blue accent of the dark theme.
+   Draw it as a mask in the ink that belongs on the accent. */
+@media (max-width: 639px) {
+  :root[data-design="admin"] main input[type="checkbox"]:checked::before { background: var(--color-accent); }
+  :root[data-design="admin"] main input[type="checkbox"]:checked::after {
+    content: "";
+    position: absolute;
+    inset: 14px;
+    background: var(--color-text-inverse);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+}
 
 /* admin · theme switch (Light / Dark / Auto) in the admin tab row */
 .theme-switch {

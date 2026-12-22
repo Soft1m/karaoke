@@ -566,7 +566,7 @@
   --color-surface: light-dark(#ffffff, #171c23);
   --color-surface-2: light-dark(#eceef2, #212833);
   --color-border: light-dark(#d6dae1, #343d4a);
-  --color-border-strong: light-dark(#aeb5c1, #6b7685);
+  --color-border-strong: light-dark(#7f8896, #6b7685);   /* inputs, selects, keys: ≥ 3:1 on every surface in both themes */
   --color-text: light-dark(#14171c, #e7eaf0);
   --color-text-muted: light-dark(#4b5563, #a9b2c0);
   --color-text-inverse: light-dark(#ffffff, #0f1318);
@@ -581,7 +581,7 @@
 
   /* admin-only roles used by the header keys and the theme switch (directions.css) */
   --admin-header-bg: light-dark(rgb(255 255 255 / 0.92), rgb(23 28 35 / 0.92));
-  --admin-key-border: light-dark(#c3c9d3, #6b7685);
+  --admin-key-border: light-dark(#7f8896, #6b7685);
   --admin-key-pressed: light-dark(#e1e4ea, #0b0e12);
   --admin-tint: light-dark(#e8f1fb, #1a2b40);            /* current key / selected segment: accent on it 5.8 / 6.9:1 */
   --admin-shadow: light-dark(rgb(16 24 40 / 0.06), rgb(0 0 0 / 0.4));

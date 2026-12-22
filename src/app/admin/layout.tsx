@@ -13,8 +13,8 @@ import { AdminNav } from "./admin-nav";
 export const dynamic = "force-dynamic";
 // A plain string title here would drop the root template for admin sub-pages, so re-declare it.
 export async function generateMetadata(): Promise<Metadata> {
-  const siteTitle = await getSiteTitle();
-  return { title: { default: "Admin", template: `%s · ${siteTitle}` } };
+  const [{ t }, siteTitle] = await Promise.all([getDictionary(), getSiteTitle()]);
+  return { title: { default: t.admin.title, template: `%s · ${siteTitle}` } };
 }
 
 /** Pending applications of the event admins work on: one head-only count query, no rows transferred. */
@@ -37,6 +37,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   return (
     <div className="space-y-6">
       <AdminNav
+        label={t.admin.title}
         theme={theme}
         themeLabels={adminThemeLabels(t.adminNav)}
         links={[

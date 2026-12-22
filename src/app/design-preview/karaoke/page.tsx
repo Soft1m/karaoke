@@ -31,6 +31,7 @@ export default async function KaraokePreview() {
         originalUrl="https://www.youtube.com/watch?v=AAAAAAAAAAA"
         trackUrl="https://www.youtube.com/watch?v=BBBBBBBBBBB"
         videoHasLyrics={false}
+        liveStatus={{ application_status: "approved", queue_status: p.queue_status }}
         initialLines={fakeLines}
         initialOffsetMs={0}
         initialRate={1}

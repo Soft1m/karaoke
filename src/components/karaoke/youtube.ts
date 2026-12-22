@@ -52,7 +52,7 @@ const safe = <T,>(fn: () => T, fallback: T): T => {
 function loadYouTubeApi(): Promise<YTNamespace> {
   if (window.YT?.Player) return Promise.resolve(window.YT);
   if (!apiPromise) {
-    apiPromise = new Promise((resolve) => {
+    apiPromise = new Promise((resolve, reject) => {
       const prev = window.onYouTubeIframeAPIReady;
       window.onYouTubeIframeAPIReady = () => {
         prev?.();
@@ -61,6 +61,12 @@ function loadYouTubeApi(): Promise<YTNamespace> {
       const s = document.createElement("script");
       s.src = "https://www.youtube.com/iframe_api";
       s.async = true;
+      // Blocked (ad blocker, no network): report it, and let the next attempt load the script again.
+      s.onerror = () => {
+        s.remove();
+        apiPromise = null;
+        reject(new Error("YouTube API failed to load"));
+      };
       document.head.appendChild(s);
     });
   }
@@ -96,10 +102,15 @@ export function useYouTubePlayer(mountRef: React.RefObject<HTMLDivElement | null
     if (!videoId || !mountRef.current) return;
     let cancelled = false;
     readyRef.current = false;
+    // Forget the previous video: a clock left "playing" would keep the lyrics running over the new, stopped one.
+    anchor.current = { ytMs: 0, at: 0, playing: false };
+    setStatus("loading");
+    setErrorCode(null);
+    setDuration(0);
     const host = document.createElement("div");
     mountRef.current.appendChild(host);
 
-    loadYouTubeApi().then((YT) => {
+    const onApi = (YT: YTNamespace) => {
       if (cancelled) return;
       playerRef.current = new YT.Player(host, {
         videoId,
@@ -140,6 +151,9 @@ export function useYouTubePlayer(mountRef: React.RefObject<HTMLDivElement | null
           },
         },
       });
+    };
+    loadYouTubeApi().then(onApi, () => {
+      if (!cancelled) setStatus("error");
     });
 
     return () => {

@@ -6,7 +6,10 @@ import { getAdminCurrentEvent } from "@/lib/data/admin";
 import { Badge, ButtonLink, Card, PageHeader } from "@/components/ui";
 import { RealtimeRefresh } from "@/components/features/realtime-refresh";
 
-export const metadata: Metadata = { title: "Admin" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getDictionary();
+  return { title: t.admin.title };
+}
 
 function Stat({ label, value, highlight, action }: { label: string; value: number | string; highlight?: boolean; action?: { href: string; label: string } }) {
   return (

@@ -4,7 +4,9 @@ import { AudioPresets, Room, RoomEvent, Track } from "livekit-client";
 import { Button, Icon, cn } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { getPerformerLiveToken } from "@/app/live-actions";
+import { canGoLive, isPerformanceOver, type LiveStatus } from "@/lib/domain/live";
 import { createNoiseGate } from "./noise-gate";
+import { useLiveStatus } from "./use-live-status";
 import { LevelBar, VuMeter } from "@/components/player/controls";
 
 type Status = "idle" | "starting" | "live" | "error";
@@ -34,6 +36,9 @@ function loadMic(): MicSettings {
   return MIC_DEFAULTS;
 }
 
+/** A failure with a message that is already translated for the performer. */
+class LiveError extends Error {}
+
 /** What the performer's screen reports to the host every 250 ms. */
 export type StageState = { lyricMs: number; playing: boolean; mode: "singer" | "minus"; videoHasLyrics: boolean; trackMs: number; durationMs: number };
 
@@ -45,11 +50,13 @@ export type StageState = { lyricMs: number; playing: boolean; mode: "singer" | "
  */
 export function GoLive({
   performanceId,
+  initialStatus,
   getState,
   getCropElement,
   t,
 }: {
   performanceId: string;
+  initialStatus: LiveStatus;
   getState: () => StageState;
   /** The part of the page to show to the host (video + lyrics). */
   getCropElement?: () => HTMLElement | null;
@@ -57,6 +64,9 @@ export function GoLive({
 }) {
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string | null>(null);
+  const turn = useLiveStatus(performanceId, initialStatus);
+  const allowed = canGoLive(turn);
+  const over = isPerformanceOver(turn);
   const rig = useRef<Rig | null>(null);
   const [mic, setMic] = useState<MicSettings>(MIC_DEFAULTS);
   const [gateOpen, setGateOpen] = useState(false);
@@ -94,13 +104,19 @@ export function GoLive({
 
   const start = async () => {
     setError(null);
+    // Phones, Safari and Firefox can't capture a tab with its sound: say so instead of a raw browser error.
+    if (!navigator.mediaDevices?.getDisplayMedia) {
+      setError(t.unsupported);
+      setStatus("error");
+      return;
+    }
     setStatus("starting");
     const streams: MediaStream[] = [];
     let ctx: AudioContext | null = null;
     let room: Room | null = null;
     try {
       const tok = await getPerformerLiveToken(performanceId);
-      if (!tok.ok) throw new Error(tok.error === "notConfigured" ? t.notConfigured : tok.error === "noEvent" ? t.noEvent : t.forbidden);
+      if (!tok.ok) throw new LiveError(tok.error === "notConfigured" ? t.notConfigured : tok.error === "notYourTurn" ? t.notYourTurn : t.forbidden);
 
       // 1) This tab: its sound is the karaoke track, its picture is what the host may show. Chrome/Edge desktop.
       const tab = await navigator.mediaDevices.getDisplayMedia({
@@ -113,7 +129,7 @@ export function GoLive({
         monitorTypeSurfaces: "exclude",
       } as DisplayMediaStreamOptions);
       streams.push(tab);
-      if (tab.getAudioTracks().length === 0) throw new Error(t.noTabAudio);
+      if (tab.getAudioTracks().length === 0) throw new LiveError(t.noTabAudio);
       const video = tab.getVideoTracks()[0];
       // Show only the stage (video + lyrics), not the whole page — Region Capture, Chrome only.
       try {
@@ -200,7 +216,8 @@ export function GoLive({
       // A dropped connection (network, server) must not leave the screen saying "on air".
       const liveRoom = room;
       liveRoom.on(RoomEvent.Disconnected, () => {
-        if (rig.current?.room === liveRoom) void stop();
+        // stop() clears the rig first, so this runs only when the connection dropped by itself.
+        if (rig.current?.room === liveRoom) void stop().then(() => setError(t.connectionLost));
       });
       if (unmounted.current) {
         void stop();
@@ -213,8 +230,11 @@ export function GoLive({
       void room?.disconnect().catch(() => {});
       void ctx?.close().catch(() => {});
       if (unmounted.current) return;
-      const msg = e instanceof Error ? e.message : String(e);
-      setError(/denied|NotAllowed/i.test(msg) ? t.permissionDenied : msg);
+      const name = e instanceof Error ? e.name : "";
+      if (!(e instanceof LiveError)) console.error(e);
+      setError(
+        e instanceof LiveError ? e.message : name === "NotAllowedError" ? t.permissionDenied : name === "NotFoundError" ? t.noMicrophone : t.startFailed,
+      );
       setStatus("error");
     }
   };
@@ -298,12 +318,20 @@ export function GoLive({
       ) : (
         // The key and its one-line description side by side; on phones the description goes under the key.
         <div className="golive-head grid items-center gap-x-4 gap-y-2 sm:grid-cols-[auto_minmax(0,1fr)]">
-          <Button onClick={() => void start()} disabled={status === "starting"} className="max-sm:w-full">
+          <Button onClick={() => void start()} disabled={status === "starting" || !allowed} aria-describedby="golive-hint" className="max-sm:w-full">
             <Icon name="mic" />
             {status === "starting" ? t.starting : t.goLive}
           </Button>
-          <p className="golive-hint text-sm text-muted">{t.hint}</p>
+          {/* aria-live: the key unlocks by itself when the queue moves */}
+          <p id="golive-hint" aria-live="polite" className="golive-hint text-sm text-muted">
+            {allowed || status === "starting" ? t.hint : over ? t.performanceOver : t.notYourTurn}
+          </p>
         </div>
+      )}
+      {status === "live" && over && (
+        <p role="status" className="text-sm font-medium text-warning">
+          {t.stopAfterTurn}
+        </p>
       )}
       {error && (
         <p role="alert" className="golive-error rounded-md border border-danger/40 bg-danger/5 px-3 py-2 text-sm font-medium text-danger">

@@ -1,6 +1,6 @@
 "use client";
 import { useState, type ReactNode } from "react";
-import { ADMIN_THEME_COOKIE, type AdminTheme } from "@/lib/admin-theme";
+import { ADMIN_THEME_COOKIE, parseAdminTheme, type AdminTheme } from "@/lib/admin-theme";
 
 const ICONS: Record<AdminTheme, ReactNode> = {
   light: (
@@ -29,7 +29,10 @@ export function ThemeSwitch({
   initial: AdminTheme;
   labels: { group: string; light: string; dark: string; auto: string; autoHint: string };
 }) {
-  const [theme, setTheme] = useState<AdminTheme>(initial);
+  const [theme, setTheme] = useState<AdminTheme>(() =>
+    // Remounted after a visit to the stage: the layout's `initial` may be older than the choice already on <html>.
+    typeof document === "undefined" ? initial : parseAdminTheme(document.documentElement.dataset.adminTheme),
+  );
   const choose = (next: AdminTheme) => {
     setTheme(next);
     document.documentElement.dataset.adminTheme = next;

@@ -89,61 +89,58 @@ export function LyricsView({
     const top = target.offsetTop - box.clientHeight / 2 + target.clientHeight / 2;
     const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     box.scrollTo({ top, behavior: reduce ? "auto" : "smooth" });
-  }, [active]);
+  }, [active, lines]);
 
   return (
-    <div
-      ref={containerRef}
-      className={cn(
-        "lyrics relative overflow-hidden font-lyrics text-stage-text [mask-image:linear-gradient(to_bottom,transparent,black_15%,black_85%,transparent)]",
-        className,
-      )}
-    >
-      <div className="px-3 py-[30vh] text-center sm:px-6">
-        {lines.map((line, i) => {
-          const isActive = i === active;
-          const isPast = i < active;
-          const isNext = i === active + 1;
-          return (
-            <div key={i}>
-              {isNext && countdown !== null && (
-                <div aria-hidden className="mb-2 flex justify-center gap-2">
-                  {[3, 2, 1].map((n) => (
-                    <span
-                      key={n}
-                      className={cn("size-3 rounded-full transition-colors", n <= countdown ? "bg-[var(--color-lyric-fill)]" : "bg-stage-text/20")}
-                    />
-                  ))}
-                </div>
-              )}
-              <p
-                ref={(el) => {
-                  lineRefs.current[i] = el;
-                }}
-                className={cn(
-                  "mx-auto max-w-5xl py-2 font-bold leading-snug tracking-tight text-balance transition-[color,font-size,opacity] duration-300",
-                  isActive
-                    ? "lyric-active text-3xl sm:text-4xl lg:text-5xl"
-                    : isPast
-                      ? "lyric-past text-lg font-semibold text-stage-text/65 sm:text-2xl"
-                      : isNext
-                        ? "lyric-next text-xl text-stage-text/90 sm:text-3xl lg:text-4xl"
-                        : "lyric-future text-lg font-semibold text-stage-text/72 sm:text-2xl lg:text-3xl",
+    <div className={cn("lyrics relative font-lyrics text-stage-text", className)}>
+      <div ref={containerRef} className="relative h-full overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,black_15%,black_85%,transparent)]">
+        <div className="px-3 py-[30vh] text-center sm:px-6">
+          {lines.map((line, i) => {
+            const isActive = i === active;
+            const isPast = i < active;
+            const isNext = i === active + 1;
+            return (
+              <div key={i}>
+                {isNext && countdown !== null && (
+                  <div aria-hidden className="mb-2 flex justify-center gap-2">
+                    {[3, 2, 1].map((n) => (
+                      <span
+                        key={n}
+                        className={cn("size-3 rounded-full transition-colors", n <= countdown ? "bg-[var(--color-lyric-fill)]" : "bg-stage-text/20")}
+                      />
+                    ))}
+                  </div>
                 )}
-              >
-                {isActive
-                  ? words[i].map((w, j) => (
-                      <span key={j} data-w className="karaoke-word">
-                        {w.text}
-                      </span>
-                    ))
-                  : line.text}
-              </p>
-            </div>
-          );
-        })}
-        {finished && <p className="mt-6 text-2xl text-[var(--color-lyric-fill)]">{labels.end}</p>}
+                <p
+                  ref={(el) => {
+                    lineRefs.current[i] = el;
+                  }}
+                  className={cn(
+                    "mx-auto max-w-5xl py-2 font-bold leading-snug tracking-tight text-balance transition-[color,font-size,opacity] duration-300",
+                    isActive
+                      ? "lyric-active text-3xl sm:text-4xl lg:text-5xl"
+                      : isPast
+                        ? "lyric-past text-lg font-semibold text-stage-text/65 sm:text-2xl"
+                        : isNext
+                          ? "lyric-next text-xl text-stage-text/90 sm:text-3xl lg:text-4xl"
+                          : "lyric-future text-lg font-semibold text-stage-text/72 sm:text-2xl lg:text-3xl",
+                  )}
+                >
+                  {isActive
+                    ? words[i].map((w, j) => (
+                        <span key={j} data-w className="karaoke-word">
+                          {w.text}
+                        </span>
+                      ))
+                    : line.text}
+                </p>
+              </div>
+            );
+          })}
+          {finished && <p className="mt-6 text-2xl text-[var(--color-lyric-fill)]">{labels.end}</p>}
+        </div>
       </div>
+      {/* Outside the scroller: its edge fade (and scroll position) made this line unreadable. */}
       {active === -1 && countdown === null && !finished && (
         <p className="pointer-events-none absolute inset-x-0 top-6 text-center text-sm font-semibold tracking-wide text-stage-text/85">
           {labels.getReady}

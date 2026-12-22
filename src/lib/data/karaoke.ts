@@ -14,6 +14,7 @@ export type KaraokeData = {
     owner_display_name: string;
     performance_type: "solo" | "duet" | "group";
     queue_status: "waiting" | "next" | "performing" | "completed" | "skipped";
+    application_status: "pending" | "approved" | "rejected" | "cancelled";
     video_has_lyrics: boolean;
     participants: string[];
     event_name: string;
@@ -88,6 +89,7 @@ export async function getKaraokeData(performanceId: string, user: CurrentUser): 
       owner_display_name: p.owner_display_name,
       performance_type: p.performance_type,
       queue_status: p.queue_status,
+      application_status: p.application_status,
       video_has_lyrics: p.video_has_lyrics,
       participants: p.performance_participants.map((x) => x.display_name),
       event_name: p.events?.name ?? "",

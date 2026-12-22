@@ -55,17 +55,18 @@ export async function getQueue(eventId: string): Promise<QueueItem[]> {
   return (data ?? []).map(mapRow);
 }
 
-/** Admin queue: also returns the track link and notes. */
+/** Admin queue: also returns the track link and notes. Throws when the read fails, so an outage never looks like an empty queue. */
 export async function getAdminQueue(eventId: string): Promise<AdminQueueItem[]> {
   const supabase = await createClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("performances")
     .select(`${BASE_SELECT}, track_url, source_platform, application_status, additional_notes`)
     .eq("event_id", eventId)
     .in("application_status", ["approved", "pending"])
     .order("queue_position", { ascending: true })
     .returns<(Row & Pick<AdminQueueItem, "track_url" | "source_platform" | "application_status" | "additional_notes">)[]>();
-  return (data ?? []).map(mapRow);
+  if (error) throw error;
+  return data.map(mapRow);
 }
 
 /** Splits a queue into the sections shown on the public pages. */

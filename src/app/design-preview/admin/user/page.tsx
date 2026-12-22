@@ -4,10 +4,15 @@ import { Avatar, Badge, Card, CardTitle } from "@/components/ui";
 import { UserControls } from "@/app/admin/users/[id]/user-controls";
 import { fakeEvent, fakeProfile, fakeQueue } from "../../_data";
 
-export default async function UserPreview() {
-  const { t } = await getDictionary();
+/** ?as=admin | self (your own admin account) | disabled — to see every confirmation variant. */
+export default async function UserPreview({ searchParams }: { searchParams: Promise<{ as?: string }> }) {
+  const [{ as }, { t }] = await Promise.all([searchParams, getDictionary()]);
   const u = t.adminUsers;
-  const p = fakeProfile;
+  const p = {
+    ...fakeProfile,
+    role: as === "admin" || as === "self" ? ("admin" as const) : fakeProfile.role,
+    status: as === "disabled" ? ("disabled" as const) : fakeProfile.status,
+  };
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <span className="text-sm text-muted">← {u.title}</span>
@@ -16,13 +21,13 @@ export default async function UserPreview() {
         <div className="min-w-0 flex-1 space-y-1">
           <h1 className="text-2xl font-bold">{p.display_name}</h1>
           <div className="flex flex-wrap justify-center gap-2 sm:justify-start">
-            <Badge>{u.user}</Badge>
-            <Badge tone="success">{u.active}</Badge>
+            <Badge tone={p.role === "admin" ? "accent" : "neutral"}>{p.role === "admin" ? u.admin : u.user}</Badge>
+            <Badge tone={p.status === "active" ? "success" : "danger"}>{p.status === "active" ? u.active : u.disabled}</Badge>
           </div>
           <p className="text-sm text-muted">{u.joined}: 20 лист. 2026 р.</p>
         </div>
       </Card>
-      <UserControls profile={p} isSelf={false} isLastAdmin={false} t={t} />
+      <UserControls profile={p} isSelf={as === "self"} isLastAdmin={false} t={t} />
       <Card>
         <CardTitle>{u.applications}</CardTitle>
         <ul className="mt-3 divide-y divide-border">

@@ -3,6 +3,7 @@ import { getDictionary } from "@/lib/i18n/server";
 import { requireUser } from "@/lib/data/session";
 import { getMyVoteHistory } from "@/lib/data/votes";
 import { Card, PageHeader } from "@/components/ui";
+import { LocalTime } from "@/components/ui/local-time";
 import { format } from "@/lib/i18n/config";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -13,7 +14,6 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function MyVotesPage() {
   const [{ locale, t }, current] = await Promise.all([getDictionary(), requireUser("/me/votes")]);
   const votes = await getMyVoteHistory(current.id);
-  const fmt = new Intl.DateTimeFormat(locale === "uk" ? "uk-UA" : "en-GB", { dateStyle: "medium", timeStyle: "short" });
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -36,7 +36,9 @@ export default async function MyVotesPage() {
               </div>
               <div className="hidden text-right text-xs text-muted sm:block">
                 <p>{v.event_name}</p>
-                <p>{fmt.format(new Date(v.updated_at))}</p>
+                <p>
+                  <LocalTime iso={v.updated_at} locale={locale} options={{ dateStyle: "medium", timeStyle: "short" }} />
+                </p>
               </div>
             </li>
           ))}

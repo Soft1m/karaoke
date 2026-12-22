@@ -4,9 +4,12 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/data/session";
 import { getActiveEvent } from "@/lib/data/events";
 import { getKaraokeData } from "@/lib/data/karaoke";
+import { canGoLive } from "@/lib/domain/live";
 import type { LyricLine } from "@/lib/domain/lyrics";
 
-type TokenResult = { ok: true; url: string; token: string; room: string } | { ok: false; error: "notConfigured" | "forbidden" | "noEvent" };
+type TokenOk = { ok: true; url: string; token: string; room: string };
+type TokenResult = TokenOk | { ok: false; error: "notConfigured" | "forbidden" | "noEvent" };
+type PerformerTokenResult = TokenOk | { ok: false; error: "notConfigured" | "forbidden" | "notYourTurn" };
 
 function config() {
   const url = process.env.LIVEKIT_URL;
@@ -19,24 +22,25 @@ const roomFor = (eventId: string) => `stage-${eventId}`;
 
 async function mint(
   cfg: NonNullable<ReturnType<typeof config>>,
-  opts: { room: string; identity: string; name: string; metadata?: string; canPublish: boolean; canSubscribe: boolean },
+  opts: { room: string; identity: string; name: string; metadata?: string; canPublish: boolean; canSubscribe: boolean; ttl?: string },
 ) {
-  const at = new AccessToken(cfg.key, cfg.secret, { identity: opts.identity, name: opts.name, metadata: opts.metadata, ttl: "6h" });
+  const at = new AccessToken(cfg.key, cfg.secret, { identity: opts.identity, name: opts.name, metadata: opts.metadata, ttl: opts.ttl ?? "6h" });
   at.addGrant({ roomJoin: true, room: opts.room, canPublish: opts.canPublish, canSubscribe: opts.canSubscribe, canPublishData: true });
   return at.toJwt();
 }
 
-/** Performer: may publish the mixed (track + voice) audio of their own performance. */
-export async function getPerformerLiveToken(performanceId: string): Promise<TokenResult> {
+/** Performer: may publish voice, music and picture of their own performance, only while it is next or on stage. */
+export async function getPerformerLiveToken(performanceId: string): Promise<PerformerTokenResult> {
   const cfg = config();
   if (!cfg) return { ok: false, error: "notConfigured" };
   const user = await getCurrentUser();
-  if (!user) return { ok: false, error: "forbidden" };
+  if (user?.profile.status !== "active") return { ok: false, error: "forbidden" };
   const data = await getKaraokeData(performanceId, user);
   if (!data) return { ok: false, error: "forbidden" };
   const supabase = await createClient();
-  const { data: p } = await supabase.from("performances").select("event_id").eq("id", performanceId).maybeSingle();
+  const { data: p } = await supabase.from("performances").select("event_id, application_status, queue_status").eq("id", performanceId).maybeSingle();
   if (!p) return { ok: false, error: "forbidden" };
+  if (!canGoLive(p)) return { ok: false, error: "notYourTurn" };
   const room = roomFor(p.event_id);
   const metadata = JSON.stringify({
     performanceId,
@@ -49,6 +53,9 @@ export async function getPerformerLiveToken(performanceId: string): Promise<Toke
     name: user.profile.display_name || data.performance.owner_display_name,
     metadata,
     canPublish: true,
+    // Only the first connection checks the expiry; LiveKit refreshes the token of a connected client itself, so
+    // reconnects keep working while an unused token soon becomes worthless.
+    ttl: "10m",
     canSubscribe: true, // needed to receive the host's mix adjustments; the performer client doesn't auto-subscribe to audio
   });
   return { ok: true, url: cfg.url, token, room };

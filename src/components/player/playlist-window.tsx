@@ -108,8 +108,9 @@ export function PlaylistWindow({
         ) : (
           <>
             {!g.performing && <p className="pl-empty">{t.queue.nobodyOnStage}</p>}
+            {/* The song on stage has no number: "1." is the next one, as in "Your position in the queue" (My application). */}
             <ol className="pl-list" aria-label={t.queue.waiting}>
-              {active.map((item, i) => row(item, i + 1, activeMeta(item)))}
+              {active.map((item, i) => row(item, g.performing ? i : i + 1, activeMeta(item)))}
             </ol>
             {showDone && g.done.length > 0 && (
               <>
