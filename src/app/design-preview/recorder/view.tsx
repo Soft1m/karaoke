@@ -4,11 +4,12 @@
 import { useState } from "react";
 import { Button, LiveDot, cn } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
-import { LevelMeter, Slider } from "@/components/live/go-live";
+import { LevelMeter, NoiseSwitch, Slider } from "@/components/live/go-live";
+import type { NoiseMode } from "@/components/live/voice-chain";
 
 export function RecorderPreview({ t }: { t: Dictionary["live"] }) {
   const [gate, setGate] = useState(true);
-  const [cleanup, setCleanup] = useState(true);
+  const [noise, setNoise] = useState<NoiseMode>("standard");
   const [db, setDb] = useState(-48);
   return (
     <section className="recorder golive space-y-3 rounded-lg border border-danger/60 bg-danger/5 p-4 text-sm sm:p-5">
@@ -25,10 +26,9 @@ export function RecorderPreview({ t }: { t: Dictionary["live"] }) {
         <LevelMeter label={t.micLevel} icon="micSolid" t={t} meterRef={{ current: null }} />
         <LevelMeter label={t.musicLevel} icon="noteSolid" t={t} meterRef={{ current: null }} />
         <div className="space-y-2 sm:col-span-2">
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" className="size-4 accent-[var(--color-accent)]" checked={cleanup} onChange={(e) => setCleanup(e.target.checked)} />
-            {t.noiseCleanup}
-          </label>
+          <NoiseSwitch value={noise} onChange={setNoise} t={t}>
+            {noise === "krisp" && <p className="text-sm font-medium text-muted">{t.krispStarting}</p>}
+          </NoiseSwitch>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" className="size-4 accent-[var(--color-accent)]" checked={gate} onChange={(e) => setGate(e.target.checked)} />
             {t.noiseGate}

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { AudioPresets, Room, RoomEvent, Track } from "livekit-client";
 import { Button, Icon, cn } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
@@ -8,7 +8,19 @@ import { getPerformerLiveToken } from "@/app/live-actions";
 import { canGoLive, isPerformanceOver, type LiveStatus } from "@/lib/domain/live";
 import type { createNoiseGate } from "./noise-gate";
 import { useLiveStatus } from "./use-live-status";
-import { MIC_DEFAULTS, buildVoiceChain, loadMic, micConstraints, peakLevel, saveMic, type MicSettings } from "./voice-chain";
+import { attachKrisp, krispSupported, type Krisp } from "./krisp";
+import {
+  MIC_DEFAULTS,
+  NOISE_MODES,
+  buildVoiceChain,
+  loadMic,
+  micConstraints,
+  peakLevel,
+  saveMic,
+  withoutKrisp,
+  type MicSettings,
+  type NoiseMode,
+} from "./voice-chain";
 import { LevelBar, VuMeter } from "@/components/player/controls";
 
 type Status = "idle" | "starting" | "live" | "error";
@@ -22,6 +34,10 @@ type Rig = {
   gate: Gate;
   voiceMeter: AnalyserNode;
   musicMeter: AnalyserNode;
+  /** Feeds the voice chain from Krisp's cleaned mic (or the raw mic again with null). */
+  useInput: (track: MediaStreamTrack | null) => void;
+  /** Krisp, while it is on. */
+  krisp: Krisp | null;
 };
 
 const RAW_AUDIO = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
@@ -59,29 +75,94 @@ export function GoLive({
   const over = isPerformanceOver(turn);
   const rig = useRef<Rig | null>(null);
   const [mic, setMic] = useState<MicSettings>(MIC_DEFAULTS);
+  // Async work (Krisp starting, its watchdog) reads the latest settings from here, not from a stale render.
+  const micRef = useRef(mic);
   const [gateOpen, setGateOpen] = useState(false);
-  useEffect(() => setMic(loadMic()), []);
+  /** Why the noise suppression changed by itself (Krisp unsupported / failed / stopped). */
+  const [noiseNote, setNoiseNote] = useState<string | null>(null);
+  const [krispStarting, setKrispStarting] = useState(false);
+  useEffect(() => {
+    const saved = loadMic();
+    micRef.current = saved;
+    setMic(saved);
+  }, []);
+  // Set on unmount: a start() still in flight must tear itself down instead of leaving the mic/tab capture on.
+  const unmounted = useRef(false);
+
   const updateMic = (patch: Partial<MicSettings>) => {
-    const next = { ...mic, ...patch };
+    const next = { ...micRef.current, ...patch };
+    micRef.current = next;
     setMic(next);
     saveMic(next); // the sound check and the next broadcast use the same settings
+    if (patch.noise !== undefined) setNoiseNote(null);
     const r = rig.current;
-    if (!r) return;
-    if (patch.gate !== undefined) r.gate.setEnabled(next.gate);
-    if (patch.gateDb !== undefined) r.gate.setThreshold(next.gateDb);
-    if (patch.cleanup !== undefined) void r.micTrack.applyConstraints(micConstraints(next.cleanup)).catch(() => {});
+    if (r) {
+      if (patch.gate !== undefined) r.gate.setEnabled(next.gate);
+      if (patch.gateDb !== undefined) r.gate.setThreshold(next.gateDb);
+      if (patch.noise !== undefined) switchNoise(next.noise);
+    } else if (patch.noise === "krisp") {
+      // Not on air: just check now that this browser can run Krisp (this is what loads its code).
+      void krispSupported().then((ok) => {
+        if (!ok && !unmounted.current && micRef.current.noise === "krisp") fallBack(t.krispUnsupported);
+      });
+    }
   };
+  /** Krisp can't run: Standard instead, with a note that says why. Never touches the broadcast itself. */
+  const fallBack = (note: string) => {
+    updateMic({ noise: "standard" });
+    setNoiseNote(note);
+  };
+  const fallBackRef = useRef(fallBack);
+  fallBackRef.current = fallBack;
+
+  // Noise suppression changes on air run one at a time (Krisp takes a moment to start); only the latest choice counts.
+  const noiseGen = useRef(0);
+  const noiseQueue = useRef<Promise<void>>(Promise.resolve());
+  const switchNoise = (mode: NoiseMode) => {
+    const gen = ++noiseGen.current;
+    noiseQueue.current = noiseQueue.current.then(() => runNoise(gen, mode)).catch((e) => console.error(e));
+  };
+  const runNoise = async (gen: number, mode: NoiseMode) => {
+    const r = rig.current;
+    if (!r || gen !== noiseGen.current) return; // off air, or a newer choice is queued
+    if (r.krisp) {
+      const k = r.krisp;
+      r.krisp = null;
+      r.useInput(null);
+      await k.destroy();
+    }
+    // Krisp mode: Standard until Krisp starts loading (it turns the browser filter off then), and again if it can't start.
+    await r.micTrack.applyConstraints(micConstraints(withoutKrisp(mode))).catch(() => {});
+    if (mode !== "krisp") return;
+    setKrispStarting(true);
+    const k = await attachKrisp(r.ctx, r.micTrack, r.room);
+    if (!unmounted.current) setKrispStarting(false);
+    if (rig.current !== r || gen !== noiseGen.current) {
+      await k?.destroy(); // the next queued change sets the mic up again
+      return;
+    }
+    if (!k) {
+      fallBack(t.krispFailed);
+      return;
+    }
+    r.krisp = k;
+    r.useInput(k.track);
+  };
+
   const voiceBar = useRef<HTMLDivElement>(null);
   const musicBar = useRef<HTMLDivElement>(null);
   const getStateRef = useRef(getState);
   getStateRef.current = getState;
-  // Set on unmount: a start() still in flight must tear itself down instead of leaving the mic/tab capture on.
-  const unmounted = useRef(false);
 
   const stop = async () => {
     const r = rig.current;
     rig.current = null;
     if (!r) return;
+    noiseGen.current++; // a Krisp start still in flight cleans itself up
+    setKrispStarting(false);
+    const k = r.krisp;
+    r.krisp = null;
+    await k?.destroy();
     await r.room.disconnect().catch(() => {});
     r.streams.forEach((s) => s.getTracks().forEach((tr) => tr.stop()));
     await r.ctx.close().catch(() => {});
@@ -127,9 +208,9 @@ export function GoLive({
       }
       if (video) video.contentHint = "detail";
 
-      // 2) Microphone, unprocessed by the browser (its noise suppression would eat the singing).
+      // 2) Microphone, with the browser processing the performer chose (Krisp is added once the room is connected).
       const ms = loadMic();
-      const mic = await navigator.mediaDevices.getUserMedia({ audio: micConstraints(ms.cleanup) });
+      const mic = await navigator.mediaDevices.getUserMedia({ audio: micConstraints(withoutKrisp(ms.noise)) });
       streams.push(mic);
 
       // 3) Two chains on one AudioContext (one clock). No volumes or delays are applied here —
@@ -144,7 +225,7 @@ export function GoLive({
 
       //    (the voice chain is shared with the sound check, so the singer hears there what goes on air)
       const voiceOut = ctx.createMediaStreamDestination();
-      const { output: voiceProcessed, meter: voiceMeter, gate } = await buildVoiceChain(ctx, mic, ms, setGateOpen);
+      const { output: voiceProcessed, meter: voiceMeter, gate, useInput } = await buildVoiceChain(ctx, mic, ms, setGateOpen);
       voiceProcessed.connect(voiceOut);
 
       const musicOut = ctx.createMediaStreamDestination();
@@ -183,7 +264,7 @@ export function GoLive({
         video.addEventListener("ended", () => void stop());
       }
 
-      rig.current = { room, ctx, streams, latencyMs, voiceMeter, musicMeter, micTrack: mic.getAudioTracks()[0], gate };
+      rig.current = { room, ctx, streams, latencyMs, voiceMeter, musicMeter, micTrack: mic.getAudioTracks()[0], gate, useInput, krisp: null };
       // A dropped connection (network, server) must not leave the screen saying "on air".
       const liveRoom = room;
       liveRoom.on(RoomEvent.Disconnected, () => {
@@ -195,6 +276,8 @@ export function GoLive({
         return;
       }
       setStatus("live");
+      // Krisp needs the connected room, so it starts now, in the background: the broadcast is already on.
+      if (micRef.current.noise === "krisp") switchNoise("krisp");
     } catch (e) {
       // Release everything acquired so far: capture, the audio graph and a half-open room.
       streams.forEach((st) => st.getTracks().forEach((tr) => tr.stop()));
@@ -251,11 +334,18 @@ export function GoLive({
       );
       r.room.localParticipant.publishData(payload, { reliable: false, topic: "pos" }).catch(() => {});
     }, 250);
+    // Krisp switches itself off when it can't report usage or is overloaded; the mic would then go out with no
+    // noise suppression at all, so Standard takes over and the performer is told.
+    const watch = setInterval(() => {
+      const k = rig.current?.krisp;
+      if (k && !k.isActive() && micRef.current.noise === "krisp") fallBackRef.current(t.krispStopped);
+    }, 3000);
     return () => {
       cancelAnimationFrame(raf);
       clearInterval(id);
+      clearInterval(watch);
     };
-  }, [status, performanceId]);
+  }, [status, performanceId, t]);
 
   useEffect(() => {
     unmounted.current = false;
@@ -305,7 +395,9 @@ export function GoLive({
         </p>
       )}
       {/* Gone while connecting and on air: unmounting releases its mic, audio and recording before the broadcast takes the mic. */}
-      {(status === "idle" || status === "error") && <SoundCheck mic={mic} onMic={updateMic} gateOpen={gateOpen} setGateOpen={setGateOpen} t={t} />}
+      {(status === "idle" || status === "error") && (
+        <SoundCheck mic={mic} onMic={updateMic} noiseNote={noiseNote} gateOpen={gateOpen} setGateOpen={setGateOpen} t={t} />
+      )}
       {status !== "live" && (
         <details className="golive-help text-sm">
           <summary className="cursor-pointer font-semibold text-muted hover:text-text">{t.howTo}</summary>
@@ -320,7 +412,7 @@ export function GoLive({
         <div className="grid gap-3 sm:grid-cols-2">
           <LevelMeter label={t.micLevel} icon="micSolid" t={t} meterRef={voiceBar} />
           <LevelMeter label={t.musicLevel} icon="noteSolid" t={t} meterRef={musicBar} />
-          <MicControls mic={mic} onMic={updateMic} gateOpen={gateOpen} t={t} />
+          <MicControls mic={mic} onMic={updateMic} noiseNote={noiseNote} krispStarting={krispStarting} gateOpen={gateOpen} t={t} />
           <p className="text-sm text-muted sm:col-span-2">{t.hostMixes}</p>
         </div>
       )}
@@ -328,24 +420,78 @@ export function GoLive({
   );
 }
 
-/** Noise/echo suppression, the noise gate with its live state and threshold: the same controls in the sound check and on air. */
+/**
+ * Noise suppression (off / standard / Krisp) like Discord's: native radio buttons, so arrow keys and screen readers
+ * work as usual, drawn as one row of 44px keys. `children` go under the hint (status notes).
+ */
+export function NoiseSwitch({
+  value,
+  onChange,
+  t,
+  children,
+}: {
+  value: NoiseMode;
+  onChange: (mode: NoiseMode) => void;
+  t: Dictionary["live"];
+  children?: React.ReactNode;
+}) {
+  const id = useId();
+  const labels: Record<NoiseMode, string> = { off: t.noiseOff, standard: t.noiseStandard, krisp: t.noiseKrisp };
+  return (
+    <fieldset className="noise-switch space-y-1.5" aria-describedby={`${id}-hint`}>
+      <legend className="mb-1.5 text-sm font-semibold">{t.noiseLabel}</legend>
+      <div className="hw-segment grid grid-cols-3 gap-0.5 rounded-md border border-border p-0.5">
+        {NOISE_MODES.map((m) => (
+          <label
+            key={m}
+            className={cn(
+              "flex min-h-11 cursor-pointer items-center justify-center rounded px-1.5 text-center text-sm leading-tight font-semibold transition-colors",
+              "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-[-2px] has-[:focus-visible]:outline-accent",
+              value === m ? "bg-accent text-inverse" : "text-muted hover:text-text",
+            )}
+          >
+            <input type="radio" name={id} value={m} checked={value === m} onChange={() => onChange(m)} className="sr-only" />
+            {labels[m]}
+          </label>
+        ))}
+      </div>
+      <p id={`${id}-hint`} className="golive-hint text-sm text-muted">
+        {t.noiseHint}
+      </p>
+      {children}
+    </fieldset>
+  );
+}
+
+/** Noise suppression, the noise gate with its live state and threshold: the same controls in the sound check and on air. */
 function MicControls({
   mic,
   onMic,
+  noiseNote,
+  krispStarting = false,
+  inCheck = false,
   gateOpen,
   t,
 }: {
   mic: MicSettings;
   onMic: (patch: Partial<MicSettings>) => void;
+  noiseNote: string | null;
+  krispStarting?: boolean;
+  /** In the sound check Krisp can't run (it needs the LiveKit room): Standard is used there. */
+  inCheck?: boolean;
   gateOpen: boolean;
   t: Dictionary["live"];
 }) {
   return (
     <div className="space-y-2 sm:col-span-2">
-      <label className="flex min-h-11 items-center gap-2 text-sm">
-        <input type="checkbox" className="size-4 shrink-0 accent-[var(--color-accent)]" checked={mic.cleanup} onChange={(e) => onMic({ cleanup: e.target.checked })} />
-        {t.noiseCleanup}
-      </label>
+      <NoiseSwitch value={mic.noise} onChange={(noise) => onMic({ noise })} t={t}>
+        {/* role=status: these appear by themselves (Krisp starting, or Standard taking over) and must be announced */}
+        <div role="status" className="space-y-1.5">
+          {noiseNote && <p className="noise-note rounded-md border border-warning/40 bg-warning/5 px-3 py-2 text-sm font-medium text-warning">{noiseNote}</p>}
+          {!noiseNote && krispStarting && <p className="text-sm font-medium text-muted">{t.krispStarting}</p>}
+          {!noiseNote && inCheck && mic.noise === "krisp" && <p className="text-sm font-medium">{t.krispCheckNote}</p>}
+        </div>
+      </NoiseSwitch>
       <label className="flex min-h-11 items-center gap-2 text-sm">
         <input type="checkbox" className="size-4 shrink-0 accent-[var(--color-accent)]" checked={mic.gate} onChange={(e) => onMic({ gate: e.target.checked })} />
         {t.noiseGate}
@@ -371,8 +517,8 @@ type Check = {
   monitor: GainNode;
   /** Processed voice for the 10-second recording. */
   recOut: MediaStreamAudioDestinationNode;
-  /** The cleanup value the mic was opened or last re-tuned with. */
-  cleanup: boolean;
+  /** The browser noise mode the mic was opened or last re-tuned with (never Krisp: it can't run here). */
+  noise: NoiseMode;
 };
 const CLIP_SECONDS = 10;
 
@@ -385,12 +531,14 @@ const CLIP_SECONDS = 10;
 function SoundCheck({
   mic,
   onMic,
+  noiseNote,
   gateOpen,
   setGateOpen,
   t,
 }: {
   mic: MicSettings;
   onMic: (patch: Partial<MicSettings>) => void;
+  noiseNote: string | null;
   gateOpen: boolean;
   setGateOpen: (open: boolean) => void;
   t: Dictionary["live"];
@@ -447,7 +595,8 @@ function SoundCheck({
     let ctx: AudioContext | null = null;
     try {
       const ms = loadMic();
-      stream = await navigator.mediaDevices.getUserMedia({ audio: micConstraints(ms.cleanup) });
+      const noise = withoutKrisp(ms.noise); // Krisp needs the LiveKit room, and the check never connects to it
+      stream = await navigator.mediaDevices.getUserMedia({ audio: micConstraints(noise) });
       ctx = new AudioContext({ latencyHint: "interactive" });
       await ctx.resume();
       const chain = await buildVoiceChain(ctx, stream, ms, setGateOpen);
@@ -457,7 +606,7 @@ function SoundCheck({
       const recOut = ctx.createMediaStreamDestination();
       chain.output.connect(recOut);
       if (unmounted.current) throw new Error("unmounted");
-      rig.current = { ctx, stream, micTrack: chain.micTrack, gate: chain.gate, meter: chain.meter, monitor, recOut, cleanup: ms.cleanup };
+      rig.current = { ctx, stream, micTrack: chain.micTrack, gate: chain.gate, meter: chain.meter, monitor, recOut, noise };
       setListen(false);
       setState("on");
     } catch (e) {
@@ -477,9 +626,10 @@ function SoundCheck({
     if (!r) return;
     r.gate.setEnabled(mic.gate);
     r.gate.setThreshold(mic.gateDb);
-    if (r.cleanup !== mic.cleanup) {
-      r.cleanup = mic.cleanup;
-      void r.micTrack.applyConstraints(micConstraints(mic.cleanup)).catch(() => {});
+    const noise = withoutKrisp(mic.noise);
+    if (r.noise !== noise) {
+      r.noise = noise;
+      void r.micTrack.applyConstraints(micConstraints(noise)).catch(() => {});
     }
   }, [mic, state]);
 
@@ -609,7 +759,7 @@ function SoundCheck({
               </div>
             )}
           </div>
-          <MicControls mic={mic} onMic={onMic} gateOpen={gateOpen} t={t} />
+          <MicControls mic={mic} onMic={onMic} noiseNote={noiseNote} inCheck gateOpen={gateOpen} t={t} />
         </div>
       )}
     </div>
