@@ -224,6 +224,17 @@ export function wordFills(text: string, progress: number): number[] {
   return words.map((w) => (done >= w.to ? 1 : done <= w.from ? 0 : (done - w.from) / (w.to - w.from)));
 }
 
+/** Share of the first word lit the moment it starts: 0% looks like nothing happened, e.g. when paused there. */
+export const START_FILL = 0.15;
+
+/** Word fills of the line being sung at `ms`. */
+export function activeWordFills(line: LyricLine, ms: number): number[] {
+  const fills = wordFills(line.text, lineProgress(line, ms));
+  const start = line.words[0]?.startMs ?? line.startMs;
+  if (fills.length && start !== null && ms >= start) fills[0] = Math.max(fills[0], START_FILL);
+  return fills;
+}
+
 export type DurationMatch = "same" | "close" | "different" | "unknown";
 
 /** Lyrics are timed for one specific recording: compare its length with the video's. */
