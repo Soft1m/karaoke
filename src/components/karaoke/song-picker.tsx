@@ -88,7 +88,7 @@ export function SongPicker({
             ) : !versions.youtube ? (
               <p className="text-sm text-warning">{t.notConfigured}</p>
             ) : versions.originals.length === 0 ? (
-              <p className="text-sm text-warning">{t.singerNoMatch}</p>
+              <p className="text-sm text-warning">{versions.youtubeFailed ? t.unavailable : t.singerNoMatch}</p>
             ) : (
               <>
                 <p className="text-sm text-muted">{t.singerHint.replace("{len}", mmss(versions.lyrics.durationSec * 1000))}</p>
@@ -118,7 +118,7 @@ export function SongPicker({
             {!versions.youtube ? (
               <p className="text-sm text-warning">{t.notConfigured}</p>
             ) : versions.karaoke.length === 0 ? (
-              <p className="text-sm text-muted">{t.noKaraoke}</p>
+              <p className={cn("text-sm", versions.youtubeFailed ? "text-warning" : "text-muted")}>{versions.youtubeFailed ? t.unavailable : t.noKaraoke}</p>
             ) : (
               <>
                 <p className="text-sm text-muted">{t.minusHint}</p>

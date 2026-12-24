@@ -15,14 +15,15 @@ export function PlayerHero({
   event,
   items,
   loggedIn,
-  currentUserId,
+  applied,
 }: {
   locale: Locale;
   t: Dictionary;
   event: Tables<"events"> | null;
   items: QueueItem[];
   loggedIn: boolean;
-  currentUserId?: string;
+  /** The member already has an application: offer to open it instead of signing up again. */
+  applied: boolean;
 }) {
   const g = groupQueue(items);
   const registrationOpen = !!event && isRegistrationOpen(event);
@@ -31,10 +32,9 @@ export function PlayerHero({
   const p = g.performing;
   // The big LCD line wraps instead of clipping; long strings (a long name, the "nobody on stage" message)
   // also get a smaller size so they stay within two lines.
-  const big = p ? p.owner_display_name : event ? t.queue.nobodyOnStage : t.home.heroTitle;
+  const over = event?.status === "completed";
+  const big = p ? p.owner_display_name : over ? t.home.eventOver : event ? t.queue.nobodyOnStage : t.home.heroTitle;
   const nextName = g.next ? g.next.owner_display_name : "—";
-  const inQueue =
-    !!currentUserId && items.some((i) => i.owner_user_id === currentUserId || i.participants.some((x) => x.user_id === currentUserId));
 
   return (
     <>
@@ -103,10 +103,10 @@ export function PlayerHero({
       <div className="player-deck">
         {/* One lit (primary) key, the rest are plain silver keys. */}
         <div className="player-keys flex flex-wrap gap-2">
-          {registrationOpen && (
+          {(registrationOpen || applied) && (
             <ButtonLink href={loggedIn ? "/me/application" : "/login?next=%2Fme%2Fapplication"} size="lg" className="key-lit">
               <Icon name="micSolid" />
-              {loggedIn ? t.application.navLabel : t.application.loginToApply}
+              {!loggedIn ? t.application.loginToApply : applied ? t.application.title : t.application.navLabel}
             </ButtonLink>
           )}
           {!registrationOpen && !loggedIn && (
@@ -127,7 +127,7 @@ export function PlayerHero({
       </div>
     </section>
     {/* Explanatory copy lives outside the device body: the event description, then how to take part */}
-    <EventInfo t={t} description={event?.description ?? t.home.heroBody} hasEvent={!!event} registrationOpen={registrationOpen} loggedIn={loggedIn} inQueue={inQueue} />
+    <EventInfo t={t} description={event?.description ?? t.home.heroBody} hasEvent={!!event} registrationOpen={registrationOpen} loggedIn={loggedIn} inQueue={applied} />
     </>
   );
 }

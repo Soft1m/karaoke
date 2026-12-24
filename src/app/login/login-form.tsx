@@ -28,6 +28,8 @@ export function LoginForm({ t, next, linkFailed }: { t: Dictionary["login"]; nex
   function errorMessage(err: { status?: number; code?: string; name?: string } | null, fallback: string) {
     // supabase-js returns (does not throw) network failures; its own message is English only.
     if (err?.status === 0 || err?.name === "AuthRetryableFetchError") return t.networkError;
+    // Email sending has its own, hourly limit: "wait a minute" would be wrong advice.
+    if (err?.code === "over_email_send_rate_limit") return t.emailRateLimited;
     if (err?.status === 429 || err?.code?.includes("rate_limit")) return t.rateLimited;
     return fallback;
   }

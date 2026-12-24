@@ -4,12 +4,10 @@ import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { format } from "@/lib/i18n/config";
 import { groupQueue, type QueueItem } from "@/lib/data/queue";
 import { LiveDot, cn } from "@/components/ui";
-import type { VotingContext } from "@/components/features/queue-sections";
-import { VoteControl } from "@/components/features/vote-control";
 
 /**
  * E directions: the queue as a playlist editor window. Same data and actions as QueueSections:
- * numbered active rows (on stage, next, waiting), finished rows with voting, and a strip of real links.
+ * numbered active rows (on stage, next, waiting), finished rows, and a strip of real links.
  */
 export function PlaylistWindow({
   items,
@@ -18,9 +16,7 @@ export function PlaylistWindow({
   limit,
   showDone = true,
   currentUserId,
-  voting,
   links,
-  loginNext = "/queue",
 }: {
   items: QueueItem[];
   t: Dictionary;
@@ -28,10 +24,7 @@ export function PlaylistWindow({
   limit?: number;
   showDone?: boolean;
   currentUserId?: string;
-  voting?: VotingContext;
   links: { href: string; label: string }[];
-  /** Where "Log in to rate" returns to. */
-  loginNext?: string;
 }) {
   const g = groupQueue(items);
   const waiting = limit ? g.waiting.slice(0, limit) : g.waiting;
@@ -39,15 +32,7 @@ export function PlaylistWindow({
   const mine = (i: QueueItem) =>
     !!currentUserId && (i.owner_user_id === currentUserId || i.participants.some((p) => p.user_id === currentUserId));
 
-  const vote = (item: QueueItem): ReactNode => {
-    if (!voting?.open || item.queue_status !== "completed") return null;
-    if (mine(item)) return <span className="text-sm text-muted">{t.voting.ownPerformance}</span>;
-    // Guests get one banner above the finished list instead of a link on every row.
-    if (!voting.loggedIn) return null;
-    return <VoteControl performanceId={item.id} current={voting.myVotes[item.id] ?? null} min={voting.min} max={voting.max} t={t.voting} />;
-  };
-
-  const row = (item: QueueItem, n: number | null, meta: ReactNode, sub?: ReactNode) => (
+  const row = (item: QueueItem, n: number | null, meta: ReactNode) => (
     <li
       key={item.id}
       className={cn(
@@ -77,7 +62,6 @@ export function PlaylistWindow({
         </span>
         <span className="pl-meta">{meta}</span>
       </div>
-      {sub && <div className="pl-sub">{sub}</div>}
     </li>
   );
 
@@ -118,19 +102,8 @@ export function PlaylistWindow({
                   <span>{t.queue.done}</span>
                   <span className="tabular-nums">{g.done.length}</span>
                 </div>
-                {voting?.open &&
-                  (voting.loggedIn ? (
-                    <p className="pl-note">{t.voting.votingOpen}</p>
-                  ) : (
-                    <p className="pl-note pl-note--guest">
-                      {t.voting.guestNote}{" "}
-                      <Link href={`/login?next=${encodeURIComponent(loginNext)}`} className="pl-note-link">
-                        {t.voting.loginToVote}
-                      </Link>
-                    </p>
-                  ))}
                 <ul className="pl-list" aria-label={t.queue.done}>
-                  {g.done.map((item) => row(item, null, t.queueStatus[item.queue_status], vote(item)))}
+                  {g.done.map((item) => row(item, null, t.queueStatus[item.queue_status]))}
                 </ul>
               </>
             )}

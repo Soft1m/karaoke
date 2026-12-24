@@ -62,9 +62,9 @@ export function AutoSync({
   };
 
   const run = async (file: File) => {
-    // English-only model: refuse early instead of producing nonsense for other alphabets.
-    const readable = lines.filter((l) => /[a-z]{2}/i.test(l.text)).length;
-    if (readable < lines.length / 2) return setState({ step: "error", message: t.onlyEnglish });
+    // The models read Latin and Cyrillic: refuse other alphabets early instead of producing nonsense.
+    const readable = lines.filter((l) => /[a-zа-яёіїєґ]{2}/i.test(l.text)).length;
+    if (readable < lines.length / 2) return setState({ step: "error", message: t.unreadable });
     if (file.size > MAX_BYTES) return setState({ step: "error", message: t.tooBig });
     try {
       setState({ step: "read", progress: 0 });
@@ -125,7 +125,7 @@ export function AutoSync({
         {busy && (
           <>
             <p>
-              {t[state.step]} {(state.step === "model" || state.step === "listen") && `${Math.round(state.progress * 100)}%`}
+              {state.step === "model" && /[а-яёіїєґ]{2}/i.test(lines.map((l) => l.text).join(" ")) ? t.modelCyrillic : t[state.step]} {(state.step === "model" || state.step === "listen") && `${Math.round(state.progress * 100)}%`}
             </p>
             <progress className="w-full" max={1} value={state.step === "model" || state.step === "listen" ? state.progress : undefined} />
           </>

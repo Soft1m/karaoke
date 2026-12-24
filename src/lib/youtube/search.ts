@@ -42,11 +42,13 @@ export async function searchYouTubeVideos(query: string, max = 12): Promise<Trac
     `${API}/search?part=snippet&type=video&videoEmbeddable=true&safeSearch=moderate&maxResults=${max}&q=${encodeURIComponent(q)}&key=${key}`,
   );
   const ids = (search?.items ?? []).map((i) => i.id?.videoId).filter((v): v is string => !!v);
+  if (!search) return null; // the API refused (quota, key, network): not the same as "nothing found"
   if (!ids.length) return [];
   const details = await getJson<VideosResponse>(
     `${API}/videos?part=snippet,contentDetails,status&id=${ids.join(",")}&key=${key}`,
   );
-  return (details?.items ?? [])
+  if (!details) return null;
+  return (details.items ?? [])
     .filter((v) => v.status?.embeddable !== false)
     .map((v) => {
       const title = v.snippet?.title ?? "";

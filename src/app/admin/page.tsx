@@ -32,14 +32,11 @@ function Stat({ label, value, highlight, action }: { label: string; value: numbe
 export default async function AdminDashboardPage() {
   const [{ t }, event] = await Promise.all([getDictionary(), getAdminCurrentEvent()]);
   const supabase = await createClient();
-  const [{ count: users }, perfsRes, votesRes] = await Promise.all([
+  const [{ count: users }, perfsRes] = await Promise.all([
     supabase.from("profiles").select("id", { count: "exact", head: true }),
     event
       ? supabase.from("performances").select("owner_display_name, song_title, application_status, queue_status").eq("event_id", event.id)
       : Promise.resolve({ data: [] as { owner_display_name: string; song_title: string; application_status: string; queue_status: string }[] }),
-    event
-      ? supabase.from("votes").select("id, performances!inner(event_id)", { count: "exact", head: true }).eq("performances.event_id", event.id)
-      : Promise.resolve({ count: 0 }),
   ]);
   const rows = perfsRes.data ?? [];
   const active = rows.filter((r) => r.application_status !== "cancelled");
@@ -72,23 +69,14 @@ export default async function AdminDashboardPage() {
         <Stat label={t.admin.statApproved} value={approved.length} />
         <Stat label={t.queueStatus.completed} value={approved.filter((r) => r.queue_status === "completed").length} />
         <Stat label={t.queue.waiting} value={waiting} />
-        <Stat label={t.admin.statVotes} value={votesRes.count ?? 0} />
-        <Card className="stat p-4 sm:p-5">
-          <p className="text-sm text-muted">{t.adminVoting.title}</p>
-          <p className="mt-2">
-            <Badge tone={event?.results_finalized_at ? "success" : event?.voting_open ? "accent" : "neutral"}>
-              {event?.results_finalized_at ? t.adminVoting.statusFinal : event?.voting_open ? t.adminVoting.statusOpen : t.adminVoting.statusClosed}
-            </Badge>
-          </p>
-        </Card>
       </div>
 
       <Card className="now-strip grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-center">
-        <div>
+        <div className="min-w-0 [overflow-wrap:anywhere]">
           <p className="text-sm text-muted">{t.queue.nowPerforming}</p>
           <p className="font-semibold">{performing ? `${performing.owner_display_name} — ${performing.song_title}` : t.queue.nobodyOnStage}</p>
         </div>
-        <div>
+        <div className="min-w-0 [overflow-wrap:anywhere]">
           <p className="text-sm text-muted">{t.queue.upNext}</p>
           <p className="font-semibold">{next ? `${next.owner_display_name} — ${next.song_title}` : "—"}</p>
         </div>

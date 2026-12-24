@@ -50,7 +50,6 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             label: t.adminNav.applications,
             badge: pending > 0 ? { n: pending, label: format(t.adminNav.pendingBadge, { n: pending }) } : undefined,
           },
-          { href: "/admin/voting", label: t.adminNav.voting },
           { href: "/admin/media", label: t.adminNav.media },
           { href: "/admin/users", label: t.adminNav.users },
           { href: "/admin/logs", label: t.adminNav.logs },
