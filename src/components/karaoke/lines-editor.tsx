@@ -2,7 +2,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, cn } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
-import { findActiveLine, formatTime, parseTimeInput, type LyricLine } from "@/lib/domain/lyrics";
+import { findActiveLine, formatTime, parseTimeInput, retimeLine, type LyricLine } from "@/lib/domain/lyrics";
+
+/** New start for a line; its word timings move with it. */
+function moveTo(line: LyricLine, ms: number): LyricLine {
+  const old = line.startMs;
+  if (old === null) return { ...line, startMs: Math.max(0, Math.round(ms)), words: [] };
+  return retimeLine(line, (at) => at + ms - old);
+}
 
 /**
  * Editable list of lyric lines with times in TRACK time.
@@ -47,8 +54,8 @@ export function LinesEditor({
     const delta = old !== null && ms !== null ? ms - old : 0;
     onChange(
       lines.map((l, j) => {
-        if (j === i) return { ...l, startMs: ms === null ? null : Math.max(0, Math.round(ms)), words: [] };
-        if (shiftFollowing && delta && j > i && l.startMs !== null) return { ...l, startMs: Math.max(0, l.startMs + delta), words: [] };
+        if (j === i) return ms === null ? { ...l, startMs: null, endMs: null, words: [] } : moveTo(l, ms);
+        if (shiftFollowing && delta && j > i && l.startMs !== null) return moveTo(l, l.startMs + delta);
         return l;
       }),
     );
@@ -58,7 +65,7 @@ export function LinesEditor({
     if (cursor >= lines.length) return;
     const now = Math.round(getNow());
     // stamping never shifts following lines — it's sequential
-    onChange(lines.map((l, j) => (j === cursor ? { ...l, startMs: now, words: [] } : l)));
+    onChange(lines.map((l, j) => (j === cursor ? moveTo(l, now) : l)));
     setCursor((c) => Math.min(lines.length, c + 1));
   };
   const stampRef = useRef(stamp);

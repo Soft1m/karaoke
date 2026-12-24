@@ -1,6 +1,6 @@
 // Runs the speech model off the main thread. Nothing is uploaded: audio stays in this browser.
 import * as ort from "/ort/ort.wasm.min.mjs";
-import { alignLines, correctOutliers, fillGaps, logProbs, parseTokens } from "./core.mjs";
+import { alignWords, buildLines, correctOutliers, fillGaps, logProbs, parseTokens } from "./core.mjs";
 
 ort.env.wasm.numThreads = 1; // multi-threading needs cross-origin isolation, which would break YouTube
 ort.env.wasm.wasmPaths = "/ort/";
@@ -36,9 +36,10 @@ self.onmessage = async ({ data: { samples, lines, originalMs } }) => {
       return out.logprobs.data;
     };
     const lp = await logProbs(samples, vocab.size, run, (p) => self.postMessage({ type: "listen", progress: p }));
-    const heard = alignLines(lp, lines, vocab);
+    const heard = alignWords(lp, lines, vocab);
     if (heard.every((t) => t === null)) throw new Error("no words matched");
-    self.postMessage({ type: "done", times: correctOutliers(fillGaps(heard, originalMs), originalMs) });
+    const starts = correctOutliers(fillGaps(heard.map((h) => h?.start ?? null), originalMs), originalMs);
+    self.postMessage({ type: "done", lines: buildLines(heard, starts) });
   } catch (e) {
     self.postMessage({ type: "error", message: String(e?.message ?? e) });
   }

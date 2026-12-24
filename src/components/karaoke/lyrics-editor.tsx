@@ -22,7 +22,7 @@ export function LyricsEditor({
   t: Dictionary;
 }) {
   const e = t.lyricsEditor;
-  const [text, setText] = useState(initialLines ? toLrc(initialLines) : "");
+  const [text, setText] = useState(initialLines ? toLrc(initialLines.map((l) => ({ ...l, words: [] }))) : "");
   const [lines, setLines] = useState<LyricLine[]>(initialLines ?? []);
   const [saved, setSaved] = useState(false);
   const [pending, start] = useTransition();

@@ -6,7 +6,7 @@ import { Badge, Button, Input, cn } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { format } from "@/lib/i18n/config";
 import {
-  finalizeTimings,
+  finalizeTimings, retimeLine,
   formatTime,
   solveTiming,
   syncLevel,
@@ -163,7 +163,7 @@ export function KaraokeStage(props: Props) {
     if (!lines) return;
     const o = offsetRef.current;
     const r = rateRef.current || 1;
-    setEditing(lines.map((l) => ({ ...l, startMs: l.startMs === null ? null : Math.max(0, Math.round((l.startMs - o) / r)), words: [] })));
+    setEditing(lines.map((l) => retimeLine(l, (ms) => (ms - o) / r)));
     setPanel("none");
   };
   const saveEditing = () => {
@@ -315,7 +315,7 @@ export function KaraokeStage(props: Props) {
             <section className="md:col-span-2">
               <AutoSync
                 performanceId={performanceId}
-                lines={lines.map((l) => ({ ...l, startMs: l.startMs === null ? null : Math.max(0, Math.round((l.startMs - offsetMs) / (rate || 1))) }))}
+                lines={lines.map((l) => retimeLine(l, (ms) => (ms - offsetMs) / (rate || 1)))}
                 videoDurationMs={yt.duration}
                 t={t.autoSync}
                 onApplied={(next) => {
