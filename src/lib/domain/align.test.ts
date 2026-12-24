@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alignLines, correctOutliers, encodeLine, fillGaps, parseTokens } from "../../../public/align/core.mjs";
+import { alignLines, alignWords, buildLines, correctOutliers, encodeLine, fillGaps, parseTokens } from "../../../public/align/core.mjs";
 
 const vocab = parseTokens(["<unk> 0", "▁la 1", "▁da 2", "<blk> 3"].join("\n") + "\n");
 
@@ -28,6 +28,22 @@ describe("lyric alignment", () => {
     const times = alignLines(heard([1, B, B, 2]), ["la", "♪", "da"], vocab);
     expect(times[1]).toBeNull();
     expect(fillGaps([1, null, 9], [0, 3000, 8000])).toEqual([1000, 4000, 9000]);
+  });
+
+  it("times each word and lets the highlight wait through a pause", () => {
+    const frames = [1, 2, ...Array(40).fill(B), 1, B, B];
+    const heardWords = alignWords(heard(frames), ["la da 2 la"], vocab);
+    const [line] = buildLines(heardWords, [0]);
+    expect(line.words.map((w: { text: string }) => w.text)).toEqual(["la ", "da 2 ", "la"]);
+    expect(line.words[0].endMs).toBe(line.words[1].startMs); // sung straight through
+    expect(line.words[1].endMs).toBe(480); // heard until 80 ms, then a pause
+    expect(line.words[2].startMs).toBe(1680);
+    expect(line.endMs).toBe(2120);
+  });
+
+  it("keeps no word timings for a line that was moved away from what was heard", () => {
+    const heardWords = alignWords(heard([1, B, B]), ["la"], vocab);
+    expect(buildLines(heardWords, [5000])[0]).toEqual({ startMs: 5000, endMs: null, words: [] });
   });
 
   it("pulls back a line that breaks the rhythm, but keeps a wrong first line as heard", () => {

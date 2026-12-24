@@ -422,7 +422,7 @@ export function KaraokeStage(props: Props) {
             <section className="drawer-section lg:col-span-full" aria-labelledby="drawer-autosync">
               <AutoSync
                 performanceId={performanceId}
-                lines={lines.map((l) => ({ ...l, startMs: l.startMs === null ? null : Math.max(0, Math.round((l.startMs - offsetMs) / (rate || 1))) }))}
+                lines={toTrackTime(lines, offsetMs, rate)}
                 videoDurationMs={yt.duration}
                 t={t.autoSync}
                 onApplied={(next) => {

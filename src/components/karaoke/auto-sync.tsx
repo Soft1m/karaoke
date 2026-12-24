@@ -74,9 +74,9 @@ export function AutoSync({
       const w = new Worker("/align/worker.mjs", { type: "module" });
       worker.current?.terminate();
       worker.current = w;
-      const times = await new Promise<number[]>((resolve, reject) => {
+      const heard = await new Promise<Pick<LyricLine, "startMs" | "endMs" | "words">[]>((resolve, reject) => {
         w.onmessage = ({ data }) => {
-          if (data.type === "done") resolve(data.times);
+          if (data.type === "done") resolve(data.lines);
           else if (data.type === "error") reject(new Error(data.message));
           else setState({ step: data.type, progress: data.progress });
         };
@@ -85,13 +85,14 @@ export function AutoSync({
       });
       w.terminate();
       setState({ step: "save", progress: 1 });
-      const next = lines.map((l, i) => ({ ...l, startMs: times[i], endMs: null, words: [] }));
+      const next = lines.map((l, i) => ({ ...l, ...heard[i] }));
+      const firstMs = heard[0].startMs ?? 0;
       await save(next);
       setPrevious(lines);
       setState({
         step: "done",
         seconds: Math.round(seconds),
-        first: `${Math.floor(times[0] / 60000)}:${String(Math.floor(times[0] / 1000) % 60).padStart(2, "0")}`,
+        first: `${Math.floor(firstMs / 60000)}:${String(Math.floor(firstMs / 1000) % 60).padStart(2, "0")}`,
         lengthDiffers: videoDurationMs > 0 && Math.abs(videoDurationMs / 1000 - seconds) > 3,
       });
     } catch (e) {

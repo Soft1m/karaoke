@@ -168,29 +168,37 @@ export async function logProbs(samples, vocabSize, run, onProgress) {
 // --- forced alignment (CTC Viterbi) ------------------------------------------------------------
 const STAR = -2; // wildcard: speech that is not in the lyrics (skits, ad-libs)
 
-/** Returns the start second of every line, or null when the line has no alignable words. */
-export function alignLines(lp, lines, vocab, starPenalty = 1) {
+/**
+ * For every line: the second it starts and where each of its words was heard (from/to are null for
+ * tokens the model cannot read, such as digits). Null when the line has no alignable words at all.
+ */
+export function alignWords(lp, lines, vocab, starPenalty = 1) {
   const { data, frames: T } = lp;
   const V = vocab.size;
   const blank = vocab.blank;
   const labels = [blank];
   const owner = [-1];
-  const add = (l, o) => {
+  const word = [-1];
+  const add = (l, o, w = -1) => {
     labels.push(l);
     owner.push(o);
+    word.push(w);
   };
   const starBlock = () => {
     add(STAR, -1);
     add(blank, -1);
   };
-  lines.forEach((line, i) => {
-    const ids = encodeLine(line, vocab);
-    if (!ids.length) return;
+  const tokens = lines.map((line) => line.match(/\S+\s*/g) ?? []);
+  tokens.forEach((words, i) => {
+    const coded = words.map((w) => encodeLine(w, vocab));
+    if (!coded.some((ids) => ids.length)) return;
     starBlock();
-    for (const id of ids) {
-      add(id, i);
-      add(blank, -1);
-    }
+    coded.forEach((ids, w) => {
+      for (const id of ids) {
+        add(id, i, w);
+        add(blank, -1);
+      }
+    });
   });
   const result = lines.map(() => null);
   if (labels.length === 1 || !T) return result;
@@ -213,7 +221,7 @@ export function alignLines(lp, lines, vocab, starPenalty = 1) {
     return Math.max(data[t * V + blank], max - starPenalty); // pauses inside a skit cost nothing extra
   };
   const star0 = starScore(0);
-  for (let s = 0; s < Math.min(3, S); s++) prev[s] = emission(0, star0, s);
+  for (let s = 0; s < Math.min(4, S); s++) prev[s] = emission(0, star0, s); // the first word may start at once
 
   for (let t = 1; t < T; t++) {
     const star = starScore(t);
@@ -233,12 +241,61 @@ export function alignLines(lp, lines, vocab, starPenalty = 1) {
   let s = S - 1;
   for (const c of [S - 2, S - 3, S - 4]) if (c >= 0 && prev[c] > prev[s]) s = c;
   if (prev[s] === -Infinity) return result; // audio too short for this text
+  const spans = tokens.map((words) => words.map(() => null));
   for (let t = T - 1; t >= 0; t--) {
     const o = owner[s];
-    if (o >= 0) result[o] = t * FRAME_SEC;
+    if (o >= 0) {
+      const span = (spans[o][word[s]] ??= { to: (t + 1) * FRAME_SEC });
+      span.from = t * FRAME_SEC;
+    }
     s -= back[t * S + s];
   }
-  return result;
+  return result.map((_, i) => {
+    const first = spans[i].find(Boolean);
+    if (!first) return null;
+    return { start: first.from, words: tokens[i].map((text, w) => ({ text, from: spans[i][w]?.from ?? null, to: spans[i][w]?.to ?? null })) };
+  });
+}
+
+/** Start second of every line, or null when the line has no alignable words. */
+export function alignLines(lp, lines, vocab, starPenalty = 1) {
+  return alignWords(lp, lines, vocab, starPenalty).map((r) => r?.start ?? null);
+}
+
+/** A pause shorter than this is singing that carries on; the highlight should not stop for it. */
+const PAUSE_MS = 800;
+/** The model marks where a word is recognised, not how long its last sound is held. */
+const TAIL_MS = 400;
+
+/**
+ * Karaoke timings for lines starting at startsMs: each word fills while it is sung and the
+ * highlight waits during pauses. A line whose start was moved away from what was heard keeps no
+ * word timings, because the recognition of that line cannot be trusted.
+ */
+export function buildLines(heard, startsMs) {
+  return startsMs.map((startMs, i) => {
+    const line = heard[i];
+    const plain = { startMs, endMs: null, words: [] };
+    if (!line || Math.abs(startMs - line.start * 1000) > 300) return plain;
+    // Unreadable tokens ride along with the neighbouring word.
+    const words = [];
+    let lead = "";
+    for (const w of line.words) {
+      if (w.from !== null) {
+        words.push({ text: lead + w.text, from: w.from * 1000, to: w.to * 1000 });
+        lead = "";
+      } else if (words.length) words.at(-1).text += w.text;
+      else lead += w.text;
+    }
+    const lineEnd = startsMs[i + 1] ?? Infinity;
+    const starts = words.map((w, j) => Math.round(j ? Math.min(w.from, lineEnd) : startMs));
+    const timed = words.map((w, j) => {
+      const next = starts[j + 1] ?? lineEnd;
+      const end = next - w.to < PAUSE_MS ? next : Math.min(w.to + TAIL_MS, next);
+      return { text: w.text, startMs: starts[j], endMs: Math.round(Math.max(starts[j], end)) };
+    });
+    return { startMs, endMs: timed.at(-1).endMs, words: timed };
+  });
 }
 
 /** Lines without recognisable words keep their original distance to the previous aligned line. */
