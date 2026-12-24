@@ -487,7 +487,7 @@ export const en = {
   },
   autoSync: {
     title: "Fit the lyrics to my track (AI)",
-    hint: "Choose the audio file of exactly this version (MP3). It is processed in your browser and not uploaded. English lyrics only for now; takes about a minute.",
+    hint: "Choose the audio file of exactly this version (MP3). It is processed in your browser and not uploaded. Works with Ukrainian, English and Russian lyrics; takes a few minutes.",
     choose: "Choose an audio file",
     read: "Reading the file…",
     model: "Loading the model (68 MB, once)",
@@ -496,7 +496,8 @@ export const en = {
     done: "Done. The first line now starts at {first}. Press play to check.",
     lengthDiffers: "Your file and the video have different lengths, so they may be different versions: check the timing carefully.",
     undo: "Undo: bring back the old timings",
-    onlyEnglish: "This works only with English lyrics for now.",
+    unreadable: "This works only with lyrics in Latin or Cyrillic letters.",
+    modelCyrillic: "Loading the Cyrillic model (130 MB, once)",
     tooBig: "The file is larger than 40 MB.",
     saveFailed: "Could not save the timings.",
     failed: "Could not fit the lyrics.",

@@ -1,8 +1,12 @@
 // Forced alignment of lyric lines to audio. Pure functions, used by the Web Worker and tests.
-// Model: NVIDIA NeMo stt_en_conformer_ctc (CC-BY-4.0), ONNX export from the sherpa-onnx project.
+// Models (NVIDIA NeMo, CC-BY-4.0, ONNX exports from the sherpa-onnx project):
+// Latin lyrics: stt_en_conformer_ctc_medium. Cyrillic lyrics: stt_multilingual_fastconformer_hybrid_large_pc.
 
 export const SAMPLE_RATE = 16000;
-export const FRAME_SEC = 0.04; // model output step
+export const FRAME_SEC = 0.04; // output step of the English model
+export const FRAME_SEC_MULTI = 0.08; // and of the multilingual one
+export const MULTI_PARTS = 4; // the multilingual model file is served in pieces
+export const MULTI_BYTES = 132_445_134;
 const N_FFT = 512;
 const HOP = 160;
 const WIN = 400;
@@ -123,9 +127,66 @@ export function parseTokens(text) {
   return { ids, blank, size: tokens.length };
 }
 
+/** Which model reads these lyrics: "en" (Latin), "uk" or "ru" (Cyrillic). Null for other alphabets. */
+export function lyricsLanguage(lines) {
+  const cyrillic = lines.filter((l) => /[а-яёіїєґ]{2}/i.test(l)).length;
+  const latin = lines.filter((l) => !/[а-яёіїєґ]{2}/i.test(l) && /[a-z]{2}/i.test(l)).length;
+  if (cyrillic + latin < lines.length / 2 || !(cyrillic + latin)) return null;
+  // One Cyrillic line in four is enough: the multilingual model reads the English lines too.
+  if (cyrillic * 3 < latin) return "en";
+  const text = lines.join(" ");
+  return /[ыэъё]/i.test(text) && !/[іїєґ]/i.test(text) ? "ru" : "uk";
+}
+
+// The multilingual model has one block of 256 tokens per language, in this order.
+const BLOCK = 256;
+const BLOCKS = { be: 0, en: 2, ru: 5, uk: 6 };
+
+/**
+ * Vocabulary for Cyrillic lyrics. Lines are split into the pieces of their own language (plus English
+ * for Latin words). Sung speech is often heard as a neighbouring language, or capitalised, so every
+ * output of the model that spells the same piece is added up; punctuation counts as silence.
+ */
+export function multilingualVocab(text, language) {
+  const tokens = text.split("\n").filter(Boolean).map((l) => l.slice(0, l.lastIndexOf(" ")));
+  const block = (name) => tokens.slice(BLOCKS[name] * BLOCK, (BLOCKS[name] + 1) * BLOCK);
+  const ids = new Map();
+  for (const piece of [...block(language), ...block("en")]) {
+    const key = piece.toLowerCase();
+    if (/[a-zа-яёіїєґ'▁]/.test(key) && key !== "<unk>" && !ids.has(key)) ids.set(key, ids.size);
+  }
+  const blank = ids.size;
+  const groups = new Int32Array(tokens.length).fill(-1);
+  for (const name of Object.keys(BLOCKS)) {
+    block(name).forEach((piece, i) => {
+      const at = BLOCKS[name] * BLOCK + i;
+      if (ids.has(piece.toLowerCase())) groups[at] = ids.get(piece.toLowerCase());
+      else if (/^▁?[.,?!<>-]+$/.test(piece)) groups[at] = blank;
+    });
+  }
+  groups[tokens.length - 1] = blank;
+  const pattern = /[a-zа-яёіїєґ']+/g;
+  return { ids, blank, size: blank + 1, groups, outputs: tokens.length, pattern, language };
+}
+
+/** Adds up the model outputs that stand for the same piece: [frames * outputs] -> [frames * vocab.size]. */
+export function collapse(logprobs, vocab) {
+  const frames = logprobs.length / vocab.outputs;
+  const out = new Float32Array(frames * vocab.size);
+  const sum = new Float64Array(vocab.size);
+  for (let t = 0; t < frames; t++) {
+    sum.fill(0);
+    for (let v = 0; v < vocab.outputs; v++) if (vocab.groups[v] >= 0) sum[vocab.groups[v]] += Math.exp(logprobs[t * vocab.outputs + v]);
+    for (let v = 0; v < vocab.size; v++) out[t * vocab.size + v] = Math.log(sum[v] + 1e-30);
+  }
+  return out;
+}
+
 export function encodeLine(line, vocab) {
   const out = [];
-  for (const word of line.toLowerCase().replace(/’/g, "'").match(/[a-z']+/g) ?? []) {
+  let text = line.toLowerCase().replace(/[’‘ʼ`´]/g, "'");
+  if (vocab.language === "ru") text = text.replace(/ё/g, "е");
+  for (const word of text.match(vocab.pattern ?? /[a-z']+/g) ?? []) {
     let rest = "▁" + word;
     while (rest) {
       let n = rest.length;
@@ -139,7 +200,7 @@ export function encodeLine(line, vocab) {
 
 // --- recognition in overlapping chunks ---------------------------------------------------------
 /** run(features) must return Float32Array of log-probs, [outFrames * vocabSize]. */
-export async function logProbs(samples, vocabSize, run, onProgress) {
+export async function logProbs(samples, vocabSize, run, onProgress, frameSec = FRAME_SEC) {
   const CHUNK = 30;
   const PAD = 4;
   const total = samples.length / SAMPLE_RATE;
@@ -149,8 +210,8 @@ export async function logProbs(samples, vocabSize, run, onProgress) {
     const a = Math.max(0, t - PAD);
     const b = Math.min(total, t + CHUNK + PAD);
     const out = await run(features(samples.subarray(Math.floor(a * SAMPLE_RATE), Math.floor(b * SAMPLE_RATE))));
-    const from = Math.round((t - a) / FRAME_SEC);
-    const len = Math.round((Math.min(total, t + CHUNK) - t) / FRAME_SEC);
+    const from = Math.round((t - a) / frameSec);
+    const len = Math.round((Math.min(total, t + CHUNK) - t) / frameSec);
     const part = out.slice(from * vocabSize, (from + len) * vocabSize);
     parts.push(part);
     count += part.length;
@@ -162,18 +223,20 @@ export async function logProbs(samples, vocabSize, run, onProgress) {
     data.set(p, at);
     at += p.length;
   }
-  return { data, frames: count / vocabSize };
+  return { data, frames: count / vocabSize, frameSec };
 }
 
 // --- forced alignment (CTC Viterbi) ------------------------------------------------------------
 const STAR = -2; // wildcard: speech that is not in the lyrics (skits, ad-libs)
+const STRAY_LOGP = Math.log(0.3);
+const STRAY_GAP = 1.5; // seconds
 
 /**
  * For every line: the second it starts and where each of its words was heard (from/to are null for
  * tokens the model cannot read, such as digits). Null when the line has no alignable words at all.
  */
 export function alignWords(lp, lines, vocab, starPenalty = 1) {
-  const { data, frames: T } = lp;
+  const { data, frames: T, frameSec = FRAME_SEC } = lp;
   const V = vocab.size;
   const blank = vocab.blank;
   const labels = [blank];
@@ -241,19 +304,32 @@ export function alignWords(lp, lines, vocab, starPenalty = 1) {
   let s = S - 1;
   for (const c of [S - 2, S - 3, S - 4]) if (c >= 0 && prev[c] > prev[s]) s = c;
   if (prev[s] === -Infinity) return result; // audio too short for this text
-  const spans = tokens.map((words) => words.map(() => null));
+  const heard = lines.map(() => []); // tokens of each line, last to first
+  let at = -1;
   for (let t = T - 1; t >= 0; t--) {
     const o = owner[s];
     if (o >= 0) {
-      const span = (spans[o][word[s]] ??= { to: (t + 1) * FRAME_SEC });
-      span.from = t * FRAME_SEC;
+      if (s !== at) heard[o].push({ word: word[s], from: t * frameSec, to: (t + 1) * frameSec, p: -Infinity });
+      at = s;
+      const token = heard[o].at(-1);
+      token.from = t * frameSec;
+      token.p = Math.max(token.p, data[t * V + labels[s]]);
     }
     s -= back[t * S + s];
   }
   return result.map((_, i) => {
-    const first = spans[i].find(Boolean);
-    if (!first) return null;
-    return { start: first.from, words: tokens[i].map((text, w) => ({ text, from: spans[i][w]?.from ?? null, to: spans[i][w]?.to ?? null })) };
+    const line = heard[i].reverse();
+    // Over music the first sound of a line can be "heard" seconds early (the multilingual model likes
+    // the very first frame of a track): a weak or frame-zero token far ahead of the rest of its line
+    // does not mark where the line starts.
+    while (line.length > 1 && (line[0].p < STRAY_LOGP || line[0].from === 0) && line[1].from - line[0].to > STRAY_GAP) line.shift();
+    if (!line.length) return null;
+    const spans = tokens[i].map(() => null);
+    for (const token of line) {
+      const span = (spans[token.word] ??= { from: token.from });
+      span.to = token.to;
+    }
+    return { start: line[0].from, words: tokens[i].map((text, w) => ({ text, from: spans[w]?.from ?? null, to: spans[w]?.to ?? null })) };
   });
 }
 
