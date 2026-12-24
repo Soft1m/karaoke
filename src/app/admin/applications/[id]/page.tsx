@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getDictionary } from "@/lib/i18n/server";
@@ -7,6 +8,11 @@ import { PageHeader } from "@/components/ui";
 import { AdminApplicationForm, type AdminAppInitial } from "../admin-application-form";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const [{ id }, { t }] = await Promise.all([params, getDictionary()]);
+  return { title: id === "new" ? t.adminApps.newTitle : t.adminApps.editTitle };
+}
 
 export default async function AdminApplicationPage({
   params,

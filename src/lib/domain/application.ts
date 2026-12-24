@@ -77,6 +77,7 @@ export function parseApplication(input: unknown):
 
 /** Maps Postgres exception text from save_my_application to translation keys. */
 export function mapApplicationDbError(message: string): string {
+  if (message.includes("already performed")) return "alreadyPerformed";
   if (message.includes("registration is closed")) return "registrationClosed";
   if (message.includes("can no longer be edited")) return "registrationClosed";
   if (message.includes("maximum number of performances")) return "eventFull";

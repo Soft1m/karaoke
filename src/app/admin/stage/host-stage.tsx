@@ -1,11 +1,16 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Room, RoomEvent, Track, type RemoteParticipant, type RemoteTrack, type RemoteTrackPublication } from "livekit-client";
-import { Badge, Button, Card, cn } from "@/components/ui";
+import { Badge, Button, Card, Icon, LiveDot, cn } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import type { LyricLine } from "@/lib/domain/lyrics";
+import { isAirChoiceActive, pickOnAir, type AirChoice } from "@/lib/domain/stage";
 import { LyricsView } from "@/components/karaoke/lyrics-view";
-import { Meter, Slider } from "@/components/live/go-live";
+import { Slider } from "@/components/live/go-live";
+import { AirPanel } from "./air-panel";
+import { HostMixer } from "./host-mixer";
+import { usePerforming } from "./use-performing";
+import { ghostOf } from "@/components/player/lcd";
 import { getHostLiveToken, getStageLyrics } from "@/app/live-actions";
 
 type Live = { identity: string; song: string; performers: string; performanceId: string | null };
@@ -33,13 +38,18 @@ type Mixer = {
   master: GainNode;
   voiceMeter: AnalyserNode;
   musicMeter: AnalyserNode;
-  sources: Map<string, { node: MediaStreamAudioSourceNode; el: HTMLMediaElement }>;
+  sources: Map<string, { node: MediaStreamAudioSourceNode; el: HTMLMediaElement; bus: GainNode; identity: string }>;
 };
 
 const STORAGE_KEY = "karaoke.live.host.v2"; // v2: absolute settings (performer sends unmixed audio)
+/** Who the host put on air. Its own key: a live decision shared with the output window, not a saved setting. */
+const AIR_KEY = "karaoke.live.host.air";
 const DEFAULTS: HostSettings = { volume: 100, voiceVol: 100, musicVol: 80, syncMs: 80, lyricsDelay: 150, view: "auto" };
 const STALE_MS = 1500;
 const OUTPUT_CHANNEL = "karaoke-stage-output";
+const OUTPUT_URL = "/admin/stage/output";
+/** The stage tab's window name: lets the button find an open stage tab again instead of opening a second one. */
+const OUTPUT_NAME = "karaoke-stage-output";
 const mmss = (ms: number) => {
   const s = Math.max(0, Math.floor(ms / 1000));
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
@@ -53,6 +63,14 @@ function loadSettings(): HostSettings {
     /* storage unavailable */
   }
   return DEFAULTS;
+}
+
+function loadAirChoice(): AirChoice {
+  try {
+    return JSON.parse(window.localStorage.getItem(AIR_KEY) ?? "null") as AirChoice;
+  } catch {
+    return null;
+  }
 }
 
 function parseMeta(p: RemoteParticipant): Live {
@@ -92,7 +110,18 @@ function buildMixer(): Mixer {
  * Host side: receives the performer's voice, music and stage picture and mixes them HERE with the
  * host's own settings. Share THIS tab with sound to Discord (Go Live) to broadcast the performance.
  */
-export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]; k: Dictionary["karaoke"]; variant?: "control" | "output" }) {
+export function HostStage({
+  t,
+  k,
+  variant = "control",
+  eventId = null,
+}: {
+  t: Dictionary["live"];
+  k: Dictionary["karaoke"];
+  variant?: "control" | "output";
+  /** The active event: its "performing" performance is on air by default. */
+  eventId?: string | null;
+}) {
   const [status, setStatus] = useState<"idle" | "connecting" | "connected" | "error">("idle");
   const [error, setError] = useState<string | null>(null);
   const [live, setLive] = useState<Live[]>([]);
@@ -112,11 +141,32 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
 
-  useEffect(() => setSettings(loadSettings()), []);
+  // Exactly one performer is on air: the one whose turn it is in the queue, unless the host decides otherwise.
+  const performingId = usePerforming(eventId);
+  const [airChoice, setAirChoice] = useState<AirChoice>(null);
+  const onAir = pickOnAir(live, airChoice, performingId);
+  const onAirRef = useRef<string | null>(null);
+  onAirRef.current = onAir;
+  const chooseAir = (choice: AirChoice) => {
+    setAirChoice(choice);
+    try {
+      window.localStorage.setItem(AIR_KEY, JSON.stringify(choice));
+    } catch {
+      /* storage unavailable: the choice still works in this window */
+    }
+  };
+
+  useEffect(() => {
+    setSettings(loadSettings());
+    setAirChoice(loadAirChoice());
+    // Named, so the Stage page's button finds this tab again instead of opening a second one.
+    if (variant === "output") window.name = OUTPUT_NAME;
+  }, [variant]);
   // Settings changed in another window (the control page drives the output window)
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.key === STORAGE_KEY) setSettings(loadSettings());
+      if (e.key === AIR_KEY) setAirChoice(loadAirChoice());
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
@@ -162,6 +212,38 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
       ch.close();
     };
   }, [variant, status]);
+  // The stage window: a separate browser tab with the picture, caption and sound, shared in Discord (Go Live).
+  const outputWin = useRef<Window | null>(null);
+  const [outputNote, setOutputNote] = useState<null | "opened" | "focused" | "blocked">(null);
+  const openOutput = () => {
+    // Everything here runs synchronously inside the click: an await before window.open would get it blocked as a pop-up.
+    let w = outputWin.current && !outputWin.current.closed ? outputWin.current : null;
+    if (!w && outputAlive) {
+      // Open in a tab we have no handle to (e.g. typed by hand): a second one would play the sound twice.
+      setOutputNote("focused");
+      return;
+    }
+    let fresh = false;
+    if (!w) {
+      // window.open("", name) finds a stage tab this page opened before (also after a reload of this page) WITHOUT
+      // reloading it — reloading would cut what is on air. If there is none, it opens a new blank tab.
+      w = window.open("", OUTPUT_NAME);
+      if (!w || w.closed) {
+        setOutputNote("blocked");
+        return;
+      }
+      try {
+        fresh = w.location.href === "about:blank";
+      } catch {
+        fresh = true;
+      }
+      if (fresh) w.location.replace(new URL(OUTPUT_URL, window.location.href).href);
+      outputWin.current = w;
+    }
+    w.focus();
+    setOutputNote(fresh ? "opened" : "focused");
+  };
+
   const update = (patch: Partial<HostSettings>) =>
     setSettings((s) => {
       const next = { ...s, ...patch };
@@ -192,12 +274,10 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
         .map(parseMeta),
     );
 
-  const onSubscribed = (track: RemoteTrack, pub: RemoteTrackPublication, room: Room) => {
+  const onSubscribed = (track: RemoteTrack, pub: RemoteTrackPublication, identity: string, room: Room) => {
     const m = mixer.current;
-    if (track.kind === Track.Kind.Video) {
-      // The <video> may not be mounted yet (tracks arrive while connecting) — attached in an effect below.
-      setScreenTrack(track);
-    } else if (m) {
+    // Video is picked up by the on-air effect below.
+    if (track.kind !== Track.Kind.Video && m) {
       // Chrome only feeds remote WebRTC audio into Web Audio while the stream also plays in a media
       // element. Use our OWN silent element, not track.attach(): LiveKit's startAudio() un-mutes every
       // attached element, which made each track play twice (once here, once through the mixer).
@@ -210,8 +290,9 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
       void el.play().catch(() => {});
       const node = m.ctx.createMediaStreamSource(new MediaStream([track.mediaStreamTrack]));
       const isMusic = pub.trackName === "music" || pub.source === Track.Source.ScreenShareAudio;
-      node.connect(isMusic ? m.musicBus : m.voiceBus);
-      m.sources.set(pub.trackSid, { node, el });
+      const bus = isMusic ? m.musicBus : m.voiceBus;
+      if (identity === onAirRef.current) node.connect(bus);
+      m.sources.set(pub.trackSid, { node, el, bus, identity });
     }
     refreshLive(room);
   };
@@ -232,27 +313,82 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
     refreshLive(room);
   };
 
+  // Receive and mix only the performer on air. Switching cuts the old sound at once, before the server confirms.
+  useEffect(() => {
+    const room = roomRef.current;
+    if (!room || status !== "connected") return;
+    for (const s of mixer.current?.sources.values() ?? []) {
+      if (s.identity === onAir) s.node.connect(s.bus); // connecting again is a no-op
+      else s.node.disconnect();
+    }
+    let picture: RemoteTrack | null = null;
+    for (const p of room.remoteParticipants.values()) {
+      const wanted = p.identity === onAir;
+      for (const pub of p.trackPublications.values()) {
+        if (pub.isDesired !== wanted) pub.setSubscribed(wanted);
+        if (wanted && pub.isSubscribed && pub.track?.kind === Track.Kind.Video) picture = pub.track;
+      }
+    }
+    setScreenTrack(picture);
+  }, [onAir, live, status]);
+
+  // Another performer: drop the previous one's position and lyrics.
+  useEffect(() => {
+    pos.current = null;
+    lyricsFor.current = null;
+    setInfo(null);
+    setLines(null);
+  }, [onAir]);
+
+  /** Releases the room, the audio graph and every per-track element (used by disconnect, errors and drops). */
+  const teardown = async () => {
+    const room = roomRef.current;
+    roomRef.current = null;
+    await room?.disconnect().catch(() => {});
+    await mixer.current?.ctx.close().catch(() => {});
+    mixer.current = null;
+    if (audioBox.current) audioBox.current.innerHTML = "";
+    setLive([]);
+    setLines(null);
+    setInfo(null);
+    setScreenTrack(null);
+    lyricsFor.current = null;
+    pos.current = null;
+  };
+
   const connect = async () => {
     setError(null);
     setStatus("connecting");
+    let room: Room | null = null;
     try {
       const tok = await getHostLiveToken();
-      if (!tok.ok) throw new Error(tok.error === "notConfigured" ? t.notConfigured : tok.error === "noEvent" ? t.noEvent : t.forbidden);
+      if (!tok.ok) {
+        setError(tok.error === "notConfigured" ? t.notConfigured : tok.error === "noEvent" ? t.noEvent : t.forbidden);
+        setStatus("error");
+        return;
+      }
       mixer.current = buildMixer();
       await mixer.current.ctx.resume();
-      const room = new Room({ adaptiveStream: false });
-      room
-        .on(RoomEvent.TrackSubscribed, (track, pub) => onSubscribed(track, pub, room))
-        .on(RoomEvent.TrackUnsubscribed, (track, pub) => onUnsubscribed(track, pub, room))
-        .on(RoomEvent.ParticipantConnected, () => refreshLive(room))
+      const r = new Room({ adaptiveStream: false });
+      room = r;
+      r.on(RoomEvent.TrackSubscribed, (track, pub, p) => onSubscribed(track, pub, p.identity, r))
+        .on(RoomEvent.TrackUnsubscribed, (track, pub) => onUnsubscribed(track, pub, r))
+        .on(RoomEvent.ParticipantConnected, () => refreshLive(r))
         .on(RoomEvent.ParticipantDisconnected, (p) => {
           if (pos.current?.identity === p.identity) pos.current = null;
-          refreshLive(room);
+          refreshLive(r);
         })
-        .on(RoomEvent.TrackPublished, () => refreshLive(room))
-        .on(RoomEvent.Disconnected, () => setStatus("idle"))
+        .on(RoomEvent.TrackPublished, () => refreshLive(r))
+        .on(RoomEvent.TrackUnpublished, () => refreshLive(r))
+        .on(RoomEvent.Disconnected, () => {
+          // Dropped by the network/server (our own disconnect clears roomRef first): free the mixer too.
+          if (roomRef.current !== r) return;
+          void teardown();
+          setError(t.stageLost);
+          setStatus("idle");
+        })
         .on(RoomEvent.DataReceived, (payload, participant, _kind, topic) => {
-          if (topic !== "pos" || !participant) return;
+          if (topic !== "pos" || !participant || participant.identity !== onAirRef.current) return;
           try {
             const m = JSON.parse(new TextDecoder().decode(payload));
             if (m.type !== "pos") return;
@@ -272,29 +408,23 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
             /* ignore */
           }
         });
-      await room.connect(tok.url, tok.token);
-      await room.startAudio();
-      roomRef.current = room;
-      refreshLive(room);
+      await r.connect(tok.url, tok.token, { autoSubscribe: false }); // only the performer on air, see the effect above
+      await r.startAudio();
+      roomRef.current = r;
+      refreshLive(r);
       setStatus("connected");
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      // Don't leak a half-open room or a running AudioContext; a retry builds fresh ones.
+      roomRef.current = room;
+      await teardown();
+      console.error(e);
+      setError(t.stageFailed); // LiveKit's own messages are technical and English only
       setStatus("error");
     }
   };
 
   const disconnect = async () => {
-    await roomRef.current?.disconnect();
-    roomRef.current = null;
-    await mixer.current?.ctx.close().catch(() => {});
-    mixer.current = null;
-    if (audioBox.current) audioBox.current.innerHTML = "";
-    setLive([]);
-    setLines(null);
-    setInfo(null);
-    setScreenTrack(null);
-    lyricsFor.current = null;
-    pos.current = null;
+    await teardown();
     setStatus("idle");
   };
 
@@ -321,8 +451,9 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
     const tick = () => {
       const m = mixer.current;
       if (m) {
-        if (voiceBar.current) voiceBar.current.style.width = `${level(m.voiceMeter) * 100}%`;
-        if (musicBar.current) musicBar.current.style.width = `${level(m.musicMeter) * 100}%`;
+        // Meters read --level (0…1) in CSS: a bar width or a VU needle angle, depending on the design.
+        voiceBar.current?.style.setProperty("--level", level(m.voiceMeter).toFixed(3));
+        musicBar.current?.style.setProperty("--level", level(m.musicMeter).toFixed(3));
       }
       const now = performance.now();
       if (now - lastInfo >= 250) {
@@ -334,9 +465,13 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
       if (id && lyricsFor.current !== id) {
         lyricsFor.current = id;
         setLines(null);
-        getStageLyrics(id).then((l) => {
-          if (lyricsFor.current === id) setLines(l);
-        });
+        getStageLyrics(id)
+          .then((l) => {
+            if (lyricsFor.current === id) setLines(l);
+          })
+          .catch(() => {
+            /* no lyrics: the stage falls back to the performer's screen */
+          });
       }
       raf = requestAnimationFrame(tick);
     };
@@ -364,7 +499,7 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
     return p.ms + elapsed - settingsRef.current.lyricsDelay;
   }, []);
 
-  const current = live.find((l) => l.identity === info?.identity) ?? live[0];
+  const current = live.find((l) => l.identity === onAir);
   // Minus with lyrics burned into the video → our lyrics don't match it; show the performer's screen.
   const autoScreen = !!info && info.mode === "minus" && info.videoHasLyrics;
   const showScreen = hasScreen && (settings.view === "screen" || (settings.view === "auto" && (autoScreen || !lines?.length)));
@@ -372,9 +507,9 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
   const stageVisual = (fill: boolean) => (
     <div
       className={cn(
-        "relative overflow-hidden bg-black",
+        "stage-surface relative overflow-hidden bg-stage text-stage-text",
         fill ? "h-full w-full" : "rounded-lg border border-border",
-        !showScreen && "bg-[radial-gradient(ellipse_at_center,rgb(109_108_247/0.14),transparent_70%)]",
+        !showScreen && "bg-[image:var(--stage-backdrop)]",
       )}
     >
       <video
@@ -386,19 +521,32 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
       />
       {!showScreen &&
         (lines?.length ? (
-          <LyricsView lines={lines} getMs={getMs} labels={{ getReady: k.getReady, end: k.end }} className={fill ? "h-full" : "h-[60vh]"} />
+          <LyricsView
+            lines={lines}
+            getMs={getMs}
+            labels={{ getReady: k.getReady, end: k.end }}
+            className={fill ? (current ? "h-[calc(100%-8rem)] sm:h-[calc(100%-11rem)]" : "h-full") : "h-[60vh]"}
+          />
         ) : (
-          <div className={cn("flex items-center justify-center px-6 text-center text-muted", fill ? "h-full text-xl" : "h-40 text-sm")}>
-            {current ? (settings.view === "screen" ? t.noScreen : t.noLyrics) : t.waiting}
+          <div className={cn("flex items-center justify-center px-6 text-center text-stage-text/70", fill ? "h-full text-xl" : "h-40 text-sm")}>
+            {current ? (settings.view === "screen" ? t.noScreen : t.noLyrics) : live.length > 0 ? t.airNobody : t.waiting}
           </div>
         ))}
-      {current && <Caption performers={current.performers} song={current.song} label={t.nowSinging} big={fill} />}
+      {current && (
+        <Caption
+          performers={current.performers}
+          song={current.song}
+          label={t.nowSinging}
+          big={fill}
+          time={info ? `${mmss(info.trackMs)}${info.durationMs > 0 ? ` / ${mmss(info.durationMs)}` : ""}` : undefined}
+        />
+      )}
     </div>
   );
 
   if (variant === "output") {
     return (
-      <div className="fixed inset-0 z-[100] bg-black text-text">
+      <div className="fixed inset-0 z-[100] bg-stage text-stage-text">
         {status === "connected" ? (
           stageVisual(true)
         ) : (
@@ -406,8 +554,12 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
             <Button size="lg" onClick={() => void connect()} disabled={status === "connecting"}>
               ▶ {status === "connecting" ? t.starting : t.startOutput}
             </Button>
-            <p className="max-w-md text-center text-sm text-muted">{t.outputHint}</p>
-            {error && <p className="text-sm text-danger">{error}</p>}
+            <p className="max-w-md text-center text-sm text-stage-text/80">{t.outputHint}</p>
+            {error && (
+              <p role="alert" className="text-sm text-danger">
+                {error}
+              </p>
+            )}
           </div>
         )}
         <div ref={audioBox} className="hidden" />
@@ -425,18 +577,37 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
             </Button>
           ) : (
             <Button onClick={() => void connect()} disabled={status === "connecting"}>
-              🎧 {status === "connecting" ? t.starting : t.listen}
+              <Icon name="headphones" />
+              {status === "connecting" ? t.starting : t.listen}
             </Button>
           )}
-          <Button
-            variant="secondary"
-            onClick={() => window.open("/admin/stage/output", "karaoke-stage-output", "popup=yes,width=1280,height=760")}
-          >
-            🪟 {t.openOutput}
+          <Button variant="secondary" onClick={openOutput}>
+            <Icon name="window" />
+            {t.openOutput}
           </Button>
           {outputAlive && <Badge tone="success">{t.outputActive}</Badge>}
         </div>
-        {error && <p className="text-sm text-danger">{error}</p>}
+        {error && (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        )}
+        {outputNote && (
+          <p role="status" className="text-sm font-medium">
+            {outputNote === "blocked" ? (
+              <>
+                {t.outputBlocked}{" "}
+                <a href={OUTPUT_URL} target={OUTPUT_NAME} className="text-accent underline underline-offset-2">
+                  {t.outputLink}
+                </a>
+              </>
+            ) : outputNote === "focused" ? (
+              t.outputFocused
+            ) : (
+              t.outputOpened
+            )}
+          </p>
+        )}
         <p className="text-sm text-muted">{outputAlive ? t.outputActiveHint : t.hostHint}</p>
       </Card>
 
@@ -445,7 +616,7 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
           {current ? (
             <div className="flex flex-wrap items-center gap-2">
               <span className="flex items-center gap-1.5 font-semibold text-danger">
-                <span className="size-2 animate-pulse rounded-full bg-danger" /> {t.onAir}
+                <span aria-hidden className="size-2 animate-pulse rounded-full bg-danger motion-reduce:animate-none" /> {t.onAir}
               </span>
               <span className="font-semibold">{current.performers}</span>
               <span className="text-muted">{current.song}</span>
@@ -454,45 +625,36 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
                   <Badge tone={info.mode === "singer" ? "success" : "accent"}>
                     {info.mode === "singer" ? t.modeSinger : info.videoHasLyrics ? t.modeMinusVideo : t.modeMinus}
                   </Badge>
-                  <Badge>{info.playing ? `▶ ${t.playing}` : `⏸ ${t.paused}`}</Badge>
+                  <Badge>
+                    <Icon name={info.playing ? "play" : "pause"} size={12} />
+                    {info.playing ? t.playing : t.paused}
+                  </Badge>
                   <span className="font-mono text-xs text-muted">
                     {mmss(info.trackMs)}
                     {info.durationMs > 0 && ` / ${mmss(info.durationMs)}`}
                   </span>
                 </>
               )}
-              {live.length > 1 && <span className="text-xs text-warning">{t.multipleLive.replace("{n}", String(live.length))}</span>}
             </div>
           ) : (
-            <Card className="text-center text-muted">{t.waiting}</Card>
+            live.length === 0 && <Card className="text-center text-muted">{t.waiting}</Card>
+          )}
+          {live.length > 0 && (
+            <AirPanel
+              live={live}
+              onAir={onAir}
+              performingId={performingId}
+              manual={isAirChoiceActive(airChoice, performingId)}
+              t={t}
+              onPick={(identity) => chooseAir({ identity, during: performingId, at: Date.now() })}
+              onFollow={() => chooseAir(null)}
+            />
           )}
 
-          <Card className="space-y-3">
-            <div>
-              <h3 className="font-semibold">{t.hostMixTitle}</h3>
-              <p className="text-xs text-muted">{t.hostMixHint}</p>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Meter label={t.micLevel} barRef={voiceBar} />
-              <Meter label={t.musicLevel} barRef={musicBar} />
-              <Slider label={t.micVolume} value={settings.voiceVol} min={0} max={400} step={10} suffix="%" onChange={(v) => update({ voiceVol: v })} />
-              <Slider label={t.trackVolume} value={settings.musicVol} min={0} max={300} step={5} suffix="%" onChange={(v) => update({ musicVol: v })} />
-              <Slider label={t.hostSync} value={settings.syncMs} min={-300} max={500} step={10} suffix=" ms" onChange={(v) => update({ syncMs: v })} />
-              <Slider label={t.masterVolume} value={settings.volume} min={0} max={150} step={5} suffix="%" onChange={(v) => update({ volume: v })} />
-            </div>
-            <p className="text-xs text-muted">{t.hostSyncHint}</p>
-            {info?.latencyMs != null && info.latencyMs !== settings.syncMs && (
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="text-muted">{t.latencyHint.replace("{ms}", String(info.latencyMs))}</span>
-                <Button size="sm" variant="secondary" onClick={() => update({ syncMs: info.latencyMs! })}>
-                  {t.applyLatency}
-                </Button>
-              </div>
-            )}
-          </Card>
+          <HostMixer t={t} settings={settings} update={update} voiceRef={voiceBar} musicRef={musicBar} latencyMs={info?.latencyMs ?? null} />
 
           <div className="flex flex-wrap items-center gap-2">
-            <div role="radiogroup" className="flex rounded-md border border-border p-0.5">
+            <div role="radiogroup" aria-label={t.viewLabel} className="flex rounded-md border border-border p-0.5">
               {(
                 [
                   ["auto", t.viewAuto],
@@ -512,7 +674,7 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
                 </button>
               ))}
             </div>
-            {autoScreen && <span className="text-xs text-muted">{t.autoScreenNote}</span>}
+            {autoScreen && <span className="text-sm text-muted">{t.autoScreenNote}</span>}
           </div>
 
           {stageVisual(false)}
@@ -528,17 +690,37 @@ export function HostStage({ t, k, variant = "control" }: { t: Dictionary["live"]
   );
 }
 
-function Caption({ performers, song, label, big }: { performers: string; song: string; label: string; big: boolean }) {
+export function Caption({
+  performers,
+  song,
+  label,
+  big,
+  time,
+}: {
+  performers: string;
+  song: string;
+  label: string;
+  big: boolean;
+  /** Elapsed / total, e.g. "01:42 / 03:55", when the performer reports it. */
+  time?: string;
+}) {
   return (
-    <div
-      className={cn(
-        "pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent text-white",
-        big ? "px-10 pb-8 pt-20" : "px-5 pb-4 pt-12",
-      )}
-    >
-      <p className={cn("font-semibold uppercase tracking-[0.3em] text-accent", big ? "text-sm" : "text-[0.65rem]")}>🎤 {label}</p>
-      <p className={cn("font-bold leading-tight", big ? "text-4xl sm:text-5xl" : "text-xl sm:text-2xl")}>{performers}</p>
-      {song && <p className={cn("text-white/80", big ? "text-xl sm:text-2xl" : "text-sm sm:text-base")}>{song}</p>}
+    <div className={cn("stage-caption pointer-events-none absolute inset-x-0 bottom-0", big ? "is-big px-6 pb-6 pt-24 sm:px-10 sm:pb-10" : "px-4 pb-4 pt-12 sm:px-5")}>
+      <div className="stage-caption-plate lcd inline-block max-w-full">
+        <p className={cn("stage-caption-label flex items-center gap-2 font-semibold", big ? "text-sm sm:text-base" : "text-xs")}>
+          <LiveDot />
+          {label}
+          {time && (
+            <span className="stage-caption-time lcd-num ml-auto pl-6 font-lcd font-normal tabular-nums" data-ghost={ghostOf(time)}>
+              {time}
+            </span>
+          )}
+        </p>
+        <p className={cn("stage-caption-name lcd-name display-type break-words leading-[1.05]", big ? "text-4xl sm:text-6xl" : "text-xl sm:text-2xl")}>
+          {performers}
+        </p>
+        {song && <p className={cn("stage-caption-song lcd-song mt-1", big ? "text-lg sm:text-2xl" : "text-sm sm:text-base")}>{song}</p>}
+      </div>
     </div>
   );
 }

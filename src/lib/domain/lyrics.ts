@@ -247,6 +247,16 @@ export function lyricsTime(trackMs: number, offsetMs: number, rate = 1): number 
   return rate * trackMs + offsetMs;
 }
 
+/**
+ * Lines with their times moved from lyric time to track time: the saved offset and tempo are baked in. The editors
+ * work in track time, and saving from them resets offset/tempo to 0/1. Word timings move along with their lines.
+ */
+export function toTrackTime(lines: LyricLine[], offsetMs: number, rate = 1): LyricLine[] {
+  return finalizeTimings(
+    lines.map((l) => retimeLine(l, (ms) => (ms - offsetMs) / (rate || 1))),
+  );
+}
+
 export type SyncAnchor = { trackMs: number; lyricMs: number };
 export const MIN_RATE = 0.8;
 export const MAX_RATE = 1.25;

@@ -58,9 +58,14 @@ export function LyricsView({
         const fills = wordFills(lines[idx].text, lineProgress(lines[idx], ms));
         const key = fills.map((f) => f.toFixed(3)).join(",");
         if (key !== lastFills) {
-          lastFills = key;
+          // The word spans of a newly active line only exist after React re-renders it. Painting before that
+          // (and remembering the key) left the line unfilled while playback was paused, because the key never
+          // changed again. Only remember the key once every word span has actually been painted.
           const spans = lineRefs.current[idx]?.querySelectorAll<HTMLSpanElement>("[data-w]");
-          spans?.forEach((el, i) => el.style.setProperty("--p", `${((fills[i] ?? 0) * 100).toFixed(1)}%`));
+          if (spans && spans.length === fills.length) {
+            spans.forEach((el, i) => el.style.setProperty("--p", `${((fills[i] ?? 0) * 100).toFixed(1)}%`));
+            lastFills = key;
+          }
         }
       }
     };
@@ -82,64 +87,62 @@ export function LyricsView({
     const box = containerRef.current;
     if (!target || !box) return;
     const top = target.offsetTop - box.clientHeight / 2 + target.clientHeight / 2;
-    box.scrollTo({ top, behavior: "smooth" });
-  }, [active]);
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    box.scrollTo({ top, behavior: reduce ? "auto" : "smooth" });
+  }, [active, lines]);
 
   return (
-    <div
-      ref={containerRef}
-      className={cn(
-        "relative overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,black_15%,black_85%,transparent)]",
-        className,
-      )}
-    >
-      <div className="px-3 py-[30vh] text-center sm:px-6">
-        {lines.map((line, i) => {
-          const isActive = i === active;
-          const isPast = i < active;
-          const isNext = i === active + 1;
-          return (
-            <div key={i}>
-              {isNext && countdown !== null && (
-                <div aria-hidden className="mb-2 flex justify-center gap-2">
-                  {[3, 2, 1].map((n) => (
-                    <span
-                      key={n}
-                      className={cn("size-3 rounded-full transition-colors", n <= countdown ? "bg-accent glow" : "bg-border")}
-                    />
-                  ))}
-                </div>
-              )}
-              <p
-                ref={(el) => {
-                  lineRefs.current[i] = el;
-                }}
-                className={cn(
-                  "mx-auto max-w-5xl py-2 font-bold leading-snug tracking-tight text-balance transition-[color,font-size,opacity] duration-300",
-                  isActive
-                    ? "text-2xl sm:text-3xl lg:text-4xl"
-                    : isPast
-                      ? "text-lg text-muted/40 sm:text-2xl"
-                      : isNext
-                        ? "text-xl text-text/80 sm:text-2xl lg:text-3xl"
-                        : "text-lg text-text/40 sm:text-2xl",
+    <div className={cn("lyrics relative font-lyrics text-stage-text", className)}>
+      <div ref={containerRef} className="relative h-full overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,black_15%,black_85%,transparent)]">
+        <div className="px-3 py-[30vh] text-center sm:px-6">
+          {lines.map((line, i) => {
+            const isActive = i === active;
+            const isPast = i < active;
+            const isNext = i === active + 1;
+            return (
+              <div key={i}>
+                {isNext && countdown !== null && (
+                  <div aria-hidden className="mb-2 flex justify-center gap-2">
+                    {[3, 2, 1].map((n) => (
+                      <span
+                        key={n}
+                        className={cn("size-3 rounded-full transition-colors", n <= countdown ? "bg-[var(--color-lyric-fill)]" : "bg-stage-text/20")}
+                      />
+                    ))}
+                  </div>
                 )}
-              >
-                {isActive
-                  ? words[i].map((w, j) => (
-                      <span key={j} data-w className="karaoke-word">
-                        {w.text}
-                      </span>
-                    ))
-                  : line.text}
-              </p>
-            </div>
-          );
-        })}
-        {finished && <p className="mt-6 text-2xl text-accent">{labels.end}</p>}
+                <p
+                  ref={(el) => {
+                    lineRefs.current[i] = el;
+                  }}
+                  className={cn(
+                    "mx-auto max-w-5xl py-2 font-bold leading-snug tracking-tight text-balance transition-[color,font-size,opacity] duration-300",
+                    isActive
+                      ? "lyric-active text-3xl sm:text-4xl lg:text-5xl"
+                      : isPast
+                        ? "lyric-past text-lg font-semibold text-stage-text/65 sm:text-2xl"
+                        : isNext
+                          ? "lyric-next text-xl text-stage-text/90 sm:text-3xl lg:text-4xl"
+                          : "lyric-future text-lg font-semibold text-stage-text/72 sm:text-2xl lg:text-3xl",
+                  )}
+                >
+                  {isActive
+                    ? words[i].map((w, j) => (
+                        <span key={j} data-w className="karaoke-word">
+                          {w.text}
+                        </span>
+                      ))
+                    : line.text}
+                </p>
+              </div>
+            );
+          })}
+          {finished && <p className="mt-6 text-2xl text-[var(--color-lyric-fill)]">{labels.end}</p>}
+        </div>
       </div>
+      {/* Outside the scroller: its edge fade (and scroll position) made this line unreadable. */}
       {active === -1 && countdown === null && !finished && (
-        <p className="pointer-events-none absolute inset-x-0 top-6 text-center text-sm uppercase tracking-[0.3em] text-muted">
+        <p className="pointer-events-none absolute inset-x-0 top-6 text-center text-sm font-semibold tracking-wide text-stage-text/85">
           {labels.getReady}
         </p>
       )}

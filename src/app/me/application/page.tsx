@@ -4,23 +4,16 @@ import { requireUser } from "@/lib/data/session";
 import { getActiveEvent } from "@/lib/data/events";
 import { getQueue } from "@/lib/data/queue";
 import { createClient } from "@/lib/supabase/server";
+import { isRegistrationOpen } from "@/lib/domain/event";
 import { format } from "@/lib/i18n/config";
 import { Badge, ButtonLink, Card, PageHeader } from "@/components/ui";
+import { RealtimeRefresh } from "@/components/features/realtime-refresh";
 import { ApplicationForm, type ApplicationInitial } from "./application-form";
 import { CancelApplicationButton } from "./cancel-button";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getDictionary();
   return { title: t.application.title };
-}
-
-function isRegistrationOpen(e: { status: string; registration_start: string | null; registration_end: string | null }) {
-  const now = Date.now();
-  return (
-    e.status === "registration_open" &&
-    (!e.registration_start || now >= new Date(e.registration_start).getTime()) &&
-    (!e.registration_end || now < new Date(e.registration_end).getTime())
-  );
 }
 
 export default async function MyApplicationPage() {
@@ -46,6 +39,15 @@ export default async function MyApplicationPage() {
     .maybeSingle();
 
   const open = isRegistrationOpen(event);
+  // On stage or already sung (a cancelled row counts too): no edit, cancel or second application.
+  // The database enforces the same rule; this only replaces a form that would fail.
+  const { count: performedCount } = await supabase
+    .from("performances")
+    .select("id", { count: "exact", head: true })
+    .eq("event_id", event.id)
+    .eq("owner_user_id", current.id)
+    .in("queue_status", ["performing", "completed"]);
+  const performed = (performedCount ?? 0) > 0;
   let position: number | null = null;
   if (mine?.application_status === "approved" && ["waiting", "next"].includes(mine.queue_status)) {
     const queue = (await getQueue(event.id)).filter((q) => q.queue_status === "waiting" || q.queue_status === "next");
@@ -68,7 +70,9 @@ export default async function MyApplicationPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <PageHeader title={mine ? a.editTitle : a.newTitle}>
+      {/* Approval and the queue position change while this page is open; typed form values survive the refresh. */}
+      <RealtimeRefresh eventId={event.id} />
+      <PageHeader title={performed ? a.title : mine ? a.editTitle : a.newTitle}>
         <span className="text-sm text-muted">{event.name}</span>
       </PageHeader>
 
@@ -88,12 +92,25 @@ export default async function MyApplicationPage() {
         </Card>
       )}
 
-      {open ? (
+      {performed ? (
+        <>
+          <Card role="status" className="text-muted">
+            {a.performedLocked}
+          </Card>
+          {mine && (
+            <Card className="space-y-1">
+              <p className="font-semibold">
+                {mine.song_title} <span className="font-normal text-muted">— {mine.artist}</span>
+              </p>
+            </Card>
+          )}
+        </>
+      ) : open ? (
         <>
           <ApplicationForm eventId={event.id} initial={initial} isEdit={!!mine} t={t} />
           {mine && (
             <div className="border-t border-border pt-6">
-              <CancelApplicationButton id={mine.id} label={a.cancel} confirmLabel={a.cancelConfirm} />
+              <CancelApplicationButton id={mine.id} label={a.cancel} confirmLabel={a.cancelConfirm} failedLabel={t.common.somethingWentWrong} />
             </div>
           )}
         </>

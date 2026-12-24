@@ -10,7 +10,7 @@ export function LocaleSwitcher({ locale, label }: { locale: Locale; label: strin
     <div
       role="group"
       aria-label={label}
-      className={cn("inline-flex rounded-md border border-border p-0.5 text-xs", pending && "opacity-60")}
+      className={cn("hw-segment inline-flex rounded-md border border-border p-0.5 text-xs", pending && "opacity-60")}
     >
       {(["en", "uk"] as const).map((l) => (
         <button

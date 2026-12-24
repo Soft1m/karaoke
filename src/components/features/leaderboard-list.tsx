@@ -3,7 +3,7 @@ import { Avatar, cn } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import type { PublicLeaderboardRow } from "@/lib/data/votes";
 
-const medal: Record<number, string> = { 1: "🥇", 2: "🥈", 3: "🥉" };
+const medal: Record<number, string> = {};
 
 /** Public ranking: place, performer, song. No points by design. */
 export function LeaderboardList({ rows, t, final }: { rows: PublicLeaderboardRow[]; t: Dictionary; final: boolean }) {

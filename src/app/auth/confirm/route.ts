@@ -26,5 +26,6 @@ export async function GET(request: NextRequest) {
     ok = !error;
   }
 
-  return NextResponse.redirect(new URL(ok ? next : "/login?error=link", origin));
+  // On failure the login page explains it and keeps the original destination for the next try.
+  return NextResponse.redirect(new URL(ok ? next : `/login?error=link&next=${encodeURIComponent(next)}`, origin));
 }

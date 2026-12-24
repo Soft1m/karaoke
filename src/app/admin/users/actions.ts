@@ -6,6 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/data/session";
 
 type Result = { ok: boolean };
+export type ProfileField = "display_name" | "discord_nickname" | "twitch_nickname" | "avatar_url";
+export type ProfileResult = { ok: boolean; field?: ProfileField };
 
 export async function setRoleAction(userId: string, role: "user" | "admin"): Promise<Result> {
   await requireAdmin();
@@ -44,7 +46,7 @@ const publicProfileSchema = z.object({
     .transform((v) => v || null),
 });
 
-export async function updatePublicProfileAction(userId: string, _prev: Result | null, formData: FormData): Promise<Result> {
+export async function updatePublicProfileAction(userId: string, _prev: ProfileResult | null, formData: FormData): Promise<ProfileResult> {
   await requireAdmin();
   const parsed = publicProfileSchema.safeParse({
     display_name: String(formData.get("display_name") ?? ""),
@@ -52,10 +54,10 @@ export async function updatePublicProfileAction(userId: string, _prev: Result | 
     twitch_nickname: String(formData.get("twitch_nickname") ?? ""),
     avatar_url: String(formData.get("avatar_url") ?? ""),
   });
-  if (!parsed.success) return { ok: false };
+  if (!parsed.success) return { ok: false, field: parsed.error.issues[0].path[0] as ProfileField };
   const supabase = await createClient();
   // Direct admin update → recorded by the audit trigger
-  const { error } = await supabase.from("profiles").update(parsed.data).eq("id", userId);
+  const { data, error } = await supabase.from("profiles").update(parsed.data).eq("id", userId).select("id");
   revalidatePath("/", "layout");
-  return { ok: !error };
+  return { ok: !error && data.length > 0 };
 }

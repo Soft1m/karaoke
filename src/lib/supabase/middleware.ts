@@ -11,6 +11,12 @@ const AUTH_REQUIRED_PREFIXES = ["/me", "/admin"];
  * happen server-side in the admin layout (DB-backed), not here.
  */
 export async function updateSession(request: NextRequest) {
+  // Admin pages use a plain, data-first look; the live stage (/admin/stage) keeps the player hardware styling.
+  const p = request.nextUrl.pathname;
+  const plain = (p === "/admin" || p.startsWith("/admin/")) && !(p === "/admin/stage" || p.startsWith("/admin/stage/"));
+  if (plain) request.headers.set("x-plain-ui", "1");
+  else request.headers.delete("x-plain-ui");
+
   let response = NextResponse.next({ request });
   const { url, key } = getSupabaseEnv();
 

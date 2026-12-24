@@ -77,16 +77,42 @@ export async function saveAdminApplication(_prev: AdminAppState, formData: FormD
   return { status: "saved", id: data };
 }
 
-export async function updateTrackUrlAction(performanceId: string, url: string): Promise<{ ok: boolean }> {
+export type StatusChangeResult = { ok: true } | { ok: false; code: "generic" | "changed" };
+
+/**
+ * "Approve / Reject" from the applications table and the queue. Updates only application_status, so a member's edit
+ * made at the same moment is kept, and only while the row is pending: a cancelled or already reviewed application is
+ * never revived. RLS allows the update to admins; the performances_audit trigger logs it ("performances.update").
+ */
+export async function setApplicationStatusAction(id: string, status: "approved" | "rejected"): Promise<StatusChangeResult> {
+  await requireAdmin();
+  const input = z.object({ id: z.string().uuid(), status: z.enum(["approved", "rejected"]) }).safeParse({ id, status });
+  if (!input.success) return { ok: false, code: "generic" };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("performances")
+    .update({ application_status: input.data.status })
+    .eq("id", input.data.id)
+    .eq("application_status", "pending")
+    .select("id");
+  revalidatePath("/", "layout");
+  if (error) return { ok: false, code: "generic" };
+  return data.length > 0 ? { ok: true } : { ok: false, code: "changed" };
+}
+
+export async function updateTrackUrlAction(performanceId: string, url: string): Promise<{ ok: true } | { ok: false; code: "invalid" | "generic" }> {
   await requireAdmin();
   const { normalizeTrackUrl, detectSourcePlatform } = await import("@/lib/domain/media");
   const normalized = normalizeTrackUrl(url);
-  if (!normalized) return { ok: false };
+  if (!normalized || !z.string().uuid().safeParse(performanceId).success) return { ok: false, code: "invalid" };
   const supabase = await createClient();
-  const { error } = await supabase
+  // .select(): RLS or a deleted row would otherwise look like a success with 0 rows changed.
+  const { data, error } = await supabase
     .from("performances")
     .update({ track_url: normalized, source_platform: detectSourcePlatform(normalized) })
-    .eq("id", performanceId);
-  revalidatePath("/admin", "layout");
-  return { ok: !error };
+    .eq("id", performanceId)
+    .select("id");
+  revalidatePath("/", "layout");
+  return !error && data.length > 0 ? { ok: true } : { ok: false, code: "generic" };
 }

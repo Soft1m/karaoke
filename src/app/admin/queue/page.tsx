@@ -1,9 +1,15 @@
+import type { Metadata } from "next";
 import { getDictionary } from "@/lib/i18n/server";
 import { getAdminCurrentEvent } from "@/lib/data/admin";
 import { getAdminQueue } from "@/lib/data/queue";
 import { ButtonLink, Card, PageHeader } from "@/components/ui";
 import { RealtimeRefresh } from "@/components/features/realtime-refresh";
 import { QueueBoard } from "./queue-board";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getDictionary();
+  return { title: t.adminQueue.title };
+}
 
 export default async function AdminQueuePage() {
   const [{ t }, event] = await Promise.all([getDictionary(), getAdminCurrentEvent()]);

@@ -7,6 +7,8 @@ import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { format } from "@/lib/i18n/config";
 import type { PerformanceType } from "@/lib/domain/application";
 import { ParticipantPicker } from "@/app/me/application/application-form";
+import { Select } from "../select";
+import { guarded, useFocusInvalid } from "../use-admin-action";
 import { saveAdminApplication, type AdminAppState } from "./actions";
 
 type Participant = { user_id: string | null; display_name: string };
@@ -30,12 +32,17 @@ export function AdminApplicationForm({ initial, t }: { initial: AdminAppInitial;
   const a = t.application;
   const x = t.adminApps;
   const router = useRouter();
-  const [state, action, pending] = useActionState<AdminAppState, FormData>(saveAdminApplication, { status: "idle" });
+  const [state, action, pending] = useActionState<AdminAppState, FormData>(guarded(saveAdminApplication, { status: "error", code: "generic" }), {
+    status: "idle",
+  });
+  const formRef = useFocusInvalid(state, state.status === "error");
   const [owner, setOwner] = useState<Participant | null>(
     initial.owner_user_id ? { user_id: initial.owner_user_id, display_name: initial.owner_display_name } : null,
   );
   const [guestName, setGuestName] = useState(initial.owner_user_id ? "" : initial.owner_display_name);
   const isNew = !initial.id;
+  // Created, but the redirect to its page is still loading: a second click would create a duplicate.
+  const redirecting = isNew && state.status === "saved";
 
   useEffect(() => {
     if (state.status === "saved" && isNew) router.replace(`/admin/applications/${state.id}`);
@@ -54,7 +61,7 @@ export function AdminApplicationForm({ initial, t }: { initial: AdminAppInitial;
   const fieldErr = (f: string) => (err?.field === f ? msg(err.code) : undefined);
 
   return (
-    <form onSubmit={submitWith(action)} className="space-y-6" noValidate>
+    <form ref={formRef} onSubmit={submitWith(action)} className="space-y-6" noValidate>
       <input type="hidden" name="id" value={initial.id ?? ""} />
       <input type="hidden" name="event_id" value={initial.event_id} />
       <input type="hidden" name="performance_type" value="solo" />
@@ -88,35 +95,34 @@ export function AdminApplicationForm({ initial, t }: { initial: AdminAppInitial;
             <Input id="guest_name" maxLength={40} value={guestName} onChange={(e) => setGuestName(e.target.value)} />
           </Field>
         )}
-        {fieldErr("owner") && <p className="text-sm text-danger">{fieldErr("owner")}</p>}
+        {fieldErr("owner") && (
+          <p role="alert" className="text-sm text-danger">
+            {fieldErr("owner")}
+          </p>
+        )}
       </Card>
 
       <Card className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={a.songTitle} htmlFor="song_title" error={fieldErr("song_title")}>
-            <Input id="song_title" name="song_title" maxLength={200} defaultValue={initial.song_title} />
+            <Input id="song_title" name="song_title" aria-invalid={!!fieldErr("song_title")} maxLength={200} defaultValue={initial.song_title} />
           </Field>
           <Field label={a.artist} htmlFor="artist" error={fieldErr("artist")}>
-            <Input id="artist" name="artist" maxLength={200} defaultValue={initial.artist} />
+            <Input id="artist" name="artist" aria-invalid={!!fieldErr("artist")} maxLength={200} defaultValue={initial.artist} />
           </Field>
         </div>
         <Field label={a.trackUrl} htmlFor="track_url" error={fieldErr("track_url")}>
-          <Input id="track_url" name="track_url" type="url" defaultValue={initial.track_url} />
+          <Input id="track_url" name="track_url" aria-invalid={!!fieldErr("track_url")} type="url" defaultValue={initial.track_url} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={x.status} htmlFor="application_status">
-            <select
-              id="application_status"
-              name="application_status"
-              defaultValue={initial.application_status}
-              className="h-11 w-full rounded-md border border-border bg-bg/60 px-3 focus:border-accent focus:outline-none"
-            >
+            <Select id="application_status" name="application_status" defaultValue={initial.application_status}>
               {STATUSES.map((s) => (
                 <option key={s} value={s}>
                   {t.applicationStatus[s]}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
         </div>
         <Field label={a.notes} htmlFor="additional_notes" optionalLabel={t.common.optional}>
@@ -125,8 +131,8 @@ export function AdminApplicationForm({ initial, t }: { initial: AdminAppInitial;
       </Card>
 
       <div className="flex flex-wrap items-center gap-4">
-        <Button type="submit" size="lg" disabled={pending}>
-          {pending ? t.common.saving : x.save}
+        <Button type="submit" size="lg" disabled={pending || redirecting}>
+          {pending || redirecting ? t.common.saving : x.save}
         </Button>
         <span aria-live="polite" className="text-sm">
           {state.status === "saved" && <span className="text-success">{x.saved}</span>}

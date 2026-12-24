@@ -38,11 +38,3 @@ export async function removeAction(performanceId: string): Promise<Result> {
   const { error } = await supabase.rpc("admin_remove_performance", { p_performance_id: performanceId });
   return done(error);
 }
-
-export async function reviewAction(performanceId: string, decision: "approved" | "rejected"): Promise<Result> {
-  await requireAdmin();
-  const supabase = await createClient();
-  // Direct admin update → recorded by the audit trigger
-  const { error } = await supabase.from("performances").update({ application_status: decision }).eq("id", performanceId);
-  return done(error);
-}

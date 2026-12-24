@@ -1,49 +1,94 @@
 "use client";
-import { useState, useTransition } from "react";
-import { Button, Input } from "@/components/ui";
+import { useEffect, useRef, useState } from "react";
+import { Button, Icon, Input } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
+import { format } from "@/lib/i18n/config";
+import { useAdminAction } from "../use-admin-action";
 import { updateTrackUrlAction } from "../applications/actions";
 
-export function LinkEditor({ id, url, t }: { id: string; url: string; t: Dictionary["adminMedia"] }) {
+export function LinkEditor({ id, url, song, t }: { id: string; url: string; song: string; t: Dictionary["adminMedia"] }) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(url);
-  const [error, setError] = useState(false);
-  const [pending, start] = useTransition();
+  const [problem, setProblem] = useState<"invalid" | "generic" | null>(null);
+  const { pending, run } = useAdminAction();
+  const input = useRef<HTMLInputElement>(null);
+  const editKey = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
+
+  // The pressed key is replaced by the other view, so hand the focus over in both directions.
+  useEffect(() => {
+    if (editing) input.current?.select();
+    else if (wasEditing.current) editKey.current?.focus();
+    wasEditing.current = editing;
+  }, [editing]);
+
+  const save = () =>
+    run(async () => {
+      setProblem(null);
+      const r = await updateTrackUrlAction(id, value).catch(() => ({ ok: false as const, code: "generic" as const }));
+      if (r.ok) setEditing(false);
+      else setProblem(r.code);
+      return r;
+    });
 
   if (!editing) {
     return (
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <a href={url} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
           {t.open}
+          <span className="sr-only">: {song}</span>
         </a>
-        <button type="button" className="text-sm text-muted hover:text-text" onClick={() => setEditing(true)}>
+        <button
+          ref={editKey}
+          type="button"
+          className="cursor-pointer text-sm text-muted hover:text-text hover:underline"
+          onClick={() => {
+            setValue(url);
+            setProblem(null);
+            setEditing(true);
+          }}
+        >
           {t.editLink}
+          <span className="sr-only">: {song}</span>
         </button>
       </div>
     );
   }
   return (
-    <div className="space-y-1">
+    <form
+      className="space-y-1"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") setEditing(false);
+      }}
+    >
       <div className="flex gap-2">
-        <Input type="url" value={value} onChange={(e) => setValue(e.target.value)} className="h-9 text-sm" aria-invalid={error} />
-        <Button
-          size="sm"
-          disabled={pending}
-          onClick={() =>
-            start(async () => {
-              const r = await updateTrackUrlAction(id, value);
-              setError(!r.ok);
-              if (r.ok) setEditing(false);
-            })
-          }
-        >
+        <Input
+          ref={input}
+          type="url"
+          aria-label={format(t.linkFor, { song })}
+          aria-invalid={problem === "invalid"}
+          aria-describedby={problem ? `link-error-${id}` : undefined}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          className="h-9 min-w-0 text-sm"
+        />
+        <Button type="submit" size="sm" className="shrink-0" disabled={pending}>
           {t.saveLink}
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
-          ✕
+        <Button type="button" size="sm" variant="ghost" className="shrink-0" aria-label={t.cancelEdit} title={t.cancelEdit} onClick={() => setEditing(false)}>
+          <Icon name="close" />
         </Button>
       </div>
-      {error && <p className="text-xs text-danger">{t.invalidLink}</p>}
-    </div>
+      {problem && (
+        <p id={`link-error-${id}`} role="alert" className="text-sm text-danger">
+          {problem === "invalid" ? t.invalidLink : t.linkFailed}
+        </p>
+      )}
+    </form>
   );
 }

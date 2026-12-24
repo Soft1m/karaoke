@@ -120,7 +120,7 @@ describe("word fill and matching", () => {
   });
 });
 
-import { lyricsTime, parseTimeInput, solveTiming } from "./lyrics";
+import { lyricsTime, toTrackTime, parseTimeInput, solveTiming } from "./lyrics";
 
 describe("timing solver", () => {
   it("one anchor sets the offset and keeps the rate", () => {
@@ -143,6 +143,14 @@ describe("timing solver", () => {
   it("ignores anchors too close together and clamps extreme rates", () => {
     expect(solveTiming([{ trackMs: 1000, lyricMs: 0 }, { trackMs: 5000, lyricMs: 4000 }], 1).rate).toBe(1);
     expect(solveTiming([{ trackMs: 0, lyricMs: 0 }, { trackMs: 20_000, lyricMs: 60_000 }]).rate).toBe(1.25);
+  });
+
+  it("bakes offset and tempo into track time (inverse of lyricsTime)", () => {
+    const lines = parseLrc("[00:10.00]One\n[00:20.00]Two\nNo time");
+    const track = toTrackTime(lines, -5000, 0.5);
+    expect(track.map((l) => l.startMs)).toEqual([30_000, 50_000, null]);
+    expect(lyricsTime(track[1].startMs!, -5000, 0.5)).toBe(20_000);
+    expect(track[0].endMs).toBe(38_000); // recalculated in track time (capped line length)
   });
 
   it("parses typed times", () => {

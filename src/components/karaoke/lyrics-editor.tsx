@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
-import { Button, Card, CardTitle, Textarea } from "@/components/ui";
+import { Button, Card, CardTitle, Textarea, Icon } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { format } from "@/lib/i18n/config";
 import { parseLyrics, toLrc, type LyricLine } from "@/lib/domain/lyrics";
@@ -25,9 +25,12 @@ export function LyricsEditor({
   const [text, setText] = useState(initialLines ? toLrc(initialLines.map((l) => ({ ...l, words: [] }))) : "");
   const [lines, setLines] = useState<LyricLine[]>(initialLines ?? []);
   const [saved, setSaved] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [armDelete, setArmDelete] = useState(false);
   const [pending, start] = useTransition();
   const mountRef = useRef<HTMLDivElement>(null);
-  const yt = useYouTubePlayer(mountRef, videoId);
+  // The player box is on the page only once there are lines: with videoId from the start the player never mounted.
+  const yt = useYouTubePlayer(mountRef, lines.length > 0 ? videoId : null);
   const manual = useManualClock();
   const clock = videoId && yt.status !== "error" ? yt.clock : manual.clock;
   const timed = lines.filter((l) => l.startMs !== null).length;
@@ -40,9 +43,9 @@ export function LyricsEditor({
       <p className="text-sm text-muted">{e.rightsNote}</p>
 
       <Card className="space-y-3">
-        <CardTitle>{e.paste}</CardTitle>
-        <Textarea rows={8} value={text} onChange={(ev) => setText(ev.target.value)} className="font-mono text-sm" />
-        <p className="text-xs text-muted">{e.pasteHint}</p>
+        <CardTitle id="lyrics-paste-title">{e.paste}</CardTitle>
+        <Textarea aria-labelledby="lyrics-paste-title" aria-describedby="lyrics-paste-hint" rows={8} value={text} onChange={(ev) => setText(ev.target.value)} className="font-mono text-sm" />
+        <p id="lyrics-paste-hint" className="text-sm text-muted">{e.pasteHint}</p>
         <Button
           variant="secondary"
           onClick={() => {
@@ -61,14 +64,20 @@ export function LyricsEditor({
           {videoId && (
             <div className="relative mx-auto aspect-video max-w-xl overflow-hidden rounded-md bg-black">
               <div ref={mountRef} className="absolute inset-0 [&>iframe]:h-full [&>iframe]:w-full" />
+              {yt.status === "loading" && <p className="absolute inset-0 flex items-center justify-center text-sm text-white/80">{t.karaoke.loadingPlayer}</p>}
             </div>
           )}
+          {videoId && yt.status === "error" && (
+            <p role="status" className="rounded-lg border border-warning/50 bg-warning/5 p-3 text-sm">
+              {[100, 101, 150].includes(yt.errorCode ?? 0) ? t.karaoke.embedBlocked : t.karaoke.playerFailed}
+            </p>
+          )}
           <div className="flex gap-2">
-            <Button variant="secondary" onClick={() => clock.play()}>
-              ▶
+            <Button variant="secondary" aria-label={t.karaoke.play} onClick={() => clock.play()}>
+              <Icon name="play" />
             </Button>
-            <Button variant="secondary" onClick={() => clock.pause()}>
-              ⏸
+            <Button variant="secondary" aria-label={t.karaoke.pause} onClick={() => clock.pause()}>
+              <Icon name="pause" />
             </Button>
             <span className="ml-auto self-center text-sm text-muted">{format(e.progress, { done: timed, total: lines.length })}</span>
           </div>
@@ -77,6 +86,7 @@ export function LyricsEditor({
             onChange={(l) => {
               setLines(l);
               setSaved(false);
+              setFailed(false);
             }}
             getNow={() => clock.getMs()}
             t={e}
@@ -88,27 +98,37 @@ export function LyricsEditor({
               disabled={pending}
               onClick={() =>
                 start(async () => {
-                  const r = await saveManualLyrics(performanceId, lines);
+                  const r = await saveManualLyrics(performanceId, lines).catch(() => ({ ok: false }));
                   setSaved(r.ok);
+                  setFailed(!r.ok);
                 })
               }
             >
               {e.save}
             </Button>
-            {saved && <span className="text-sm text-success">{e.saved}</span>}
+            <span role="status" className="text-sm">
+              {saved && <span className="text-success">{e.saved}</span>}
+              {failed && <span className="text-danger">{e.saveFailed}</span>}
+            </span>
+            {/* Destructive: needs a second click (same pattern as cancelling an application). */}
             <Button
-              variant="ghost"
-              className="ml-auto text-danger"
+              variant="danger"
+              className="ml-auto"
               disabled={pending}
-              onClick={() =>
+              onBlur={() => setArmDelete(false)}
+              onClick={() => {
+                if (!armDelete) return setArmDelete(true);
+                setArmDelete(false);
                 start(async () => {
-                  await deleteLyricsAction(performanceId);
+                  const r = await deleteLyricsAction(performanceId).catch(() => ({ ok: false }));
+                  setFailed(!r.ok);
+                  if (!r.ok) return;
                   setLines([]);
                   setText("");
-                })
-              }
+                });
+              }}
             >
-              {e.delete}
+              {armDelete ? e.deleteLyricsConfirm : e.delete}
             </Button>
           </div>
         </Card>

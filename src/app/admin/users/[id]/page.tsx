@@ -1,13 +1,20 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getDictionary } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/data/session";
-import { format } from "@/lib/i18n/config";
+import { SITE_TIME_ZONE, format, intlLocale } from "@/lib/i18n/config";
 import { Avatar, Badge, Card, CardTitle } from "@/components/ui";
 import { UserControls } from "./user-controls";
 
+const appTone = { pending: "warning", approved: "success", rejected: "danger", cancelled: "neutral" } as const;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getDictionary();
+  return { title: t.adminUsers.title };
+}
 
 export default async function AdminUserPage({ params }: { params: Promise<{ id: string }> }) {
   const [{ id }, { locale, t }, me] = await Promise.all([params, getDictionary(), getCurrentUser()]);
@@ -26,8 +33,8 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
   ]);
   if (!profile) notFound();
 
-  const dateFmt = new Intl.DateTimeFormat(locale === "uk" ? "uk-UA" : "en-GB", { dateStyle: "medium" });
-  const isLastAdmin = profile.role === "admin" && (adminCount ?? 0) <= 1;
+  const dateFmt = new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: "medium", timeZone: SITE_TIME_ZONE });
+  const isLastAdmin = profile.role === "admin" && profile.status === "active" && (adminCount ?? 0) <= 1;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -80,7 +87,9 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
                   </p>
                   <p className="text-xs text-muted">{a.events?.name}</p>
                 </Link>
-                <Badge>{t.applicationStatus[a.application_status]}</Badge>
+                <Badge tone={appTone[a.application_status]} className="shrink-0">
+                  {t.applicationStatus[a.application_status]}
+                </Badge>
               </li>
             ))}
           </ul>

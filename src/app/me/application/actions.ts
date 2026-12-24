@@ -29,6 +29,18 @@ export async function saveApplication(_prev: ApplicationFormState, formData: For
 
   const v = parsed.data;
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const { data: previous } = user
+    ? await supabase
+        .from("performances")
+        .select("song_title, artist, track_url")
+        .eq("event_id", v.event_id)
+        .eq("owner_user_id", user.id)
+        .neq("application_status", "cancelled")
+        .maybeSingle()
+    : { data: null };
   const { data: perfId, error } = await supabase.rpc("save_my_application", {
     p_event_id: v.event_id,
     p_performance_type: v.performance_type,
@@ -51,27 +63,37 @@ export async function saveApplication(_prev: ApplicationFormState, formData: For
   if (perfId) {
     const originalUrl = String(formData.get("original_url") ?? "") || null;
     const lrclibId = Number(formData.get("lrclib_id")) || null;
-    const minusHasLyrics = formData.get("video_has_lyrics") === "1";
-    if (originalUrl || lrclibId) await applyVersion(supabase, perfId, { originalUrl, lrclibId });
-    await supabase.rpc("set_video_has_lyrics", { p_performance_id: perfId, p_value: minusHasLyrics });
+    // A different song (new name AND new track, not just a fixed typo): the recording and lyrics saved for the
+    // old one must not play on the karaoke screen.
+    const otherSong =
+      !!previous && previous.track_url !== v.track_url && (previous.song_title !== v.song_title || previous.artist !== v.artist);
+    if (otherSong && !lrclibId) await supabase.rpc("delete_lyrics", { p_performance_id: perfId });
+    if (originalUrl || lrclibId || otherSong) await applyVersion(supabase, perfId, { originalUrl, lrclibId });
+    // Empty = the track wasn't touched in this edit: keep the saved flag.
+    const videoHasLyrics = String(formData.get("video_has_lyrics") ?? "");
+    if (videoHasLyrics) await supabase.rpc("set_video_has_lyrics", { p_performance_id: perfId, p_value: videoHasLyrics === "1" });
   }
 
   revalidatePath("/", "layout");
   return { status: "saved" };
 }
 
-export async function cancelApplication(performanceId: string) {
+export async function cancelApplication(performanceId: string): Promise<{ ok: boolean }> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return;
-  await supabase
+  if (!user) return { ok: false };
+  // .select(): when RLS hides the row (registration closed, or the member is on stage / has sung),
+  // the update changes 0 rows without an error; that is a failure too.
+  const { data, error } = await supabase
     .from("performances")
     .update({ application_status: "cancelled" })
     .eq("id", performanceId)
-    .eq("owner_user_id", user.id);
+    .eq("owner_user_id", user.id)
+    .select("id");
   revalidatePath("/", "layout");
+  return { ok: !error && (data?.length ?? 0) > 0 };
 }
 
 export type MemberOption = { id: string; display_name: string; avatar_url: string | null; discord_nickname: string | null };

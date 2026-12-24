@@ -1,8 +1,14 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { getDictionary } from "@/lib/i18n/server";
 import { getAdminCurrentEvent, listEventsForAdmin } from "@/lib/data/admin";
 import { Badge, ButtonLink, Card, PageHeader, cn } from "@/components/ui";
 import { EventForm } from "./event-form";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getDictionary();
+  return { title: t.adminEvent.title };
+}
 
 export default async function AdminEventPage({ searchParams }: { searchParams: Promise<{ id?: string; new?: string }> }) {
   const [{ id, new: isNew }, { t }, events, current] = await Promise.all([
@@ -16,7 +22,9 @@ export default async function AdminEventPage({ searchParams }: { searchParams: P
   return (
     <div className="grid gap-8 lg:grid-cols-[1fr_18rem]">
       <div>
-        <PageHeader title={selected ? selected.name : t.adminEvent.create} />
+        <PageHeader title={selected ? t.adminEvent.title : t.adminEvent.create}>
+          {selected && <span className="min-w-0 truncate text-sm text-muted">{selected.name}</span>}
+        </PageHeader>
         {!selected && events.length === 0 && <p className="mb-4 text-muted">{t.adminEvent.noEvents}</p>}
         <EventForm event={selected} t={t} />
       </div>

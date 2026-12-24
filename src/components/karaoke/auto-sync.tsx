@@ -102,9 +102,11 @@ export function AutoSync({
   };
 
   return (
-    <div className="space-y-2 rounded-md border border-accent/40 p-2">
-      <h3 className="font-semibold">{t.title}</h3>
-      <p className="text-xs text-muted">{t.hint}</p>
+    <div className="space-y-3">
+      <h2 id="drawer-autosync" className="drawer-title">
+        {t.title}
+      </h2>
+      <p className="drawer-hint">{t.hint}</p>
       <label className="block">
         <span className="sr-only">{t.choose}</span>
         <input
