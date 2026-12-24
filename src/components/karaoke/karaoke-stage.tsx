@@ -28,6 +28,7 @@ import { useManualClock, useYouTubePlayer } from "./youtube";
 import { LyricsView } from "./lyrics-view";
 import { LinesEditor } from "./lines-editor";
 import { SongPicker } from "./song-picker";
+import { AutoSync } from "./auto-sync";
 import { GoLive } from "@/components/live/go-live";
 
 const OFFSET_LIMIT = 300_000;
@@ -310,6 +311,25 @@ export function KaraokeStage(props: Props) {
       {/* ── Settings drawer ──────────────────────────────────────────── */}
       {panel === "settings" && (
         <div className="grid gap-3 rounded-lg border border-accent/40 bg-surface p-3 text-sm md:grid-cols-2">
+          {lines && showOurLyrics && (
+            <section className="md:col-span-2">
+              <AutoSync
+                performanceId={performanceId}
+                lines={lines.map((l) => ({ ...l, startMs: l.startMs === null ? null : Math.max(0, Math.round((l.startMs - offsetMs) / (rate || 1))) }))}
+                videoDurationMs={yt.duration}
+                t={t.autoSync}
+                onApplied={(next) => {
+                  if (saveTimer.current) clearTimeout(saveTimer.current);
+                  setLines(next);
+                  offsetRef.current = 0;
+                  rateRef.current = 1;
+                  setOffsetMs(0);
+                  setRate(1);
+                  setAnchors([]);
+                }}
+              />
+            </section>
+          )}
           {lines && timed && showOurLyrics && (
             <section className="space-y-2">
               <h3 className="font-semibold">{s.timing}</h3>
