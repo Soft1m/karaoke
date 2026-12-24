@@ -14,7 +14,7 @@ export const MIC_DEFAULTS: MicSettings = { noise: "standard", gate: true, gateDb
 
 /**
  * What the browser does to the microphone in each mode. Krisp removes the noise itself, so the browser's
- * noise suppression is off under it (the filter switches it off when it attaches); echo cancellation stays.
+ * noise suppression is off under it (the mic is opened that way before the filter attaches); echo cancellation stays.
  */
 export const micConstraints = (noise: NoiseMode) => ({
   echoCancellation: noise !== "off",

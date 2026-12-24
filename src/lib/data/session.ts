@@ -16,16 +16,17 @@ export type CurrentUser = {
  */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
+  // The signature is checked here, without a request to Supabase Auth. A token stays good until it expires (an hour),
+  // so what a user may do comes from the profile row read below and from the database's own rules.
+  const { data } = await supabase.auth.getClaims();
+  const id = data?.claims.sub;
+  if (!id) return null;
 
-  const { data: profile } = await supabase.from("profiles").select("*").eq("id", user.id).maybeSingle();
+  const { data: profile } = await supabase.from("profiles").select("*").eq("id", id).maybeSingle();
   if (!profile) return null;
 
   return {
-    id: user.id,
+    id,
     profile,
     isAdmin: profile.role === "admin" && profile.status === "active",
   };

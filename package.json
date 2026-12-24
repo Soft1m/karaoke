@@ -19,6 +19,8 @@
     "@livekit/krisp-noise-filter": "^0.4.6",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
+    "butterchurn": "^2.6.7",
+    "butterchurn-presets": "^2.4.7",
     "geist": "^1.9.2",
     "livekit-client": "^2.26.3",
     "livekit-server-sdk": "^2.20.2",

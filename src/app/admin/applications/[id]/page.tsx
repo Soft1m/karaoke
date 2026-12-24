@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getDictionary } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
+import { getNotes } from "@/lib/data/notes";
 import { getAdminCurrentEvent } from "@/lib/data/admin";
 import { PageHeader } from "@/components/ui";
 import { AdminApplicationForm, type AdminAppInitial } from "../admin-application-form";
@@ -46,7 +47,7 @@ export default async function AdminApplicationPage({
     const supabase = await createClient();
     const { data: p } = await supabase
       .from("performances")
-      .select("*, performance_participants(user_id, display_name, created_at)")
+      .select("id, event_id, owner_user_id, owner_display_name, song_title, artist, track_url, performance_type, application_status, queue_status, performance_participants(user_id, display_name, created_at)")
       .eq("id", id)
       .maybeSingle();
     if (!p) notFound();
@@ -59,7 +60,7 @@ export default async function AdminApplicationPage({
       song_title: p.song_title,
       artist: p.artist,
       track_url: p.track_url,
-      additional_notes: p.additional_notes ?? "",
+      additional_notes: (await getNotes([p.id])).get(p.id) ?? "",
       application_status: p.application_status,
       participants: [...p.performance_participants]
         .sort((a, b) => a.created_at.localeCompare(b.created_at))
