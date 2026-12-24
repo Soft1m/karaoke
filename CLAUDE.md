@@ -5,7 +5,7 @@ Read it fully before doing anything. The owner speaks **Ukrainian** — always a
 
 ## What this is
 A site for a month-long online karaoke contest that runs in Discord. The current event is "Голос Лумобота 2026" (starts 10 Jan 2027).
-Members log in by email code, submit a **solo** song application, follow the realtime queue and rate finished performances from 1 to 10.
+Members log in by email code, submit a **solo** song application, and follow the realtime queue. **Karaoke only:** voting and the leaderboard were removed (owner, 2026-12-24).
 Performers sing on a "Karaoke Mode" screen and "Go live" to an admin "Stage", which is broadcast to Discord.
 The site is in English and Ukrainian.
 
@@ -34,11 +34,7 @@ The site is in English and Ukrainian.
 
 ## Owner decisions (keep)
 - Applications are auto-approved. **Solo only** (duet and group were removed).
-- Votes are 1–10. The ranking is by **total points**.
-  - The leaderboard and all results are **admin-only**, enforced in the UI and by RLS.
-  - There is no average rating.
-  - Ties: performers with the same total points share the place; if several share first place, all of them are winners (owner, 2026-12-22).
-- "My votes" is personal: each user sees only their own ratings.
+- **No voting and no rating on the site.** The voting tables and RPCs are still in the database (old data kept); no UI uses them.
 - No CSV export. Account deletion has a 7-day grace period.
 - Hosting is free tier; the site lives for about a month. Budget for paid services: up to $100 in total. Ask before any subscription.
 - Admins:
@@ -55,16 +51,18 @@ The site is in English and Ukrainian.
 ## Current state (2026-12-24)
 - **Production (`main`)** has everything, released 2026-12-24 at the owner's request:
   - design "F" (retro 2000s silver media player; `src/styles/tokens.css` `[data-design="F"]`, `src/styles/directions.css`, `src/components/player/*`), admin theme, sound check, noise suppression choice (Off / Standard / Krisp);
-  - AI lyric auto-sync with word-level timing (English only). The singer picks the MP3 on the karaoke screen; a CTC model runs in the browser (`public/align/*`, model fetched at build by `scripts/fetch-align-assets.mjs`).
+  - AI lyric auto-sync with word-level timing: English, Ukrainian and Russian. The singer picks the MP3 on the karaoke screen; CTC models run in the browser (`public/align/*`, fetched at build by `scripts/fetch-align-assets.mjs`; the Cyrillic one is a 130 MB one-time download).
 - The design preview pages, `design/` screenshots and scripts, and the local-dev login bypass were removed at release (they are in the history of `design-refresh`).
-- **Not applied yet:** `supabase/migrations/20261222120000_vote_lock_queue_reset_one_attempt.sql` (needs the owner's approval). Until then "one attempt per member" is enforced in the UI only.
+- `20261222120000_vote_lock_queue_reset_one_attempt.sql` was applied on 24 Dec 2026: a cancelled or rejected application gives up the next/performing slot, and "one attempt per member" is enforced in the database.
 - Test and production share one database.
 - Figma design-system file: https://www.figma.com/design/zgF8F6grO5ojsndb17Nyus
 
-## Open ideas, not started
-- Multilingual alignment model for Ukrainian songs (needs a test song).
-- A Discord bot that relays the stage into a voice channel. It needs an always-on server (~$5/month).
-- **Known bug:** in LyricsView, if playback pauses exactly at a line start, the word fill for that line isn't drawn until the clock moves.
+## Open items
+- `performances.additional_notes` is readable by anyone through the API (needs a migration; not approved).
+- Production still has 2 test performances; the start time is 10 Jan 2027 15:21 Kyiv (owner has not changed it).
+- Not verified: YouTube playback, live queue updates in two browsers, iPhone/Safari, Ukrainian sync on a real sung song, load on production, a full rehearsal into Discord.
+- YouTube search: 100 `search.list` calls a day, the site uses 2 per song. Results are not stored in the database.
+- Idea: a Discord bot that relays the stage into a voice channel (needs an always-on server, ~$5/month).
 
 ## Commands
 `npm run dev` · `npm run build` · `npx tsc --noEmit` · `npm run lint` · `npx vitest run`

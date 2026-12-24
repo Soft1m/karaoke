@@ -161,3 +161,25 @@ describe("timing solver", () => {
     expect(parseTimeInput("abc")).toBeNull();
   });
 });
+
+import { activeWordFills, START_FILL } from "./lyrics";
+
+describe("fill at the start of a line", () => {
+  const [line] = parseLrc("[00:05.00]alpha beta\n[00:09.00]gamma");
+
+  it("lights the first word as soon as the line starts, so a pause there is visible", () => {
+    expect(activeWordFills(line, 5000)).toEqual([START_FILL, 0]);
+    expect(activeWordFills(line, 5001)).toEqual([START_FILL, 0]);
+  });
+
+  it("then follows the normal progress", () => {
+    expect(activeWordFills(line, 7000)).toEqual(wordFills(line.text, 0.5));
+    expect(activeWordFills(line, 9000)).toEqual([1, 1]);
+  });
+
+  it("waits for the first word when it starts after the line", () => {
+    const [late] = parseLrc("[00:05.00]<00:06.00>alpha <00:07.00>beta");
+    expect(activeWordFills(late, 5000)).toEqual([0, 0]);
+    expect(activeWordFills(late, 6000)).toEqual([START_FILL, 0]);
+  });
+});

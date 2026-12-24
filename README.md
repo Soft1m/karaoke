@@ -1,6 +1,6 @@
 # Karaoke Community Platform
 
-Website for community karaoke events held in Discord: sign-up with Email OTP, song applications, a live performance queue, voting and a leaderboard, plus an admin panel.
+Website for community karaoke events held in Discord: sign-up with Email OTP, song applications, a live performance queue and a karaoke stage, plus an admin panel. There is no voting on the site.
 
 **Stack:** Next.js 15 (App Router) · TypeScript · Tailwind CSS v4 · Supabase (Postgres + RLS, Auth, Realtime) · Vercel.
 Architecture and decisions: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
@@ -11,7 +11,7 @@ Architecture and decisions: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 |---|---|---|
 | 1 | Foundation: schema + RLS, Email OTP, profiles, i18n (EN/UK), design tokens, admin gate | ✅ done |
 | 2 | Event config, applications, realtime queue, admin queue control | ✅ done |
-| 3 | Voting (1–10), leaderboard ranked by total points, finalization | ✅ done |
+| 3 | Voting and leaderboard | removed from the site (database tables kept) |
 | 4 | Admin panel: users & roles, applications, media, activity log, account deletion job (CSV export dropped by request) | ✅ done |
 | 5 | Karaoke Mode: YouTube player + auto-synced lyrics from LRCLIB, timing nudge, "video already has lyrics" mode, manual tap-sync editor | ✅ first version |
 
@@ -90,7 +90,7 @@ Users request deletion on *My profile*. A daily `pg_cron` job (`process-account-
 ## Lyric auto-sync (AI)
 
 The karaoke screen's settings can fit lyric timings to an audio file the performer or admin picks. It runs in the browser
-(`public/align/`); the file is not uploaded. English only. `npm run dev` / `npm run build` fetch the model (~68 MB, not in git).
+(`public/align/`); the file is not uploaded. Works with English, Ukrainian and Russian lyrics. `npm run dev` / `npm run build` fetch the models (~68 MB and ~132 MB, not in git).
 
-Speech model: NVIDIA NeMo `stt_en_conformer_ctc` (CC-BY-4.0), ONNX export from
+Speech models: NVIDIA NeMo `stt_en_conformer_ctc` and the multilingual FastConformer CTC (CC-BY-4.0), ONNX export from
 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). Runtime: onnxruntime-web (MIT).
