@@ -41,3 +41,7 @@ yarn-error.log*
 next-env.d.ts
 
 !.env.example
+
+# fetched by scripts/fetch-align-assets.mjs
+/public/align/model/
+/public/ort/

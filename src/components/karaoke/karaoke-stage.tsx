@@ -30,6 +30,7 @@ import { useManualClock, useYouTubePlayer } from "./youtube";
 import { LyricsView } from "./lyrics-view";
 import { LinesEditor } from "./lines-editor";
 import { SongPicker } from "./song-picker";
+import { AutoSync } from "./auto-sync";
 import { GoLive } from "@/components/live/go-live";
 
 /** Keys in the settings tiles: full tile width; a long label wraps instead of overflowing the key. */
@@ -417,6 +418,25 @@ export function KaraokeStage(props: Props) {
             lines && timed && showOurLyrics && "lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start",
           )}
         >
+          {lines && showOurLyrics && (
+            <section className="drawer-section lg:col-span-full" aria-labelledby="drawer-autosync">
+              <AutoSync
+                performanceId={performanceId}
+                lines={lines.map((l) => ({ ...l, startMs: l.startMs === null ? null : Math.max(0, Math.round((l.startMs - offsetMs) / (rate || 1))) }))}
+                videoDurationMs={yt.duration}
+                t={t.autoSync}
+                onApplied={(next) => {
+                  if (saveTimer.current) clearTimeout(saveTimer.current);
+                  setLines(next);
+                  offsetRef.current = 0;
+                  rateRef.current = 1;
+                  setOffsetMs(0);
+                  setRate(1);
+                  setAnchors([]);
+                }}
+              />
+            </section>
+          )}
           {lines && timed && showOurLyrics && (
             <section className="drawer-section max-w-xl space-y-3 lg:max-w-none" aria-labelledby="drawer-timing">
               <h2 id="drawer-timing" className="drawer-title">
