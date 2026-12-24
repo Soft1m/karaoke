@@ -29,7 +29,8 @@ export default async function QueuePage() {
     <div className="mx-auto max-w-3xl">
       <RealtimeRefresh eventId={event.id} />
       <PageHeader title={t.queue.title}>
-        <span className="text-sm text-muted">{event.name}</span>
+        {/* The retro design shows the name in the playlist window's title bar, right under this heading. */}
+        <span className="not-e text-lg font-semibold text-muted">{event.name}</span>
       </PageHeader>
       <div className="mb-6">
         <YourTurnBanner items={items} userId={current?.id} t={t} />

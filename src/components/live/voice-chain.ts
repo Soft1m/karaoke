@@ -22,6 +22,15 @@ export const micConstraints = (noise: NoiseMode) => ({
   autoGainControl: false,
 });
 
+/**
+ * The mic for the sound check. While singers hear themselves (on headphones), echo cancellation is off: it treats
+ * their own voice coming back as an echo and removes it, which makes them sound far quieter than on air.
+ */
+export const checkConstraints = (noise: NoiseMode, hearingMyself: boolean) => ({
+  ...micConstraints(noise),
+  ...(hearingMyself ? { echoCancellation: false } : {}),
+});
+
 /** The browser-side mode where Krisp can't run (yet): until it is ready on air, and in the sound check. */
 export const withoutKrisp = (noise: NoiseMode): NoiseMode => (noise === "krisp" ? "standard" : noise);
 
