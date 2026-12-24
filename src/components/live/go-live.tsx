@@ -59,6 +59,7 @@ export function GoLive({
   initialStatus,
   getState,
   getCropElement,
+  onLive,
   t,
 }: {
   performanceId: string;
@@ -66,6 +67,8 @@ export function GoLive({
   getState: () => StageState;
   /** The part of the page to show to the host (video + lyrics). */
   getCropElement?: () => HTMLElement | null;
+  /** Called once the broadcast is on air. */
+  onLive?: () => void;
   t: Dictionary["live"];
 }) {
   const [status, setStatus] = useState<Status>("idle");
@@ -276,6 +279,7 @@ export function GoLive({
         return;
       }
       setStatus("live");
+      onLive?.();
       // Krisp needs the connected room, so it starts now, in the background: the broadcast is already on.
       if (micRef.current.noise === "krisp") switchNoise("krisp");
     } catch (e) {
@@ -412,7 +416,13 @@ export function GoLive({
         <div className="grid gap-3 sm:grid-cols-2">
           <LevelMeter label={t.micLevel} icon="micSolid" t={t} meterRef={voiceBar} />
           <LevelMeter label={t.musicLevel} icon="noteSolid" t={t} meterRef={musicBar} />
-          <MicControls mic={mic} onMic={updateMic} noiseNote={noiseNote} krispStarting={krispStarting} gateOpen={gateOpen} t={t} />
+          {/* Folded away on air: an open panel would push the lyrics off the screen, and the host only gets what is visible. */}
+          <details className="golive-help text-sm sm:col-span-2" open={noiseNote ? true : undefined}>
+            <summary className="min-h-11 cursor-pointer py-3 font-semibold text-muted hover:text-text">{t.micSettings}</summary>
+            <div className="mt-2">
+              <MicControls mic={mic} onMic={updateMic} noiseNote={noiseNote} krispStarting={krispStarting} gateOpen={gateOpen} t={t} />
+            </div>
+          </details>
           <p className="text-sm text-muted sm:col-span-2">{t.hostMixes}</p>
         </div>
       )}

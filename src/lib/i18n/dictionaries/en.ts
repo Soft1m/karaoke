@@ -647,6 +647,7 @@ export const en = {
     krispUnsupported: "Krisp doesn't work in this browser, so Standard noise suppression is on.",
     krispFailed: "Krisp couldn't start, so Standard noise suppression is on. You're still on air.",
     krispStopped: "Krisp stopped working, so Standard noise suppression is on. You're still on air; you can choose Krisp again.",
+    micSettings: "Microphone settings",
     noiseGate: "Noise gate — mic is silent between phrases",
     gateOpen: "singing",
     gateClosed: "closed",
