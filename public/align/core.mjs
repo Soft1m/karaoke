@@ -228,7 +228,6 @@ export async function logProbs(samples, vocabSize, run, onProgress, frameSec = F
 
 // --- forced alignment (CTC Viterbi) ------------------------------------------------------------
 const STAR = -2; // wildcard: speech that is not in the lyrics (skits, ad-libs)
-const STRAY_LOGP = Math.log(0.3);
 const STRAY_GAP = 1.5; // seconds
 
 /**
@@ -309,20 +308,18 @@ export function alignWords(lp, lines, vocab, starPenalty = 1) {
   for (let t = T - 1; t >= 0; t--) {
     const o = owner[s];
     if (o >= 0) {
-      if (s !== at) heard[o].push({ word: word[s], from: t * frameSec, to: (t + 1) * frameSec, p: -Infinity });
+      if (s !== at) heard[o].push({ word: word[s], from: t * frameSec, to: (t + 1) * frameSec });
       at = s;
       const token = heard[o].at(-1);
       token.from = t * frameSec;
-      token.p = Math.max(token.p, data[t * V + labels[s]]);
-    }
+          }
     s -= back[t * S + s];
   }
   return result.map((_, i) => {
     const line = heard[i].reverse();
-    // Over music the first sound of a line can be "heard" seconds early (the multilingual model likes
-    // the very first frame of a track): a weak or frame-zero token far ahead of the rest of its line
-    // does not mark where the line starts.
-    while (line.length > 1 && (line[0].p < STRAY_LOGP || line[0].from === 0) && line[1].from - line[0].to > STRAY_GAP) line.shift();
+    // The multilingual model likes to "hear" the first sound of the lyrics in the very first frame of a
+    // track, even when singing starts much later: that token does not mark where the line starts.
+    if (line.length > 1 && line[0].from === 0 && line[1].from - line[0].to > STRAY_GAP) line.shift();
     if (!line.length) return null;
     const spans = tokens[i].map(() => null);
     for (const token of line) {
