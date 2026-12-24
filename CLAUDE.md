@@ -53,7 +53,7 @@ The site is in English and Ukrainian.
   - design "F" (retro 2000s silver media player; `src/styles/tokens.css` `[data-design="F"]`, `src/styles/directions.css`, `src/components/player/*`), admin theme, sound check, noise suppression choice (Off / Standard / Krisp);
   - AI lyric auto-sync with word-level timing: English, Ukrainian and Russian. The singer picks the MP3 on the karaoke screen; CTC models run in the browser (`public/align/*`, fetched at build by `scripts/fetch-align-assets.mjs`; the Cyrillic one is a 130 MB one-time download).
 - The design preview pages, `design/` screenshots and scripts, and the local-dev login bypass were removed at release (they are in the history of `design-refresh`).
-- **Not applied yet:** `supabase/migrations/20261222120000_vote_lock_queue_reset_one_attempt.sql` (needs the owner's approval). Still relevant without voting: a cancelled application must not keep the next/performing slot, and "one attempt per member" is enforced in the UI only.
+- `20261222120000_vote_lock_queue_reset_one_attempt.sql` was applied on 24 Dec 2026: a cancelled or rejected application gives up the next/performing slot, and "one attempt per member" is enforced in the database.
 - Test and production share one database.
 - Figma design-system file: https://www.figma.com/design/zgF8F6grO5ojsndb17Nyus
 
@@ -62,7 +62,6 @@ The site is in English and Ukrainian.
 - Production still has 2 test performances; the start time is 10 Jan 2027 15:21 Kyiv (owner has not changed it).
 - Not verified: YouTube playback, live queue updates in two browsers, iPhone/Safari, Ukrainian sync on a real sung song, load on production, a full rehearsal into Discord.
 - YouTube search: 100 `search.list` calls a day, the site uses 2 per song. Results are not stored in the database.
-- **Known bug:** in LyricsView, if playback pauses exactly at a line start, the word fill for that line isn't drawn until the clock moves.
 - Idea: a Discord bot that relays the stage into a voice channel (needs an always-on server, ~$5/month).
 
 ## Commands

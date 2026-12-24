@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/components/ui";
-import { countdownTo, findActiveLine, lineProgress, splitWords, wordFills, type LyricLine } from "@/lib/domain/lyrics";
+import { activeWordFills, countdownTo, findActiveLine, splitWords, type LyricLine } from "@/lib/domain/lyrics";
 
 /**
  * Scrolling karaoke lyrics driven by `getMs` (playback position incl. offset).
@@ -55,7 +55,7 @@ export function LyricsView({
         setFinished(done);
       }
       if (idx >= 0) {
-        const fills = wordFills(lines[idx].text, lineProgress(lines[idx], ms));
+        const fills = activeWordFills(lines[idx], ms);
         const key = fills.map((f) => f.toFixed(3)).join(",");
         if (key !== lastFills) {
           // The word spans of a newly active line only exist after React re-renders it. Painting before that
