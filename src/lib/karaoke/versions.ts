@@ -11,6 +11,8 @@ export type SongVersions = {
   /** Karaoke videos (minus), lyrics usually on screen. */
   karaoke: TrackVideo[];
   youtube: boolean;
+  /** YouTube is configured but did not answer (usually the daily quota). */
+  youtubeFailed: boolean;
 };
 
 /**
@@ -43,5 +45,6 @@ export async function findSongVersions(artist: string, title: string): Promise<S
   if (!lyrics && synced[0]) lyrics = toCandidate(synced[0]);
 
   const karaoke = (karaokeSearch ?? []).filter((v) => v.hasLyrics).slice(0, 8);
-  return { lyrics, originals, karaoke, youtube };
+  const youtubeFailed = youtube && (officialSearch === null || karaokeSearch === null);
+  return { lyrics, originals, karaoke, youtube, youtubeFailed };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alignLines, alignWords, buildLines, correctOutliers, encodeLine, fillGaps, parseTokens } from "../../../public/align/core.mjs";
+import { alignLines, alignWords, buildLines, collapse, correctOutliers, encodeLine, fillGaps, lyricsLanguage, multilingualVocab, parseTokens } from "../../../public/align/core.mjs";
 
 const vocab = parseTokens(["<unk> 0", "▁la 1", "▁da 2", "<blk> 3"].join("\n") + "\n");
 
@@ -50,5 +50,36 @@ describe("lyric alignment", () => {
     const original = [500, 39000, 42000, 45000, 48000, 51000];
     const heardMs = [37000, 39500, 42500, 52000, 48500, 51500];
     expect(correctOutliers(heardMs, original)).toEqual([37000, 39500, 42500, 45500, 48500, 51500]);
+  });
+});
+
+describe("Cyrillic lyrics", () => {
+  // Blocks of 256 tokens per language (be, de, en, es, it, ru, uk, …) and a final blank, like the model's file.
+  const block = (tokens: string[]) => [...tokens, ...Array.from({ length: 256 - tokens.length }, (_, i) => `x${i}0`)];
+  const blocks = Array.from({ length: 10 }, () => block(["<unk>"]));
+  blocks[0] = block(["<unk>", "▁на"]);
+  blocks[2] = block(["<unk>", "▁go"]);
+  blocks[5] = block(["<unk>", "▁на", "ы"]);
+  blocks[6] = block(["<unk>", "▁на", "▁На", "ґ", ".", "'"]);
+  const file = [...blocks.flat(), "<blk>"].map((t, i) => `${t} ${i}`).join("\n");
+
+  it("picks the model by the alphabet", () => {
+    expect(lyricsLanguage(["Hello there", "my friend"])).toBe("en");
+    expect(lyricsLanguage(["Привіт усім", "go go"])).toBe("uk");
+    expect(lyricsLanguage(["Это было давно", "мы пели"])).toBe("ru");
+    expect(lyricsLanguage(["こんにちは", "世界"])).toBeNull();
+  });
+
+  it("adds up every output that spells the same piece and counts punctuation as silence", () => {
+    const vocab = multilingualVocab(file, "uk");
+    expect(encodeLine("На go ґ!", vocab)).toEqual([vocab.ids.get("▁на"), vocab.ids.get("▁go"), vocab.ids.get("ґ")]);
+    const probs = new Float32Array(vocab.outputs).fill(-100);
+    const at = (b: number, i: number) => b * 256 + i;
+    probs[at(0, 1)] = Math.log(0.2); // Belarusian "▁на"
+    probs[at(6, 2)] = Math.log(0.3); // Ukrainian "▁На"
+    probs[at(6, 4)] = Math.log(0.4); // "."
+    const out = collapse(probs, vocab);
+    expect(Math.exp(out[vocab.ids.get("▁на")!])).toBeCloseTo(0.5);
+    expect(Math.exp(out[vocab.blank])).toBeCloseTo(0.4);
   });
 });

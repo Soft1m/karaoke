@@ -405,6 +405,8 @@ export function KaraokeStage(props: Props) {
           durationMs: clock.durationMs(),
         })}
         getCropElement={() => showRef.current}
+        // Bring the lyrics on screen: the host's picture is cut from what the performer can see.
+        onLive={() => setTimeout(() => showRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }), 300)}
         t={t.live}
       />
 
@@ -587,7 +589,7 @@ export function KaraokeStage(props: Props) {
       )}
 
       {/* ── Stage ────────────────────────────────────────────────────── */}
-      <div ref={showRef} className={cn("grid gap-3", showOurLyrics && (bigVideo ? "lg:grid-cols-[1fr_1fr]" : "lg:grid-cols-[minmax(0,1fr)_20rem]"))}>
+      <div ref={showRef} className={cn("grid scroll-mt-40 gap-3", showOurLyrics && (bigVideo ? "lg:grid-cols-[1fr_1fr]" : "lg:grid-cols-[minmax(0,1fr)_20rem]"))}>
         {showOurLyrics && (
           <div
             className={cn(

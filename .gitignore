@@ -44,4 +44,5 @@ next-env.d.ts
 
 # fetched by scripts/fetch-align-assets.mjs
 /public/align/model/
+/public/align/tokens-multi.txt
 /public/ort/

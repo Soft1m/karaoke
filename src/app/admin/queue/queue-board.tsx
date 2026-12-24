@@ -32,6 +32,7 @@ export function QueueBoard({ eventId, items, t }: { eventId: string; items: Admi
   const q = t.adminQueue;
   const [order, setOrder] = useState(items);
   const [search, setSearch] = useState("");
+  const [showDone, setShowDone] = useState(false);
   const { pending, error, done, run } = useAdminAction();
 
   // Server is the source of truth: realtime refreshes replace local state, but not under the admin's hand mid-drag.
@@ -59,10 +60,23 @@ export function QueueBoard({ eventId, items, t }: { eventId: string; items: Admi
   }, [order, search]);
 
   const pendingCount = order.filter((i) => i.application_status === "pending").length;
+  // On stage and next are pinned on top; finished songs move under a collapsible list so they don't bury the queue.
+  const active = [...filtered.filter((i) => !isDone(i))].sort((a, b) => rank(a) - rank(b));
+  const finished = filtered.filter(isDone);
+  const doneOpen = showDone || !!search.trim();
+  const movable = order.filter((i) => !isDone(i) && rank(i) === 2);
+  const performing = order.find((i) => i.application_status !== "pending" && i.queue_status === "performing") ?? null;
+  // Numbers match the public queue: the one on stage has none, "next" is 1.
+  const numbers = new Map(
+    [...order.filter((i) => !isDone(i))]
+      .sort((a, b) => rank(a) - rank(b))
+      .filter((i) => i.application_status !== "pending" && i.queue_status !== "performing")
+      .map((i, n) => [i.id, n + 1]),
+  );
 
   // dnd-kit speaks English by default
   const say = (text: string, id: UniqueIdentifier, over?: UniqueIdentifier) =>
-    format(text, { name: order.find((i) => i.id === id)?.owner_display_name ?? "", n: order.findIndex((i) => i.id === (over ?? id)) + 1, total: order.length });
+    format(text, { name: order.find((i) => i.id === id)?.owner_display_name ?? "", n: movable.findIndex((i) => i.id === (over ?? id)) + 1, total: movable.length });
   const announcements: Announcements = {
     onDragStart: ({ active }) => say(q.dnd.picked, active.id),
     onDragOver: ({ active, over }) => (over ? say(q.dnd.moved, active.id, over.id) : undefined),
@@ -83,6 +97,22 @@ export function QueueBoard({ eventId, items, t }: { eventId: string; items: Admi
       onFail: () => setOrder(latest.current), // rejected by the server: show the real order again
     });
   }
+
+  const row = (item: AdminQueueItem) => (
+    <Row
+      key={item.id}
+      item={item}
+      number={numbers.get(item.id) ?? null}
+      performing={performing}
+      // The order only matters for those still waiting; on stage, next and finished stay where they are.
+      dragDisabled={!!search.trim() || isDone(item) || rank(item) < 2}
+      t={t}
+      busy={pending}
+      onStatus={(status) => run(() => setStatusAction(item.id, status))}
+      onRemove={() => run(() => removeAction(item.id))}
+      onReview={(d) => run(() => setApplicationStatusAction(item.id, d))}
+    />
+  );
 
   return (
     <div className="space-y-5">
@@ -138,32 +168,31 @@ export function QueueBoard({ eventId, items, t }: { eventId: string; items: Admi
           }}
           onDragEnd={onDragEnd}
         >
-          <SortableContext items={filtered.map((i) => i.id)} strategy={verticalListSortingStrategy}>
-            <ol className={cn("space-y-2", pending && "opacity-80")}>
-              {filtered.map((item) => (
-                <Row
-                  key={item.id}
-                  item={item}
-                  index={order.indexOf(item) + 1}
-                  dragDisabled={!!search.trim()}
-                  t={t}
-                  busy={pending}
-                  onStatus={(s) => run(() => setStatusAction(item.id, s))}
-                  onRemove={() => run(() => removeAction(item.id))}
-                  onReview={(d) => run(() => setApplicationStatusAction(item.id, d))}
-                />
-              ))}
-            </ol>
+          <SortableContext items={active.map((i) => i.id)} strategy={verticalListSortingStrategy}>
+            <ol className={cn("space-y-2", pending && "opacity-80")}>{active.map(row)}</ol>
           </SortableContext>
+          {finished.length > 0 && (
+            <div className="space-y-2">
+              <Button variant="secondary" size="sm" aria-expanded={doneOpen} disabled={!!search.trim()} onClick={() => setShowDone((v) => !v)}>
+                <Icon name="play" size={14} className={cn("transition-transform", doneOpen && "rotate-90")} />
+                {format(q.finished, { n: finished.length })}
+              </Button>
+              {doneOpen && <ol className={cn("space-y-2", pending && "opacity-80")}>{finished.map(row)}</ol>}
+            </div>
+          )}
         </DndContext>
       )}
     </div>
   );
 }
 
+const isDone = (i: AdminQueueItem) => i.application_status !== "pending" && (i.queue_status === "completed" || i.queue_status === "skipped");
+const rank = (i: AdminQueueItem) => (i.application_status === "pending" ? 2 : i.queue_status === "performing" ? 0 : i.queue_status === "next" ? 1 : 2);
+
 function Row({
   item,
-  index,
+  number,
+  performing,
   dragDisabled,
   t,
   busy,
@@ -172,7 +201,8 @@ function Row({
   onReview,
 }: {
   item: AdminQueueItem;
-  index: number;
+  number: number | null;
+  performing: AdminQueueItem | null;
   dragDisabled: boolean;
   t: Dictionary;
   busy: boolean;
@@ -218,7 +248,7 @@ function Row({
             {[3, 9, 15].flatMap((y) => [<circle key={`a${y}`} cx="4" cy={y} r="1.6" />, <circle key={`b${y}`} cx="10" cy={y} r="1.6" />])}
           </svg>
         </button>
-        <span className="board-num w-6 shrink-0 text-center font-mono text-sm leading-10 text-muted max-sm:leading-9">{index}</span>
+        <span className="board-num w-6 shrink-0 text-center font-mono text-sm leading-10 text-muted max-sm:leading-9">{number ?? (item.queue_status === "performing" ? <span aria-hidden>▶</span> : "")}</span>
         <span className="hidden sm:block">
           <Avatar url={item.avatar_url} name={item.owner_display_name} size={40} />
         </span>
@@ -267,18 +297,38 @@ function Row({
           </>
         ) : (
           actions
-            .filter((a) => a.status !== item.queue_status)
-            .map((a) => (
-              <Button
-                key={a.status}
-                size="sm"
-                variant={a.status === "performing" ? "primary" : "secondary"}
-                disabled={busy}
-                onClick={() => onStatus(a.status)}
-              >
-                {a.label}
-              </Button>
-            ))
+            .filter((a) => a.status !== item.queue_status && (!isDone(item) || a.status === "performing" || a.status === "waiting"))
+            .map((a) => {
+              const button = {
+                size: "sm",
+                variant: a.status === "performing" && !isDone(item) ? "primary" : "secondary",
+              } as const;
+              // Anything that changes who is on stage takes a second tap, with the consequence spelled out.
+              const effect =
+                a.status === "performing"
+                  ? performing
+                    ? format(q.confirmReplace, { name: item.owner_display_name, current: performing.owner_display_name })
+                    : format(q.confirmStage, { name: item.owner_display_name })
+                  : item.queue_status === "performing"
+                    ? format(q.confirmLeave, { name: item.owner_display_name })
+                    : null;
+              return effect ? (
+                <ConfirmButton
+                  key={a.status}
+                  {...button}
+                  label={a.label}
+                  confirmLabel={q.confirmYes}
+                  description={effect}
+                  cancelLabel={t.common.cancel}
+                  disabled={busy}
+                  onConfirm={() => onStatus(a.status)}
+                />
+              ) : (
+                <Button key={a.status} {...button} disabled={busy} onClick={() => onStatus(a.status)}>
+                  {a.label}
+                </Button>
+              );
+            })
         )}
         <ConfirmButton label={q.remove} confirmLabel={q.removeConfirm} variant="ghost" className="text-danger!" disabled={busy} onConfirm={onRemove} />
       </div>

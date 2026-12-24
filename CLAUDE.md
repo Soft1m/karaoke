@@ -52,33 +52,17 @@ The site is in English and Ukrainian.
 - Commit trailer: `Co-Authored-By: Claude <noreply@anthropic.com>`.
 - Before writing to the DB, test RLS changes with SQL tests (`supabase/tests/*.sql` run inside BEGIN … ROLLBACK).
 
-## Current state (2026-12-21)
-- **Production (`main`)** has Karaoke Mode v2, the live stage (LiveKit), solo-only applications, the admin-only leaderboard and the "My votes" fix (PRs #5–#7 merged).
-- **Design redesign "F"** (retro 2000s silver media player) is on branch **`design-refresh`**. It is NOT approved for production.
-  - Look:
-    - brushed aluminium chassis with classic bevels;
-    - recessed wells;
-    - teal backlit LCD in the Handjet font, used ONLY on displays and titlebars;
-    - hardware keys, metal knobs, amber VU meters;
-    - the queue as a playlist.
-  - References: `design/refs/` (reference 1, the silver player with knobs, is the main one).
-  - The design lives in `src/styles/tokens.css` (`[data-design="F"]`), `src/styles/directions.css` and `src/components/player/*`.
-  - Test build: `src/app/layout.tsx` sets `data-design="F"` site-wide.
-  - Fake-data previews of every screen: `/design-preview` (scaffolding — **must be removed before shipping**, together with the unused directions A–E and `design/`).
-  - The WCAG 2.1 AA audit passes: 0 axe violations, 44px touch targets on mobile. The audit script: `design/scripts/audit.py` (needs `npm i axe-core` next to it and the app on localhost:3100).
-  - **Do not ship the design until the owner says «дизайн сайту».** Shipping plan:
-    1. clean up the scaffolding;
-    2. deploy to the test domain;
-    3. get the owner's OK;
-    4. merge to `main`.
-- Figma design-system file (tokens + hardware components): https://www.figma.com/design/zgF8F6grO5ojsndb17Nyus (Starter plan: 3 pages max).
-- The design skill "unslop" (CC BY 4.0, Damir Sokolovsky @heydamir) was used for the craft rules.
+## Current state (2026-12-24)
+- **Production (`main`)** has everything, released 2026-12-24 at the owner's request:
+  - design "F" (retro 2000s silver media player; `src/styles/tokens.css` `[data-design="F"]`, `src/styles/directions.css`, `src/components/player/*`), admin theme, sound check, noise suppression choice (Off / Standard / Krisp);
+  - AI lyric auto-sync with word-level timing (English only). The singer picks the MP3 on the karaoke screen; a CTC model runs in the browser (`public/align/*`, model fetched at build by `scripts/fetch-align-assets.mjs`).
+- The design preview pages, `design/` screenshots and scripts, and the local-dev login bypass were removed at release (they are in the history of `design-refresh`).
+- **Not applied yet:** `supabase/migrations/20261222120000_vote_lock_queue_reset_one_attempt.sql` (needs the owner's approval). Until then "one attempt per member" is enforced in the UI only.
+- Test and production share one database.
+- Figma design-system file: https://www.figma.com/design/zgF8F6grO5ojsndb17Nyus
 
 ## Open ideas, not started
-- **Lyrics sync v2:** the participant uploads an MP3.
-  - Demucs separates vocals and instrumental, so you get "with voice" and "minus" from one file.
-  - Forced alignment then gives word-level timing.
-  - Cost about $0.05 per song via Replicate. It needs `REPLICATE_API_TOKEN` and a prototype on 2–3 songs first.
+- Multilingual alignment model for Ukrainian songs (needs a test song).
 - A Discord bot that relays the stage into a voice channel. It needs an always-on server (~$5/month).
 - **Known bug:** in LyricsView, if playback pauses exactly at a line start, the word fill for that line isn't drawn until the clock moves.
 
