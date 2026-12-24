@@ -8,7 +8,7 @@ import { usePathname } from "next/navigation";
  * Keep this rule in step with src/lib/supabase/middleware.ts.
  */
 export function designFor(pathname: string) {
-  const staff = pathname === "/admin" || pathname.startsWith("/admin/") || pathname.startsWith("/design-preview/admin");
+  const staff = pathname === "/admin" || pathname.startsWith("/admin/");
   const stage = pathname === "/admin/stage" || pathname.startsWith("/admin/stage/");
   return staff && !stage ? "admin" : "F";
 }
