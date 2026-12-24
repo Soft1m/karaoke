@@ -27,7 +27,7 @@ export default async function KaraokePage({ params }: { params: Promise<{ id: st
     <div className="space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-accent">{p.event_name}</p>
+          <p className="text-lg font-bold uppercase tracking-[0.16em] text-accent sm:text-xl">{p.event_name}</p>
           <h1 className="text-balance break-words text-2xl font-bold sm:text-3xl">
             {p.song_title} <span className="font-normal text-muted">— {p.artist}</span>
           </h1>

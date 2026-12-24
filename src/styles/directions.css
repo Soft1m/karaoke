@@ -2898,3 +2898,14 @@
 [data-design="F"] .golive .golive-hint { color: #3f3e39; }
 [data-design="F"] .golive .golive-error { border-color: rgb(161 43 34 / 0.45); background: rgb(255 255 255 / 0.35); color: #8f2a1f; }
 [data-design="F"] .golive .golive-help ol { color: #3f3e39; }
+
+/* Window titles (the event name, the queue) are headings people read at a glance, not decoration. */
+[data-design="F"] .player-titlebar { height: 2.75rem; }
+[data-design="F"] .player-title { max-width: 85%; font-size: 1.75rem; line-height: 1; }
+[data-design="F"] main h1.display-type { font-size: 2.25rem; line-height: 1.15; }
+@media (max-width: 40rem) {
+  [data-design="F"] .player-titlebar { height: 2.5rem; }
+  [data-design="F"] .player .player-titlebar { height: 2.5rem; }
+  [data-design="F"] .player-title { font-size: 1.375rem; }
+  [data-design="F"] main h1.display-type { font-size: 1.75rem; }
+}

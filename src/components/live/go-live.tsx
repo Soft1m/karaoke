@@ -13,6 +13,8 @@ import {
   MIC_DEFAULTS,
   NOISE_MODES,
   buildVoiceChain,
+  checkConstraints,
+  limiter,
   loadMic,
   micConstraints,
   peakLevel,
@@ -44,6 +46,11 @@ const RAW_AUDIO = { echoCancellation: false, noiseSuppression: false, autoGainCo
 
 /** A failure with a message that is already translated for the performer. */
 class LiveError extends Error {}
+
+/** How loud singers hear themselves in the sound check (%). Headphones only: it never changes what goes on air. */
+const MONITOR_KEY = "karaoke.live.monitor.v1";
+const MONITOR_MIN = 50;
+const MONITOR_MAX = 300;
 
 /** What the performer's screen reports to the host every 250 ms. */
 export type StageState = { lyricMs: number; playing: boolean; mode: "singer" | "minus"; videoHasLyrics: boolean; trackMs: number; durationMs: number };
@@ -77,6 +84,8 @@ export function GoLive({
   const allowed = canGoLive(turn);
   const over = isPerformanceOver(turn);
   const rig = useRef<Rig | null>(null);
+  /** Shuts the sound check down (mic, "hear myself", recording) at once. */
+  const releaseCheck = useRef<(() => void) | null>(null);
   const [mic, setMic] = useState<MicSettings>(MIC_DEFAULTS);
   // Async work (Krisp starting, its watchdog) reads the latest settings from here, not from a stale render.
   const micRef = useRef(mic);
@@ -180,6 +189,8 @@ export function GoLive({
       setStatus("error");
       return;
     }
+    // Before anything is captured: the tab's sound is the karaoke track, so nothing of the check may still be playing.
+    releaseCheck.current?.();
     setStatus("starting");
     const streams: MediaStream[] = [];
     let ctx: AudioContext | null = null;
@@ -400,7 +411,7 @@ export function GoLive({
       )}
       {/* Gone while connecting and on air: unmounting releases its mic, audio and recording before the broadcast takes the mic. */}
       {(status === "idle" || status === "error") && (
-        <SoundCheck mic={mic} onMic={updateMic} noiseNote={noiseNote} gateOpen={gateOpen} setGateOpen={setGateOpen} t={t} />
+        <SoundCheck mic={mic} onMic={updateMic} noiseNote={noiseNote} gateOpen={gateOpen} setGateOpen={setGateOpen} releaseRef={releaseCheck} t={t} />
       )}
       {status !== "live" && (
         <details className="golive-help text-sm">
@@ -520,15 +531,17 @@ function MicControls({
 type Check = {
   ctx: AudioContext;
   stream: MediaStream;
-  micTrack: MediaStreamTrack;
   gate: Gate;
   meter: AnalyserNode;
   /** Processed voice → the singer's own headphones; silent unless "hear myself" is on. */
   monitor: GainNode;
   /** Processed voice for the 10-second recording. */
   recOut: MediaStreamAudioDestinationNode;
-  /** The browser noise mode the mic was opened or last re-tuned with (never Krisp: it can't run here). */
-  noise: NoiseMode;
+  /** The browser processing the mic was last opened with, as JSON. */
+  opened: string;
+  useInput: (track: MediaStreamTrack) => void;
+  /** Re-opening the mic runs one at a time. */
+  queue: Promise<void>;
 };
 const CLIP_SECONDS = 10;
 
@@ -544,6 +557,7 @@ function SoundCheck({
   noiseNote,
   gateOpen,
   setGateOpen,
+  releaseRef,
   t,
 }: {
   mic: MicSettings;
@@ -551,11 +565,29 @@ function SoundCheck({
   noiseNote: string | null;
   gateOpen: boolean;
   setGateOpen: (open: boolean) => void;
+  releaseRef: React.RefObject<(() => void) | null>;
   t: Dictionary["live"];
 }) {
   const [state, setState] = useState<"off" | "starting" | "on">("off");
   const [error, setError] = useState<string | null>(null);
   const [listen, setListen] = useState(false);
+  const [monitorPct, setMonitorPct] = useState(100);
+  useEffect(() => {
+    try {
+      const saved = Number(window.localStorage.getItem(MONITOR_KEY));
+      if (saved >= MONITOR_MIN && saved <= MONITOR_MAX) setMonitorPct(saved);
+    } catch {
+      /* storage unavailable */
+    }
+  }, []);
+  const changeMonitor = (v: number) => {
+    setMonitorPct(v);
+    try {
+      window.localStorage.setItem(MONITOR_KEY, String(v));
+    } catch {
+      /* storage unavailable */
+    }
+  };
   const [recLeft, setRecLeft] = useState<number | null>(null);
   const [clip, setClip] = useState<string | null>(null);
   const rig = useRef<Check | null>(null);
@@ -584,6 +616,7 @@ function SoundCheck({
     const r = rig.current;
     rig.current = null;
     if (r) {
+      r.monitor.disconnect(); // silent right away: closing the audio graph takes a moment
       r.stream.getTracks().forEach((tr) => tr.stop());
       void r.ctx.close().catch(() => {});
     }
@@ -612,11 +645,13 @@ function SoundCheck({
       const chain = await buildVoiceChain(ctx, stream, ms, setGateOpen);
       const monitor = ctx.createGain();
       monitor.gain.value = 0;
-      chain.output.connect(monitor).connect(ctx.destination);
+      // The limiter after the headphone volume keeps a high setting from clipping.
+      chain.output.connect(monitor).connect(limiter(ctx)).connect(ctx.destination);
       const recOut = ctx.createMediaStreamDestination();
       chain.output.connect(recOut);
       if (unmounted.current) throw new Error("unmounted");
-      rig.current = { ctx, stream, micTrack: chain.micTrack, gate: chain.gate, meter: chain.meter, monitor, recOut, noise };
+      const opened = JSON.stringify(micConstraints(noise));
+      rig.current = { ctx, stream, gate: chain.gate, meter: chain.meter, monitor, recOut, opened, useInput: chain.useInput, queue: Promise.resolve() };
       setListen(false);
       setState("on");
     } catch (e) {
@@ -630,24 +665,54 @@ function SoundCheck({
     }
   };
 
-  // Settings changed here (or on another control) re-tune the running check at once.
+  // Leaving the page (or going live, which unmounts this) releases the mic, the audio graph and the recording.
+  const stopRef = useRef(stop);
+  stopRef.current = stop;
+  useEffect(() => {
+    unmounted.current = false;
+    const release = stopRef;
+    const handle = releaseRef;
+    handle.current = () => release.current();
+    return () => {
+      handle.current = null;
+      unmounted.current = true;
+      release.current();
+    };
+  }, [releaseRef]);
+
+  // Settings changed here (or on another control) re-tune the running check at once. The browser only applies its
+  // mic processing when the microphone is opened, so a change means opening it again.
   useEffect(() => {
     const r = rig.current;
     if (!r) return;
     r.gate.setEnabled(mic.gate);
     r.gate.setThreshold(mic.gateDb);
-    const noise = withoutKrisp(mic.noise);
-    if (r.noise !== noise) {
-      r.noise = noise;
-      void r.micTrack.applyConstraints(micConstraints(noise)).catch(() => {});
-    }
-  }, [mic, state]);
+    const audio = checkConstraints(withoutKrisp(mic.noise), listen);
+    const opened = JSON.stringify(audio);
+    if (opened === r.opened) return;
+    r.opened = opened;
+    r.queue = r.queue
+      .then(async () => {
+        if (rig.current !== r || r.opened !== opened) return; // closed, or a newer choice is queued
+        r.stream.getTracks().forEach((tr) => tr.stop());
+        const stream = await navigator.mediaDevices.getUserMedia({ audio });
+        if (rig.current !== r) return stream.getTracks().forEach((tr) => tr.stop());
+        r.stream = stream;
+        r.useInput(stream.getAudioTracks()[0]);
+      })
+      .catch((e) => {
+        console.error(e);
+        if (rig.current !== r) return;
+        stopRef.current();
+        setError(t.checkFailed);
+      });
+  }, [mic, state, listen, t]);
 
   // Hearing yourself: a short ramp, so switching doesn't click.
   useEffect(() => {
     const r = rig.current;
-    if (r) r.monitor.gain.setTargetAtTime(listen ? 1 : 0, r.ctx.currentTime, 0.02);
-  }, [listen, state]);
+    if (r) r.monitor.gain.setTargetAtTime(listen ? monitorPct / 100 : 0, r.ctx.currentTime, 0.02);
+  }, [listen, monitorPct, state]);
 
   // Mic meter
   useEffect(() => {
@@ -662,18 +727,6 @@ function SoundCheck({
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
   }, [state]);
-
-  // Leaving the page (or going live, which unmounts this) releases the mic, the audio graph and the recording.
-  const stopRef = useRef(stop);
-  stopRef.current = stop;
-  useEffect(() => {
-    unmounted.current = false;
-    const release = stopRef;
-    return () => {
-      unmounted.current = true;
-      release.current();
-    };
-  }, []);
 
   const record = () => {
     const r = rig.current;
@@ -744,6 +797,12 @@ function SoundCheck({
                 <Icon name="headphones" size={16} className="mt-0.5 shrink-0" />
                 {t.checkListenWarn}
               </p>
+              {listen && (
+                <div className="mt-2">
+                  <Slider label={t.checkMonitor} value={monitorPct} min={MONITOR_MIN} max={MONITOR_MAX} step={10} suffix="%" onChange={changeMonitor} />
+                  <p className="golive-hint text-sm text-muted">{t.checkMonitorHint}</p>
+                </div>
+              )}
             </div>
             {canRecord && (
               <div className="space-y-2">

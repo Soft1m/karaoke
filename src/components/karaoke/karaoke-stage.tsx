@@ -39,6 +39,7 @@ const tileKey = "h-auto min-h-11 w-full whitespace-normal py-2 text-center leadi
 const OFFSET_LIMIT = 300_000;
 const mmss = (ms: number) => formatTime(ms).slice(0, 5);
 type Mode = "singer" | "minus";
+const OWN_LYRICS_KEY = "karaoke.stage.ownLyrics.v1";
 
 type Props = {
   performanceId: string;
@@ -70,6 +71,24 @@ export function KaraokeStage(props: Props) {
   const [mode, setMode] = useState<Mode>(() => (minusId && props.videoHasLyrics ? "minus" : singerId ? "singer" : "minus"));
   const videoId = mode === "singer" ? singerId : (minusId ?? (singerId ? null : getYouTubeVideoId(props.trackUrl)));
   const minusVideoShowsLyrics = mode === "minus" && props.videoHasLyrics;
+  // A karaoke video brings its own text, so ours is hidden there — unless the singer asks for it (remembered).
+  const [ownLyrics, setOwnLyrics] = useState(false);
+  useEffect(() => {
+    try {
+      setOwnLyrics(window.localStorage.getItem(OWN_LYRICS_KEY) === "1");
+    } catch {
+      /* storage unavailable */
+    }
+  }, []);
+  const toggleOwnLyrics = () => {
+    const next = !ownLyrics;
+    setOwnLyrics(next);
+    try {
+      window.localStorage.setItem(OWN_LYRICS_KEY, next ? "1" : "0");
+    } catch {
+      /* storage unavailable */
+    }
+  };
 
   const yt = useYouTubePlayer(mountRef, videoId);
   const manual = useManualClock();
@@ -241,7 +260,7 @@ export function KaraokeStage(props: Props) {
     yt.setVolume(v);
   };
 
-  const showOurLyrics = !minusVideoShowsLyrics;
+  const showOurLyrics = !minusVideoShowsLyrics || ownLyrics;
   const embedBlocked = yt.status === "error" && [100, 101, 150].includes(yt.errorCode ?? 0);
   const noVersions = !singerId && !getYouTubeVideoId(props.trackUrl);
   const currentUrl = mode === "singer" && props.originalUrl ? props.originalUrl : props.trackUrl;
@@ -288,6 +307,12 @@ export function KaraokeStage(props: Props) {
               </button>
             ))}
           </div>
+        )}
+        {minusVideoShowsLyrics && (
+          <Button size="sm" variant="secondary" className={cn(ownLyrics && "key-lit")} aria-pressed={ownLyrics} title={s.ownLyricsHint} onClick={toggleOwnLyrics}>
+            <Icon name="note" />
+            {s.ownLyrics}
+          </Button>
         )}
         <Button
           size="sm"
@@ -589,7 +614,9 @@ export function KaraokeStage(props: Props) {
       )}
 
       {/* ── Stage ────────────────────────────────────────────────────── */}
-      <div ref={showRef} className={cn("grid scroll-mt-40 gap-3", showOurLyrics && (bigVideo ? "lg:grid-cols-[1fr_1fr]" : "lg:grid-cols-[minmax(0,1fr)_20rem]"))}>
+      <div ref={showRef} className={cn("grid scroll-mt-40 gap-3", showOurLyrics &&
+          // Wide enough for the player's own menu (quality, speed) to be usable; "bigger video" gives it most of the row.
+          (bigVideo ? "lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : "lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_30rem]"))}>
         {showOurLyrics && (
           <div
             className={cn(

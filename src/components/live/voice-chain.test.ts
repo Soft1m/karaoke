@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MIC_DEFAULTS, micConstraints, parseMic, withoutKrisp } from "./voice-chain";
+import { MIC_DEFAULTS, checkConstraints, micConstraints, parseMic, withoutKrisp } from "./voice-chain";
 
 describe("parseMic (saved microphone settings)", () => {
   it("uses the defaults (Standard) when nothing is saved or the value is broken", () => {
@@ -35,5 +35,14 @@ describe("micConstraints", () => {
   it("uses Standard where Krisp can't run", () => {
     expect(withoutKrisp("krisp")).toBe("standard");
     expect(withoutKrisp("off")).toBe("off");
+  });
+});
+
+describe("checkConstraints (the mic in the sound check)", () => {
+  it("is what goes on air while nothing plays the mic back", () => {
+    for (const mode of ["off", "standard"] as const) expect(checkConstraints(mode, false)).toEqual(micConstraints(mode));
+  });
+  it("drops only echo cancellation while singers hear themselves", () => {
+    expect(checkConstraints("standard", true)).toEqual({ ...micConstraints("standard"), echoCancellation: false });
   });
 });
