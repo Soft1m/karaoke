@@ -86,3 +86,11 @@ Users request deletion on *My profile*. A daily `pg_cron` job (`process-account-
 - Role/status changes, queue fields and application status are protected by DB triggers, not only by the UI.
 - Private contact info is a separate table, readable only by its owner, admins, or everyone if the owner opts in.
 - Internal helper functions live in a non-exposed `private` schema.
+
+## Lyric auto-sync (AI)
+
+The karaoke screen's settings can fit lyric timings to an audio file the performer or admin picks. It runs in the browser
+(`public/align/`); the file is not uploaded. English only. `npm run dev` / `npm run build` fetch the model (~68 MB, not in git).
+
+Speech model: NVIDIA NeMo `stt_en_conformer_ctc` (CC-BY-4.0), ONNX export from
+[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx). Runtime: onnxruntime-web (MIT).

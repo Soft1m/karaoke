@@ -1,6 +1,6 @@
 "use client";
-import { useActionState } from "react";
-import { Button, Card, CardTitle, Checkbox, Field, Input } from "@/components/ui";
+import { useActionState, useEffect, useRef } from "react";
+import { Button, ButtonLink, Card, CardTitle, Checkbox, Field, Input } from "@/components/ui";
 import { submitWith } from "@/components/ui/use-form-submit";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { format } from "@/lib/i18n/config";
@@ -15,9 +15,14 @@ type Initial = {
   contact_is_public: boolean;
 };
 
-export function ProfileForm({ initial, t }: { initial: Initial; t: Dictionary }) {
+export function ProfileForm({ initial, continueHref, t }: { initial: Initial; /** Where a new member was going before the welcome step. */ continueHref?: string; t: Dictionary }) {
   const [state, action, pending] = useActionState<ProfileFormState, FormData>(updateProfile, { status: "idle" });
   const errors = state.status === "error" ? (state.errors ?? {}) : {};
+  const formRef = useRef<HTMLFormElement>(null);
+  // After a failed submit, move focus to the first invalid field (same as the application form).
+  useEffect(() => {
+    if (state.status === "error") formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [state]);
 
   const msg = (key?: string) => {
     if (!key) return undefined;
@@ -35,7 +40,7 @@ export function ProfileForm({ initial, t }: { initial: Initial; t: Dictionary })
   });
 
   return (
-    <form onSubmit={submitWith(action)} className="space-y-6" noValidate>
+    <form ref={formRef} onSubmit={submitWith(action)} className="space-y-6" noValidate>
       <Card className="space-y-5">
         <CardTitle>{t.profile.publicSection}</CardTitle>
         <Field label={t.profile.displayName} htmlFor="display_name" hint={t.profile.displayNameHint} error={err("display_name").error}>
@@ -62,7 +67,7 @@ export function ProfileForm({ initial, t }: { initial: Initial; t: Dictionary })
         <Checkbox name="contact_is_public" label={t.profile.contactPublic} defaultChecked={initial.contact_is_public} />
       </Card>
 
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-4">
         <Button type="submit" size="lg" disabled={pending}>
           {pending ? t.common.saving : t.common.save}
         </Button>
@@ -70,6 +75,11 @@ export function ProfileForm({ initial, t }: { initial: Initial; t: Dictionary })
           {state.status === "saved" && <span className="text-success">{t.common.saved}</span>}
           {state.status === "error" && state.message && <span className="text-danger">{t.common.somethingWentWrong}</span>}
         </p>
+        {continueHref && state.status === "saved" && (
+          <ButtonLink href={continueHref} size="lg" variant="secondary">
+            {t.profile.continue} →
+          </ButtonLink>
+        )}
       </div>
     </form>
   );

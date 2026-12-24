@@ -9,7 +9,7 @@ import { isDefaultDisplayName, safeNextPath } from "@/lib/domain/auth";
 
 const RESEND_SECONDS = 60;
 
-export function LoginForm({ t, next }: { t: Dictionary["login"]; next: string }) {
+export function LoginForm({ t, next, linkFailed }: { t: Dictionary["login"]; next: string; /** The visitor came from an expired or used email link. */ linkFailed?: boolean }) {
   const router = useRouter();
   const supabase = createClient();
   const [step, setStep] = useState<"email" | "code">("email");
@@ -25,7 +25,9 @@ export function LoginForm({ t, next }: { t: Dictionary["login"]; next: string })
     return () => clearTimeout(id);
   }, [cooldown]);
 
-  function errorMessage(err: { status?: number; code?: string } | null, fallback: string) {
+  function errorMessage(err: { status?: number; code?: string; name?: string } | null, fallback: string) {
+    // supabase-js returns (does not throw) network failures; its own message is English only.
+    if (err?.status === 0 || err?.name === "AuthRetryableFetchError") return t.networkError;
     if (err?.status === 429 || err?.code?.includes("rate_limit")) return t.rateLimited;
     return fallback;
   }
@@ -39,17 +41,20 @@ export function LoginForm({ t, next }: { t: Dictionary["login"]; next: string })
     }
     setBusy(true);
     setError(null);
-    const { error: err } = await supabase.auth.signInWithOtp({
-      email: value,
-      options: {
-        shouldCreateUser: true,
-        // Fallback when the email template contains a link instead of a code
-        emailRedirectTo: `${window.location.origin}/auth/confirm?next=${encodeURIComponent(next)}`,
-      },
-    });
+    // A thrown network error must not leave the button stuck on "Sending…".
+    const { error: err } = await supabase.auth
+      .signInWithOtp({
+        email: value,
+        options: {
+          shouldCreateUser: true,
+          // Fallback when the email template contains a link instead of a code
+          emailRedirectTo: `${window.location.origin}/auth/confirm?next=${encodeURIComponent(next)}`,
+        },
+      })
+      .catch(() => ({ error: { status: 0 } as { status?: number; code?: string; name?: string } }));
     setBusy(false);
     if (err) {
-      setError(errorMessage(err, err.message));
+      setError(errorMessage(err, t.sendFailed));
       return;
     }
     setEmail(value);
@@ -66,19 +71,25 @@ export function LoginForm({ t, next }: { t: Dictionary["login"]; next: string })
     }
     setBusy(true);
     setError(null);
-    const { data, error: err } = await supabase.auth.verifyOtp({ email, token, type: "email" });
+    const res = await supabase.auth.verifyOtp({ email, token, type: "email" }).catch(() => null);
+    if (!res) {
+      setBusy(false);
+      setError(t.networkError);
+      return;
+    }
+    const { data, error: err } = res;
     if (err || !data.user) {
       setBusy(false);
       setError(errorMessage(err, t.invalidCode));
       return;
     }
-    // First sign-in: ask for a display name
+    // First sign-in: ask for a display name, and remember where the member was going (e.g. the application form)
     const { data: profile } = await supabase
       .from("profiles")
       .select("display_name")
       .eq("id", data.user.id)
       .maybeSingle();
-    const target = profile && isDefaultDisplayName(profile.display_name) ? "/me/profile?welcome=1" : next;
+    const target = profile && isDefaultDisplayName(profile.display_name) ? `/me/profile?welcome=1${next === "/" ? "" : `&next=${encodeURIComponent(next)}`}` : next;
     router.replace(safeNextPath(target));
     router.refresh();
   }
@@ -86,6 +97,11 @@ export function LoginForm({ t, next }: { t: Dictionary["login"]; next: string })
   if (step === "email") {
     return (
       <form onSubmit={sendCode} className="space-y-4" noValidate>
+        {linkFailed && (
+          <p role="alert" className="rounded-md border border-danger/40 bg-danger/5 p-3 text-sm text-danger">
+            {t.linkFailed}
+          </p>
+        )}
         <Field label={t.emailLabel} htmlFor="email" error={error ?? undefined}>
           <Input
             id="email"
@@ -104,7 +120,7 @@ export function LoginForm({ t, next }: { t: Dictionary["login"]; next: string })
         <Button type="submit" size="lg" className="w-full" disabled={busy}>
           {busy ? t.sending : t.sendCode}
         </Button>
-        <p className="text-xs text-muted">{t.privacyNote}</p>
+        <p className="text-sm text-muted">{t.privacyNote}</p>
       </form>
     );
   }

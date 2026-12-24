@@ -1,7 +1,11 @@
 /*
  * Design tokens — the ONLY place where raw colors live.
- * Components use semantic Tailwind classes (bg-surface, text-accent, …) mapped in globals.css,
+ * Components use semantic Tailwind classes (bg-surface, text-accent, font-display, …) mapped in globals.css,
  * so the whole palette can be replaced here without touching components.
+ *
+ * DESIGN LAB (branch design-refresh): :root keeps the current production look. Three candidate
+ * directions override it via <html data-design="A|B|C">. After the owner picks one, its values
+ * move into :root and the other blocks are deleted.
  */
 :root {
   /* Surfaces */
@@ -21,20 +25,585 @@
   --color-accent-hover: #6ff0f7;
   --color-accent-2: #6d6cf7;      /* blue-violet — secondary */
   --color-accent-3: #b48cff;      /* soft purple — additional */
+  --color-live: #f87171;          /* "on air" / now performing tally */
 
   /* Feedback */
   --color-success: #34d399;
   --color-warning: #fbbf24;
   --color-danger: #f87171;
 
+  /* Stage (karaoke lyrics + broadcast window) */
+  --color-stage: #000000;
+  --color-stage-text: #ffffff;
+  --color-lyric-fill: var(--color-accent);
+  --color-lyric-base: rgb(238 242 248 / 0.95);
+  --stage-backdrop: radial-gradient(ellipse at center, rgb(109 108 247 / 0.14), transparent 70%);
+  /* LCD display (D directions; unused by the others) */
+  --color-lcd: #0d0f14;
+  --color-lcd-text: var(--color-accent);
+
+  /* Type */
+  --font-body: var(--font-geist-sans);
+  --font-display: var(--font-geist-sans);
+  --font-lyrics: var(--font-geist-sans);
+  --font-lcd: var(--font-geist-mono);
+  --display-weight: 700;
+  --display-tracking: -0.025em;
+
   /* Effects (use sparingly) */
   --glow-accent: 0 0 0 1px rgb(34 228 240 / 0.45), 0 0 18px rgb(34 228 240 / 0.22);
   --glow-accent-strong: 0 0 0 1px rgb(34 228 240 / 0.8), 0 0 28px rgb(34 228 240 / 0.35);
   --gradient-brand: linear-gradient(120deg, var(--color-accent) 0%, var(--color-accent-2) 55%, var(--color-accent-3) 100%);
+  --shadow-card: none;
+  --shadow-button: var(--glow-accent);
+  --page-backdrop:
+    radial-gradient(60rem 30rem at 85% -10%, rgb(109 108 247 / 0.14), transparent 60%),
+    radial-gradient(40rem 24rem at -10% 10%, rgb(34 228 240 / 0.08), transparent 60%);
 
   /* Shape & spacing */
   --radius-sm: 0.5rem;
   --radius-md: 0.75rem;
   --radius-lg: 1.25rem;
+  --radius-button: var(--radius-md);
   --content-width: 72rem;
 }
+
+/* ─────────────────────────────────────────────────────────────── A · Prime Time / Прайм-тайм
+   A TV talent-show stage: plum-black house, warm spotlight gold, crimson on-air tally. */
+:root[data-design="A"] {
+  --color-bg: #140c18;
+  --color-surface: #1f1424;
+  --color-surface-2: #2b1d31;
+  --color-border: #3a2942;
+  --color-border-strong: #5a4463;
+  --color-text: #fff3e6;
+  --color-text-muted: #bca9bc;      /* 8.7:1 on bg, 8.1:1 on surface */
+  --color-text-inverse: #1b0f00;
+  --color-accent: #ffc53d;          /* spotlight gold — 12.2:1 on bg; inverse text on it 11.9:1 */
+  --color-accent-hover: #ffd670;
+  --color-accent-2: #ff4d6d;        /* crimson */
+  --color-accent-3: #d7b8ff;
+  --color-live: #ff4d6d;            /* 6.0:1 on bg */
+  --color-success: #5be0a0;
+  --color-warning: #ffb347;
+  --color-danger: #ff6b7f;
+
+  --color-stage: #0a0610;
+  --color-stage-text: #fff3e6;
+  --color-lyric-fill: #ffc53d;
+  --color-lyric-base: #fff3e6;
+  --stage-backdrop:
+    radial-gradient(ellipse 45% 85% at 50% -15%, rgb(255 197 61 / 0.20), transparent 70%),
+    radial-gradient(ellipse 70% 30% at 50% 105%, rgb(255 77 109 / 0.14), transparent 70%);
+
+  --font-body: "Golos Text Variable", var(--font-geist-sans);
+  --font-display: "Unbounded Variable", var(--font-geist-sans);
+  --font-lyrics: "Golos Text Variable", var(--font-geist-sans);
+  --display-weight: 700;
+  --display-tracking: -0.02em;
+
+  --glow-accent: 0 0 0 1px rgb(255 197 61 / 0.5), 0 0 22px rgb(255 197 61 / 0.18);
+  --glow-accent-strong: 0 0 0 1px rgb(255 197 61 / 0.85), 0 0 36px rgb(255 197 61 / 0.25);
+  --gradient-brand: linear-gradient(120deg, #ffc53d, #ff4d6d);
+  --shadow-card: 0 1px 0 rgb(255 243 230 / 0.04) inset;
+  --shadow-button: 0 6px 24px -8px rgb(255 197 61 / 0.55);
+  --page-backdrop: radial-gradient(70rem 36rem at 50% -18rem, rgb(255 197 61 / 0.10), transparent 70%);
+
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 1rem;
+  --radius-button: 999px;
+}
+
+/* ─────────────────────────────────────────────────────────────── B · Lyric Sheet / Текст пісні
+   Daylight and type-first: ink on cool paper, ultramarine fill borrowed from the karaoke lyric
+   sweep. The broadcast window flips to a full ultramarine stage with lemon fill. */
+:root[data-design="B"] {
+  --color-bg: #f2f3fa;
+  --color-surface: #ffffff;
+  --color-surface-2: #e8eaf6;
+  --color-border: #d6d9ea;
+  --color-border-strong: #aab0cf;
+  --color-text: #16123a;            /* 16.1:1 on bg */
+  --color-text-muted: #545879;      /* 6.2:1 on bg, 6.9:1 on white */
+  --color-text-inverse: #ffffff;
+  --color-accent: #3b28f0;          /* ultramarine — 6.9:1 on bg; white on it 7.6:1 */
+  --color-accent-hover: #2a17cf;
+  --color-accent-2: #cc1456;        /* hot pink — 5.0:1 on bg; white on it 5.5:1 */
+  --color-accent-3: #7b6cff;
+  --color-live: #cc1456;
+  --color-success: #0b7a52;         /* 4.8:1 on bg */
+  --color-warning: #8f5200;         /* 6.0:1 on bg */
+  --color-danger: #c0213f;
+
+  --color-stage: #3b28f0;
+  --color-stage-text: #ffffff;
+  --color-lyric-fill: #ffe14a;      /* lemon on ultramarine — 5.9:1 */
+  --color-lyric-base: #ffffff;
+  --stage-backdrop: radial-gradient(ellipse 80% 60% at 50% 40%, rgb(255 255 255 / 0.08), transparent 70%);
+
+  --font-body: "Geologica Variable", var(--font-geist-sans);
+  --font-display: "Geologica Variable", var(--font-geist-sans);
+  --font-lyrics: "Geologica Variable", var(--font-geist-sans);
+  --display-weight: 800;
+  --display-tracking: -0.035em;
+
+  --glow-accent: none;
+  --glow-accent-strong: 0 0 0 2px var(--color-accent);
+  --gradient-brand: linear-gradient(90deg, #3b28f0, #cc1456);
+  --shadow-card: 0 1px 2px rgb(22 18 58 / 0.06);
+  --shadow-button: none;
+  --page-backdrop: none;
+
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.875rem;
+  --radius-button: 0.5rem;
+}
+:root[data-design="B"] { color-scheme: light; }
+
+/* ─────────────────────────────────────────────────────────────── C · Karaoke Box / Караоке-бокс
+   A late-night karaoke-box room: deep violet walls, lemon/bubblegum/mint stickers with ink outlines
+   and hard offset shadows. Loud, playful, very Discord-community. */
+:root[data-design="C"] {
+  --color-bg: #1d1147;
+  --color-surface: #2a1a5e;
+  --color-surface-2: #36237a;
+  --color-border: #4b3699;
+  --color-border-strong: #6a54c2;
+  --color-text: #fff8f0;            /* 16.3:1 on bg */
+  --color-text-muted: #c6bcef;      /* 9.7:1 on bg, 8.4:1 on surface */
+  --color-text-inverse: #12082e;
+  --color-accent: #ffe14d;          /* lemon — 13.2:1 on bg; ink on it 14.7:1 */
+  --color-accent-hover: #fff07f;
+  --color-accent-2: #ff6fa8;        /* bubblegum — 6.6:1 on bg */
+  --color-accent-3: #48f0c0;        /* mint — 11.9:1 on bg */
+  --color-live: #ff6fa8;
+  --color-success: #48f0c0;
+  --color-warning: #ffb547;
+  --color-danger: #ff7a8a;
+  --color-ink: #0e0726;
+
+  --color-stage: #1d1147;
+  --color-stage-text: #fff8f0;
+  --color-lyric-fill: #ffe14d;
+  --color-lyric-base: #fff8f0;
+  --stage-backdrop:
+    radial-gradient(circle at 12% 18%, rgb(255 111 168 / 0.22), transparent 28%),
+    radial-gradient(circle at 88% 78%, rgb(72 240 192 / 0.16), transparent 30%);
+
+  --font-body: "Onest Variable", var(--font-geist-sans);
+  --font-display: "Dela Gothic One", var(--font-geist-sans);
+  --font-lyrics: "Onest Variable", var(--font-geist-sans);
+  --display-weight: 400;            /* Dela Gothic One ships a single heavy weight */
+  --display-tracking: 0;
+
+  --glow-accent: none;
+  --glow-accent-strong: none;
+  --gradient-brand: linear-gradient(120deg, #ffe14d, #ff6fa8);
+  --shadow-card: 4px 4px 0 var(--color-ink);
+  --shadow-button: 3px 3px 0 var(--color-ink);
+  --page-backdrop:
+    radial-gradient(circle at 8% 0%, rgb(255 111 168 / 0.16), transparent 32rem),
+    radial-gradient(circle at 100% 30%, rgb(72 240 192 / 0.10), transparent 28rem);
+
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1.125rem;
+  --radius-button: 0.75rem;
+}
+
+/* ─────────────────────────────────────────────────────────────── D · Player (unslop pass)
+   A 2000s desktop media player as atmosphere: a quiet player body with hairline bevels, one small
+   lit LCD (now playing, position, time), transport glyphs, a playlist queue. Chrome stays neutral;
+   the LCD is the one bright element. Fonts: Geist (interface) + Geist Mono (LCD and figures), both
+   already installed and full Cyrillic. Shared shape/LCD rules live in directions.css ([data-design^="D"]). */
+
+/* D1 · dark graphite body, amber LCD */
+:root[data-design="D1"] {
+  --color-bg: #141415;
+  --color-surface: #1a1b1d;
+  --color-surface-2: #242528;
+  --color-border: rgb(236 236 236 / 0.09);
+  --color-border-strong: rgb(236 236 236 / 0.16);
+  --color-text: #ececec;            /* 15.6:1 on bg */
+  --color-text-muted: #a3a4a9;      /* secondary: 7.4:1 on bg, 6.2:1 on raised */
+  --color-text-inverse: #141415;
+  --color-accent: #f2a93b;          /* amber, 9.2:1 on bg; selection, key figure, focus */
+  --color-accent-hover: #f6bc63;
+  --color-accent-2: #8a8b90;        /* muted text role, 5.4:1 on bg */
+  --color-accent-3: #a3a4a9;
+  --color-live: #f2a93b;
+  --color-success: #4cc38a;
+  --color-warning: #d9a24a;
+  --color-danger: #e5484d;
+
+  --color-lcd: #100d08;
+  --color-lcd-text: #ffb84d;        /* 11.3:1 on the LCD */
+
+  --color-stage: #0f1011;
+  --color-stage-text: #ececec;      /* 16.1:1 */
+  --color-lyric-fill: #ffb84d;
+  --color-lyric-base: #ececec;
+  --stage-backdrop: none;
+
+  --font-body: var(--font-geist-sans);
+  --font-display: var(--font-geist-sans);
+  --font-lyrics: var(--font-geist-sans);
+  --font-lcd: var(--font-geist-mono);
+  --display-weight: 500;
+  --display-tracking: -0.02em;
+
+  --glow-accent: none;
+  --glow-accent-strong: none;
+  --gradient-brand: none;
+  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.04);
+  --shadow-button: inset 0 1px 0 rgb(255 255 255 / 0.5);
+  --page-backdrop: none;
+
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-button: 0.5rem;
+}
+
+/* D2 · light silver body, reflective grey-green LCD, cobalt selection */
+:root[data-design="D2"] {
+  --color-bg: #e6e7ea;
+  --color-surface: #f4f4f6;
+  --color-surface-2: #dadbdf;
+  --color-border: rgb(23 24 26 / 0.12);
+  --color-border-strong: rgb(23 24 26 / 0.22);
+  --color-text: #17181a;            /* 14.4:1 on bg */
+  --color-text-muted: #45474d;      /* secondary: 7.5:1 on bg, 6.7:1 on raised */
+  --color-text-inverse: #ffffff;
+  --color-accent: #2350c2;          /* cobalt, 5.7:1 on bg; white on it 7.0:1 */
+  --color-accent-hover: #1c43a6;
+  --color-accent-2: #5a5c62;        /* muted text role, 5.3:1 on bg */
+  --color-accent-3: #45474d;
+  --color-live: #2350c2;
+  --color-success: #16803f;
+  --color-warning: #8a5a00;
+  --color-danger: #c42b2b;
+
+  --color-lcd: #c3ccb0;
+  --color-lcd-text: #1a2212;        /* 9.8:1 on the LCD */
+
+  --color-stage: #e3e4e7;
+  --color-stage-text: #17181a;      /* 14.0:1 */
+  --color-lyric-fill: #2350c2;      /* 5.5:1 on the stage */
+  --color-lyric-base: #17181a;
+  --stage-backdrop: none;
+
+  --font-body: var(--font-geist-sans);
+  --font-display: var(--font-geist-sans);
+  --font-lyrics: var(--font-geist-sans);
+  --font-lcd: var(--font-geist-mono);
+  --display-weight: 500;
+  --display-tracking: -0.02em;
+
+  --glow-accent: none;
+  --glow-accent-strong: none;
+  --gradient-brand: none;
+  --shadow-card: inset 0 1px 0 #ffffff, 0 1px 2px rgb(0 0 0 / 0.05);
+  --shadow-button: inset 0 1px 0 rgb(255 255 255 / 0.16);
+  --page-backdrop: none;
+
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-button: 0.5rem;
+}
+:root[data-design="D2"] { color-scheme: light; }
+
+/* ─────────────────────────────────────────────────────────────── E · Player hardware (owner refs)
+   A literal but modern media-player body: metal chassis, bevels, titlebars with grip lines, a
+   teal/mint backlit LCD (the one bright colour family), hardware buttons, knobs and VU meters.
+   Interface: Geist. LCD/display only: Handjet (OFL, full Ukrainian Cyrillic). Rules in directions.css. */
+
+/* E1 · gunmetal chassis, mint LCD */
+:root[data-design="E1"] {
+  --color-bg: #0d0e10;              /* the desk behind the windows */
+  --color-surface: #22252a;
+  --color-surface-2: #2c3036;
+  --color-border: rgb(255 255 255 / 0.08);
+  --color-border-strong: rgb(255 255 255 / 0.16);
+  --color-text: #e8eaed;            /* 12.8:1 on chassis */
+  --color-text-muted: #a7acb3;      /* secondary: 6.7:1 on chassis */
+  --color-text-inverse: #04110e;
+  --color-accent: #4ff0c8;          /* mint: 10.7:1 on chassis; dark text on it 13.4:1 */
+  --color-accent-hover: #7af5d7;
+  --color-accent-2: #8b9098;        /* muted role: 4.8:1 on chassis, 6.0:1 on desk */
+  --color-accent-3: #a7acb3;
+  --color-live: #ff7b6b;            /* toned coral, 6.1:1 on chassis */
+  --color-success: #5bd69a;
+  --color-warning: #e9b45a;
+  --color-danger: #f26b5e;
+
+  --chassis-top: #2d3035;
+  --chassis-bottom: #1d1f23;
+  --chassis-edge: #0a0b0d;
+  --chassis-texture: none;
+  --bevel-hi: rgb(255 255 255 / 0.09);
+  --bevel-lo: rgb(0 0 0 / 0.55);
+  --btn-top: #3a3e44;
+  --btn-bottom: #2a2d32;
+  --knob-a: #8d939b;
+  --knob-b: #4b5057;
+  --knob-hi: rgb(255 255 255 / 0.35);
+
+  --color-lcd: #061614;
+  --lcd-top: #08201c;
+  --lcd-bottom: #051210;
+  --color-lcd-text: #56f2cc;        /* 13.2:1 on the LCD */
+  --lcd-dim: #3fb89b;               /* 6.9:1 on the LCD */
+  --lcd-cell: #10302a;
+  --lcd-glow: rgb(86 242 204 / 0.35);
+
+  --pl-bg: #0a1110;
+  --pl-text: #dfe7e5;               /* 15.2:1 */
+  --pl-dim: #8fa39e;                /* 7.2:1 */
+  --pl-sel-bg: #163a33;
+  --pl-sel-text: #e9fffa;           /* 11.9:1 */
+  --pl-current: #56f2cc;            /* 13.6:1 */
+
+  --color-stage: #040b0a;
+  --color-stage-text: #e9f4f1;      /* 17.7:1 */
+  --color-lyric-fill: #56f2cc;      /* 14.2:1 */
+  --color-lyric-base: #e9f4f1;
+  --stage-backdrop: repeating-linear-gradient(0deg, rgb(255 255 255 / 0.018) 0 1px, transparent 1px 3px);
+
+  --font-body: var(--font-geist-sans);
+  --font-display: var(--font-geist-sans);
+  --font-lyrics: var(--font-geist-sans);
+  --font-lcd: "Handjet Variable", var(--font-geist-mono);
+  --display-weight: 500;
+  --display-tracking: -0.015em;
+
+  --glow-accent: none;
+  --glow-accent-strong: none;
+  --gradient-brand: none;
+  --shadow-card: inset 0 1px 0 var(--bevel-hi);
+  --shadow-button: none;
+  --page-backdrop: none;
+
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.625rem;
+  --radius-button: 0.375rem;
+}
+
+/* E2 · brushed-aluminium chassis, same LCD family, deep-teal accent for ink on metal */
+:root[data-design="E2"] {
+  --color-bg: #d3d7db;
+  --color-surface: #eceef0;
+  --color-surface-2: #dfe2e5;
+  --color-border: rgb(0 0 0 / 0.14);
+  --color-border-strong: rgb(0 0 0 / 0.24);
+  --color-text: #1b1e22;            /* 14.4:1 on chassis */
+  --color-text-muted: #474c53;      /* secondary: 7.4:1 */
+  --color-text-inverse: #ffffff;
+  --color-accent: #07655a;          /* deep teal: 6.0:1 on chassis; white on it 7.0:1 */
+  --color-accent-hover: #0a7a6c;
+  --color-accent-2: #5d636a;        /* muted role: 4.8:1 */
+  --color-accent-3: #474c53;
+  --color-live: #b8432f;
+  --color-success: #1d7a4c;
+  --color-warning: #8a5a00;
+  --color-danger: #b8322a;
+
+  --chassis-top: #f5f6f7;
+  --chassis-bottom: #d4d8dc;
+  --chassis-edge: #9da3a9;
+  --chassis-texture: repeating-linear-gradient(180deg, rgb(255 255 255 / 0.28) 0 1px, rgb(0 0 0 / 0.018) 1px 2px, transparent 2px 3px);
+  --bevel-hi: rgb(255 255 255 / 0.95);
+  --bevel-lo: rgb(0 0 0 / 0.22);
+  --btn-top: #fbfbfc;
+  --btn-bottom: #dcdfe3;
+  --knob-a: #f4f5f6;
+  --knob-b: #a9afb6;
+  --knob-hi: rgb(255 255 255 / 0.9);
+
+  --color-lcd: #0a2a27;
+  --lcd-top: #0d3430;
+  --lcd-bottom: #082220;
+  --color-lcd-text: #63f3d2;        /* 11.1:1 */
+  --lcd-dim: #45bfa3;               /* 6.7:1 */
+  --lcd-cell: #124540;
+  --lcd-glow: rgb(99 243 210 / 0.3);
+
+  --pl-bg: #f9fafb;
+  --pl-text: #1b1e22;               /* 16.0:1 */
+  --pl-dim: #5d636a;                /* 5.8:1 */
+  --pl-sel-bg: #cdeee6;
+  --pl-sel-text: #0b3a33;           /* 10.2:1 */
+  --pl-current: #07655a;            /* 6.7:1 */
+
+  --color-stage: #04100e;
+  --color-stage-text: #e9f4f1;
+  --color-lyric-fill: #63f3d2;
+  --color-lyric-base: #e9f4f1;
+  --stage-backdrop: repeating-linear-gradient(0deg, rgb(255 255 255 / 0.018) 0 1px, transparent 1px 3px);
+
+  --font-body: var(--font-geist-sans);
+  --font-display: var(--font-geist-sans);
+  --font-lyrics: var(--font-geist-sans);
+  --font-lcd: "Handjet Variable", var(--font-geist-mono);
+  --display-weight: 500;
+  --display-tracking: -0.015em;
+
+  --glow-accent: none;
+  --glow-accent-strong: none;
+  --gradient-brand: none;
+  --shadow-card: inset 0 1px 0 var(--bevel-hi);
+  --shadow-button: none;
+  --page-backdrop: none;
+
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.625rem;
+  --radius-button: 0.375rem;
+}
+:root[data-design="E2"] { color-scheme: light; }
+
+/* ─────────────────────────────────────────────────────────────── F · Silver player (owner's reference 1)
+   Classic 2000s hardware player, freshened: warm brushed-aluminium chassis with crisp 1–2px bevels,
+   recessed teal/cyan backlit LCDs with ghost segments, warm backlit VU faces, metal knobs.
+   Handjet only on LCDs and window titlebars; Geist everywhere else. Builds on the E structure. */
+:root[data-design="F"] {
+  --color-bg: #cfcbc2;              /* desk */
+  --color-surface: #d8d4cb;
+  --color-surface-2: #cbc7bd;
+  --color-border: rgb(0 0 0 / 0.16);
+  --color-border-strong: rgb(0 0 0 / 0.28);
+  --color-text: #1f1e1b;            /* 11.3:1 desk, 10.8:1 chassis */
+  --color-text-muted: #45443e;      /* secondary: 5.4:1 on the darkest chassis tone */
+  --color-text-inverse: #ffffff;
+  --color-accent: #08544b;          /* teal ink on silver: 5.9:1 chassis; white on it 8.9:1 */
+  --color-accent-hover: #0a6a5e;
+  --color-accent-2: #4f4e47;        /* muted role: 5.5:1 chassis */
+  --color-accent-3: #45443e;
+  --color-live: #962f1b;            /* 5.6:1 chassis */
+  --color-success: #1d6b43;
+  --color-warning: #7d5100;
+  --color-danger: #a12b22;
+
+  --chassis-top: #e2ded5;
+  --chassis-bottom: #c4c0b6;
+  --chassis-edge: #7d796f;
+  --chassis-texture:
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.16) 0 1px, rgb(0 0 0 / 0.035) 1px 2px, transparent 2px 3px),
+    repeating-linear-gradient(90deg, transparent 0 7px, rgb(0 0 0 / 0.025) 7px 8px, transparent 8px 13px, rgb(255 255 255 / 0.12) 13px 14px);
+  --bevel-hi: #fbfaf6;
+  --bevel-lo: rgb(0 0 0 / 0.28);
+  --btn-top: #f6f5f0;
+  --btn-bottom: #d0cec5;
+  --knob-a: #f3f2ed;
+  --knob-b: #8e8c84;
+  --knob-hi: rgb(255 255 255 / 0.95);
+  --engrave: 0 1px 0 rgb(255 255 255 / 0.75);
+
+  --color-lcd: #116a63;
+  --lcd-top: #137068;               /* backlight centre, reference-like saturated teal */
+  --lcd-bottom: #0b524c;            /* vignette edge */
+  --color-lcd-text: #7ffbf6;        /* 4.8:1 on the brightest LCD tone, 7.3:1 at the edges */
+  --lcd-dim: #7ffbf6;               /* status uses full brightness, like the reference */
+  --lcd-ghost: rgb(127 251 246 / 0.10);
+  --lcd-cell: #0e5f58;
+  --lcd-glow: rgb(127 251 246 / 0.55);
+
+  --meter-top: #ffcf7a;             /* glowing centre */
+  --meter-bottom: #d98a2b;
+  --meter-ink: #2a1a0a;             /* 7.9:1 on the face centre */
+  --meter-hot: #d23a1e;
+
+  --pl-bg: #0a4a44;
+  --pl-text: #e8fffd;               /* 9.7:1 */
+  --pl-dim: #a5ebe4;                /* 7.5:1 */
+  --pl-sel-bg: #17796f;
+  --pl-sel-text: #ffffff;           /* 5.3:1 */
+  --pl-current: #7ffbf6;            /* 8.2:1 */
+
+  --color-stage: #021a16;
+  --color-stage-text: #e8fbf8;      /* 16.9:1 */
+  --color-lyric-fill: #43f5e4;      /* 13.3:1 */
+  --color-lyric-base: #e8fbf8;
+  --stage-backdrop:
+    radial-gradient(circle, rgb(67 245 228 / 0.05) 1px, transparent 1.5px) 0 0 / 4px 4px,
+    linear-gradient(180deg, #043027, #021a16 60%);
+
+  --font-body: var(--font-geist-sans);
+  --font-display: var(--font-geist-sans);
+  --font-lyrics: var(--font-geist-sans);
+  --font-lcd: "Handjet Variable", var(--font-geist-mono);
+  --display-weight: 600;
+  --display-tracking: -0.01em;
+
+  --glow-accent: none;
+  --glow-accent-strong: none;
+  --gradient-brand: none;
+  --shadow-card: inset 1px 1px 0 var(--bevel-hi);
+  --shadow-button: none;
+  --page-backdrop: none;
+
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.875rem;
+  --radius-button: 0.25rem;
+  color-scheme: light;
+}
+
+/* ─────────────────────────────────────────────────────────────── admin · plain working UI
+   Staff-only pages (/admin/*, except the live stage). No chassis, bevels, LCD or Handjet: a flat palette, system sans,
+   small radii, high contrast, so tables and numbers are easy to scan.
+   Light and dark themes: every colour is light-dark(light, dark); which one applies follows `color-scheme`, set from
+   <html data-admin-theme="light|dark|auto"> (cookie "admin-theme", see src/lib/admin-theme.ts). "auto" (the default)
+   follows the system preference. The attribute only matters together with data-design="admin".
+   Dark contrast (on surface #171c23 / bg #0f1318): text 14.2 / 15.5, muted 8.0 / 8.7, accent 8.3, success 9.2,
+   warning 9.8, danger 7.8; dark ink on the accent 9.0:1; input / key borders #6b7685 ≥ 3.7:1. */
+:root[data-design="admin"] {
+  --color-bg: light-dark(#f4f5f7, #0f1318);
+  --color-surface: light-dark(#ffffff, #171c23);
+  --color-surface-2: light-dark(#eceef2, #212833);
+  --color-border: light-dark(#d6dae1, #343d4a);
+  --color-border-strong: light-dark(#7f8896, #6b7685);   /* inputs, selects, keys: ≥ 3:1 on every surface in both themes */
+  --color-text: light-dark(#14171c, #e7eaf0);
+  --color-text-muted: light-dark(#4b5563, #a9b2c0);
+  --color-text-inverse: light-dark(#ffffff, #0f1318);
+  --color-accent: light-dark(#0b5cad, #7cb8ff);
+  --color-accent-hover: light-dark(#084a8c, #a3ccff);
+  --color-accent-2: light-dark(#5b21b6, #c4adff);
+  --color-accent-3: light-dark(#5b21b6, #c4adff);
+  --color-live: light-dark(#b42318, #ff8f85);
+  --color-success: light-dark(#17663a, #5ed39a);
+  --color-warning: light-dark(#8a5300, #f2bb55);
+  --color-danger: light-dark(#b42318, #ff8f85);
+
+  /* admin-only roles used by the header keys and the theme switch (directions.css) */
+  --admin-header-bg: light-dark(rgb(255 255 255 / 0.92), rgb(23 28 35 / 0.92));
+  --admin-key-border: light-dark(#7f8896, #6b7685);
+  --admin-key-pressed: light-dark(#e1e4ea, #0b0e12);
+  --admin-tint: light-dark(#e8f1fb, #1a2b40);            /* current key / selected segment: accent on it 5.8 / 6.9:1 */
+  --admin-shadow: light-dark(rgb(16 24 40 / 0.06), rgb(0 0 0 / 0.4));
+  --admin-shadow-press: light-dark(rgb(16 24 40 / 0.14), rgb(0 0 0 / 0.6));
+
+  --font-body: var(--font-geist-sans);
+  --font-display: var(--font-geist-sans);
+  --display-weight: 600;
+  --display-tracking: 0;
+
+  --glow-accent: none;
+  --glow-accent-strong: none;
+  --gradient-brand: none;
+  --shadow-card: 0 1px 2px var(--admin-shadow);
+  --shadow-button: none;
+  --page-backdrop: none;
+
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-button: 0.375rem;
+  color-scheme: light dark;   /* auto: follow the system */
+}
+:root[data-design="admin"][data-admin-theme="light"] { color-scheme: light; }
+:root[data-design="admin"][data-admin-theme="dark"] { color-scheme: dark; }

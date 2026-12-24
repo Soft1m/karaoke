@@ -1,17 +1,30 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { getDictionary } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { getAdminCurrentEvent } from "@/lib/data/admin";
 import { Badge, ButtonLink, Card, PageHeader } from "@/components/ui";
 import { RealtimeRefresh } from "@/components/features/realtime-refresh";
 
-export const metadata: Metadata = { title: "Admin" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getDictionary();
+  return { title: t.admin.title };
+}
 
-function Stat({ label, value, highlight }: { label: string; value: number | string; highlight?: boolean }) {
+function Stat({ label, value, highlight, action }: { label: string; value: number | string; highlight?: boolean; action?: { href: string; label: string } }) {
   return (
-    <Card className={highlight ? "border-warning/50 p-4 sm:p-5" : "p-4 sm:p-5"}>
-      <p className="text-sm text-muted">{label}</p>
-      <p className={highlight ? "mt-1 text-3xl font-bold text-warning" : "mt-1 text-3xl font-bold"}>{value}</p>
+    <Card className={highlight ? "stat is-alert relative border-2 border-warning p-4 sm:p-5" : "stat p-4 sm:p-5"}>
+      <p className={highlight ? "text-sm font-semibold text-warning" : "text-sm text-muted"}>{label}</p>
+      <p className={highlight ? "stat-value mt-1 text-3xl font-bold text-warning" : "stat-value mt-1 text-3xl font-bold"}>{value}</p>
+      {action && (
+        // The whole card is the link target (stretched), so it is easy to hit on a phone.
+        <Link
+          href={action.href}
+          className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-accent after:absolute after:inset-0 after:rounded-lg after:content-[''] hover:underline focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-accent"
+        >
+          {action.label} →
+        </Link>
+      )}
     </Card>
   );
 }
@@ -50,12 +63,17 @@ export default async function AdminDashboardPage() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label={t.admin.statUsers} value={users ?? 0} />
         <Stat label={t.admin.statApplications} value={active.length} />
-        <Stat label={t.applicationStatus.pending} value={pending} highlight={pending > 0} />
+        <Stat
+          label={t.applicationStatus.pending}
+          value={pending}
+          highlight={pending > 0}
+          action={pending > 0 ? { href: "/admin/applications?status=pending", label: t.admin.review } : undefined}
+        />
         <Stat label={t.admin.statApproved} value={approved.length} />
         <Stat label={t.queueStatus.completed} value={approved.filter((r) => r.queue_status === "completed").length} />
         <Stat label={t.queue.waiting} value={waiting} />
         <Stat label={t.admin.statVotes} value={votesRes.count ?? 0} />
-        <Card className="p-4 sm:p-5">
+        <Card className="stat p-4 sm:p-5">
           <p className="text-sm text-muted">{t.adminVoting.title}</p>
           <p className="mt-2">
             <Badge tone={event?.results_finalized_at ? "success" : event?.voting_open ? "accent" : "neutral"}>
@@ -65,7 +83,7 @@ export default async function AdminDashboardPage() {
         </Card>
       </div>
 
-      <Card className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-center">
+      <Card className="now-strip grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-center">
         <div>
           <p className="text-sm text-muted">{t.queue.nowPerforming}</p>
           <p className="font-semibold">{performing ? `${performing.owner_display_name} — ${performing.song_title}` : t.queue.nobodyOnStage}</p>
@@ -75,7 +93,7 @@ export default async function AdminDashboardPage() {
           <p className="font-semibold">{next ? `${next.owner_display_name} — ${next.song_title}` : "—"}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <ButtonLink href="/admin/queue">{t.adminNav.queue} →</ButtonLink>
+          <ButtonLink href="/admin/queue">{t.adminNav.queue}</ButtonLink>
           {pending > 0 && (
             <ButtonLink href="/admin/applications?status=pending" variant="secondary">
               {t.applicationStatus.pending}

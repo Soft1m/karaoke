@@ -19,24 +19,37 @@ export type ApplicationInitial = {
   participants: Participant[];
 };
 
-export function ApplicationForm({
-  eventId,
-  initial,
-  isEdit,
-  t,
-}: {
-  eventId: string;
-  initial: ApplicationInitial;
-  isEdit: boolean;
-  t: Dictionary;
-}) {
+type FormProps = { eventId: string; initial: ApplicationInitial; isEdit: boolean; t: Dictionary };
+
+/**
+ * Cancelling turns an edit form back into a new one in the same place on the page, so React would keep the old
+ * text and the "saved" message. A new key gives an empty form; the first save (new → edit) keeps the form as is.
+ */
+export function ApplicationForm(props: FormProps) {
+  const [wasEdit, setWasEdit] = useState(props.isEdit);
+  const [cancels, setCancels] = useState(0);
+  if (wasEdit !== props.isEdit) {
+    setWasEdit(props.isEdit);
+    if (!props.isEdit) setCancels(cancels + 1);
+  }
+  return <ApplicationFields key={cancels} {...props} cancelled={cancels > 0 && !props.isEdit} />;
+}
+
+function ApplicationFields({ eventId, initial, isEdit, cancelled, t }: FormProps & { cancelled: boolean }) {
   const a = t.application;
   const [state, action, pending] = useActionState<ApplicationFormState, FormData>(saveApplication, { status: "idle" });
   const [selection, setSelection] = useState<SongSelection | null>(null);
+  // "Lyrics are on the video": known only for a track picked or typed now; "" leaves the saved value alone.
+  const [videoHasLyrics, setVideoHasLyrics] = useState<"" | "0" | "1">("");
   const songRef = useRef<HTMLInputElement>(null);
   const artistRef = useRef<HTMLInputElement>(null);
   const urlRef = useRef<HTMLInputElement>(null);
   const errors = state.status === "error" ? state.errors : {};
+  const formRef = useRef<HTMLFormElement>(null);
+  // After a failed submit, move focus to the first invalid field so the error is found (and announced).
+  useEffect(() => {
+    if (state.status === "error") formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [state]);
 
   const msg = (key?: string) => {
     if (!key) return undefined;
@@ -47,11 +60,11 @@ export function ApplicationForm({
   };
 
   return (
-    <form onSubmit={submitWith(action)} className="space-y-6" noValidate>
+    <form ref={formRef} onSubmit={submitWith(action)} className="space-y-6" noValidate>
       <input type="hidden" name="event_id" value={eventId} />
       <input type="hidden" name="performance_type" value="solo" />
       <input type="hidden" name="participants" value="[]" />
-      <input type="hidden" name="video_has_lyrics" value={selection?.minus ? "1" : ""} />
+      <input type="hidden" name="video_has_lyrics" value={videoHasLyrics} />
       <input type="hidden" name="original_url" value={selection?.original?.url ?? ""} />
       <input type="hidden" name="lrclib_id" value={selection?.lrclibId ?? ""} />
 
@@ -74,6 +87,7 @@ export function ApplicationForm({
             required
             placeholder="https://www.youtube.com/watch?v=…"
             defaultValue={initial.track_url}
+            onChange={() => setVideoHasLyrics("0")}
             aria-invalid={!!errors.track_url}
           />
         </Field>
@@ -83,14 +97,23 @@ export function ApplicationForm({
           onSelect={(sel) => {
             setSelection(sel);
             const main = sel.minus ?? sel.original;
-            if (main && urlRef.current) urlRef.current.value = main.url;
+            if (!main) return;
+            setVideoHasLyrics(sel.minus ? "1" : "0");
+            if (urlRef.current) urlRef.current.value = main.url;
           }}
         />
       </Card>
 
       <Card>
         <Field label={a.notes} htmlFor="additional_notes" optionalLabel={t.common.optional} error={msg(errors.additional_notes)}>
-          <Textarea id="additional_notes" name="additional_notes" maxLength={1000} rows={3} defaultValue={initial.additional_notes} />
+          <Textarea
+            id="additional_notes"
+            name="additional_notes"
+            maxLength={1000}
+            rows={3}
+            defaultValue={initial.additional_notes}
+            aria-invalid={!!errors.additional_notes}
+          />
         </Field>
       </Card>
 
@@ -98,8 +121,9 @@ export function ApplicationForm({
         <Button type="submit" size="lg" disabled={pending}>
           {pending ? a.submitting : isEdit ? a.update : a.submit}
         </Button>
-        <p aria-live="polite" className="text-sm">
+        <p aria-live="polite" role="status" className="text-sm">
           {state.status === "saved" && <span className="text-success">{a.saved}</span>}
+          {cancelled && state.status === "idle" && <span className="text-muted">{a.cancelled}</span>}
           {errors.form && <span className="text-danger">{msg(errors.form)}</span>}
         </p>
       </div>

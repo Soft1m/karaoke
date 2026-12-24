@@ -3,6 +3,15 @@ import { z } from "zod";
 export const EVENT_STATUSES = ["draft", "registration_open", "registration_closed", "live", "completed"] as const;
 export type EventStatus = (typeof EVENT_STATUSES)[number];
 
+/** Same rule as private.is_registration_open in the database: the status plus the optional time window. */
+export function isRegistrationOpen(e: { status: string; registration_start: string | null; registration_end: string | null }, now = Date.now()) {
+  return (
+    e.status === "registration_open" &&
+    (!e.registration_start || now >= new Date(e.registration_start).getTime()) &&
+    (!e.registration_end || now < new Date(e.registration_end).getTime())
+  );
+}
+
 const optionalIsoDate = z
   .string()
   .trim()

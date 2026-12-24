@@ -43,14 +43,28 @@ export function finalizeTimings(lines: LyricLine[]): LyricLine[] {
     const next = lines.slice(i + 1).find((l) => l.startMs !== null);
     const lastWord = line.words.at(-1)?.startMs;
     const cap = line.startMs === null ? 0 : Math.max(line.startMs + MAX_LINE_MS, (lastWord ?? 0) + 1500);
-    const endMs =
+    let endMs =
       line.startMs === null ? null : Math.min(next?.startMs ?? line.startMs + DEFAULT_LAST_LINE_MS, cap);
-    const words = line.words.map((w, j) => ({
-      ...w,
-      endMs: line.words[j + 1]?.startMs ?? endMs,
-    }));
+    // Word-level data knows when the singing stops, which can be well before the next line.
+    const sungEnd = line.words.at(-1)?.endMs;
+    if (endMs !== null && line.startMs !== null && sungEnd != null) endMs = Math.min(endMs, Math.max(sungEnd, line.startMs));
+    const words = line.words.map((w, j) => {
+      const until = line.words[j + 1]?.startMs ?? endMs;
+      return { ...w, endMs: w.endMs === null || until === null ? until : Math.min(w.endMs, until) };
+    });
     return { ...line, endMs, words };
   });
+}
+
+/** Moves a line in time (offset/tempo, a manual correction) and takes its word timings along. */
+export function retimeLine(line: LyricLine, to: (ms: number) => number): LyricLine {
+  const at = (ms: number) => Math.max(0, Math.round(to(ms)));
+  return {
+    ...line,
+    startMs: line.startMs === null ? null : at(line.startMs),
+    endMs: line.endMs === null ? null : at(line.endMs),
+    words: line.words.map((w) => ({ ...w, startMs: at(w.startMs), endMs: w.endMs === null ? null : at(w.endMs) })),
+  };
 }
 
 export function parsePlainText(input: string): LyricLine[] {
@@ -231,6 +245,16 @@ export function syncTargetLine(lines: LyricLine[], displayMs: number): number {
 /** Lyrics time for a track position: lyrics = rate × track + offset. */
 export function lyricsTime(trackMs: number, offsetMs: number, rate = 1): number {
   return rate * trackMs + offsetMs;
+}
+
+/**
+ * Lines with their times moved from lyric time to track time: the saved offset and tempo are baked in. The editors
+ * work in track time, and saving from them resets offset/tempo to 0/1. Word timings move along with their lines.
+ */
+export function toTrackTime(lines: LyricLine[], offsetMs: number, rate = 1): LyricLine[] {
+  return finalizeTimings(
+    lines.map((l) => retimeLine(l, (ms) => (ms - offsetMs) / (rate || 1))),
+  );
 }
 
 export type SyncAnchor = { trackMs: number; lyricMs: number };

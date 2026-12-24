@@ -60,7 +60,14 @@ export async function saveManualLyrics(performanceId: string, lines: LyricLine[]
         text: l.text.trim().slice(0, 300),
         startMs: l.startMs === null ? null : Math.max(0, Math.round(l.startMs)),
         endMs: null,
-        words: [],
+        words: (Array.isArray(l.words) ? l.words : [])
+          .filter((w) => w.text.trim() && Number.isFinite(w.startMs))
+          .slice(0, 60)
+          .map((w) => ({
+            text: w.text.slice(0, 100),
+            startMs: Math.max(0, Math.round(w.startMs)),
+            endMs: w.endMs === null || !Number.isFinite(w.endMs) ? null : Math.max(0, Math.round(w.endMs)),
+          })),
       })),
   );
   if (!clean.length) return { ok: false };

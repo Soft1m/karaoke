@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { Badge, Button, Input, cn } from "@/components/ui";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Badge, Button, ButtonLink, Icon, Input, cn } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { format } from "@/lib/i18n/config";
 import {
@@ -11,9 +11,11 @@ import {
   solveTiming,
   syncLevel,
   syncTargetLine,
+  toTrackTime,
   type LyricLine,
   type SyncAnchor,
 } from "@/lib/domain/lyrics";
+import type { LiveStatus } from "@/lib/domain/live";
 import { getYouTubeVideoId } from "@/lib/domain/media";
 import type { LrclibCandidate } from "@/lib/lyrics/match";
 import {
@@ -28,7 +30,11 @@ import { useManualClock, useYouTubePlayer } from "./youtube";
 import { LyricsView } from "./lyrics-view";
 import { LinesEditor } from "./lines-editor";
 import { SongPicker } from "./song-picker";
+import { AutoSync } from "./auto-sync";
 import { GoLive } from "@/components/live/go-live";
+
+/** Keys in the settings tiles: full tile width; a long label wraps instead of overflowing the key. */
+const tileKey = "h-auto min-h-11 w-full whitespace-normal py-2 text-center leading-tight";
 
 const OFFSET_LIMIT = 300_000;
 const mmss = (ms: number) => formatTime(ms).slice(0, 5);
@@ -41,6 +47,7 @@ type Props = {
   originalUrl: string | null;
   trackUrl: string;
   videoHasLyrics: boolean;
+  liveStatus: LiveStatus;
   initialLines: LyricLine[] | null;
   initialOffsetMs: number;
   initialRate: number;
@@ -85,8 +92,33 @@ export function KaraokeStage(props: Props) {
     setOffsetMs(next);
     setRate(r);
     if (saveTimer.current) clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => setTimingAction(performanceId, next, r), 700);
+    saveTimer.current = setTimeout(async () => {
+      const saved = await setTimingAction(performanceId, next, r).catch(() => ({ ok: false }));
+      setActionError(saved.ok ? null : s.saveFailed);
+    }, 700);
   };
+  /** New lines come with their own timing: drop the old offset, sync points and any save still waiting. */
+  const resetTiming = (o = 0, r = 1) => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    offsetRef.current = o;
+    rateRef.current = r;
+    setOffsetMs(o);
+    setRate(r);
+    setAnchors([]);
+  };
+  // "Change song / versions" replaces the lyrics on the server; the refreshed props must reach the open screen.
+  const lyricsKey = useMemo(() => JSON.stringify([props.initialLines, props.initialSourceTitle]), [props.initialLines, props.initialSourceTitle]);
+  const seenLyrics = useRef(lyricsKey);
+  useEffect(() => {
+    if (seenLyrics.current === lyricsKey) return;
+    seenLyrics.current = lyricsKey;
+    setLines(props.initialLines?.length ? props.initialLines : null);
+    setSourceTitle(props.initialSourceTitle);
+    resetTiming(props.initialOffsetMs, props.initialRate || 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the saved lyrics themselves change
+  }, [lyricsKey]);
+  // A sync point belongs to one recording: mixing two would give a wrong tempo.
+  useEffect(() => setAnchors([]), [videoId]);
   const getMs = useCallback(() => rateRef.current * clock.getMs() + offsetRef.current, [clock]);
 
   // The original recording IS the timing reference: never apply offsets there by accident
@@ -98,6 +130,7 @@ export function KaraokeStage(props: Props) {
   const [editing, setEditing] = useState<LyricLine[] | null>(null);
   const [savingEdit, startSave] = useTransition();
   const [applying, startApply] = useTransition();
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // "Sync now" target
   const [syncIdx, setSyncIdx] = useState(0);
@@ -124,14 +157,28 @@ export function KaraokeStage(props: Props) {
   // Progress bar (direct DOM writes)
   const barRef = useRef<HTMLDivElement>(null);
   const timeRef = useRef<HTMLSpanElement>(null);
+  const seekRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let raf = 0;
+    let lastSec = -1;
     const tick = () => {
       try {
         const ms = clock.getMs();
         const dur = clock.durationMs();
         if (barRef.current) barRef.current.style.width = dur ? `${Math.min(100, (ms / dur) * 100)}%` : "0%";
-        if (timeRef.current) timeRef.current.textContent = `${mmss(ms)}${dur ? ` / ${mmss(dur)}` : ""}`;
+        const sec = Math.floor(ms / 1000);
+        if (sec !== lastSec) {
+          lastSec = sec;
+          const text = `${mmss(ms)}${dur ? ` / ${mmss(dur)}` : ""}`;
+          if (timeRef.current) timeRef.current.textContent = text;
+          // Keep the seek slider's accessible value in step without re-rendering React every frame.
+          const seek = seekRef.current;
+          if (seek) {
+            seek.setAttribute("aria-valuemax", String(Math.round(dur / 1000)));
+            seek.setAttribute("aria-valuenow", String(Math.min(sec, Math.round(dur / 1000) || sec)));
+            seek.setAttribute("aria-valuetext", text);
+          }
+        }
       } catch {
         /* not ready */
       }
@@ -148,7 +195,7 @@ export function KaraokeStage(props: Props) {
   modeRef.current = mode;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code !== "Space" || (e.target as HTMLElement)?.closest("input, textarea, button, [role=radio]")) return;
+      if (e.code !== "Space" || (e.target as HTMLElement)?.closest("input, textarea, select, button, a, [role=radio], [role=slider], [contenteditable]")) return;
       e.preventDefault();
       if (playing) clock.pause();
       else clock.play();
@@ -160,22 +207,18 @@ export function KaraokeStage(props: Props) {
   // Inline timing editor works in TRACK time: bake offset/tempo into the lines first.
   const startEditing = () => {
     if (!lines) return;
-    const o = offsetRef.current;
-    const r = rateRef.current || 1;
-    setEditing(lines.map((l) => ({ ...l, startMs: l.startMs === null ? null : Math.max(0, Math.round((l.startMs - o) / r)), words: [] })));
+    setEditing(toTrackTime(lines, offsetRef.current, rateRef.current));
     setPanel("none");
   };
   const saveEditing = () => {
     if (!editing) return;
+    setActionError(null);
     startSave(async () => {
-      const r = await saveManualLyrics(performanceId, editing);
+      const r = await saveManualLyrics(performanceId, editing).catch(() => ({ ok: false as const }));
+      if (!r.ok) setActionError(s.saveFailed);
       if (r.ok) {
         setLines(finalizeTimings(editing));
-        offsetRef.current = 0;
-        rateRef.current = 1;
-        setOffsetMs(0);
-        setRate(1);
-        setAnchors([]);
+        resetTiming();
         setEditing(null);
       }
     });
@@ -201,13 +244,20 @@ export function KaraokeStage(props: Props) {
   const showOurLyrics = !minusVideoShowsLyrics;
   const embedBlocked = yt.status === "error" && [100, 101, 150].includes(yt.errorCode ?? 0);
   const noVersions = !singerId && !getYouTubeVideoId(props.trackUrl);
+  const currentUrl = mode === "singer" && props.originalUrl ? props.originalUrl : props.trackUrl;
+  const openTrackLink = currentUrl && (
+    <a href={currentUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 font-semibold text-accent underline underline-offset-2">
+      {k.openTrack}
+      <Icon name="external" size={14} />
+    </a>
+  );
 
   return (
-    <div ref={stageRef} className="flex flex-col gap-3 bg-bg">
+    <div ref={stageRef} className="flex flex-col gap-3 [&:fullscreen]:overflow-y-auto [&:fullscreen]:bg-bg [&:fullscreen]:p-3 [&:fullscreen_.transport]:top-0">
       {/* ── Control bar ──────────────────────────────────────────────── */}
-      <div className="sticky top-16 z-30 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface/95 p-2 backdrop-blur">
+      <div className="transport sticky top-16 z-30 flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface/95 p-2 backdrop-blur">
         {(singerId || minusId) && (
-          <div role="radiogroup" className="flex rounded-md border border-border p-0.5">
+          <div role="radiogroup" aria-label={s.version} className="hw-segment mode-switch flex rounded-md border border-border p-0.5">
             {(
               [
                 ["singer", s.modeSinger, !!singerId],
@@ -219,7 +269,14 @@ export function KaraokeStage(props: Props) {
                 type="button"
                 role="radio"
                 aria-checked={mode === m}
+                tabIndex={mode === m ? 0 : -1}
                 disabled={!available}
+                onKeyDown={(e) => {
+                  if (!e.key.startsWith("Arrow") || !singerId || !minusId) return;
+                  e.preventDefault();
+                  setMode(m === "singer" ? "minus" : "singer");
+                  ((e.currentTarget.nextElementSibling ?? e.currentTarget.previousElementSibling) as HTMLElement | null)?.focus();
+                }}
                 title={m === "singer" ? s.modeSingerHint : s.modeMinusHint}
                 onClick={() => setMode(m)}
                 className={cn(
@@ -232,36 +289,69 @@ export function KaraokeStage(props: Props) {
             ))}
           </div>
         )}
-        <Button size="sm" onClick={() => (playing ? clock.pause() : clock.play())} disabled={!!videoId && yt.status === "loading"}>
-          {playing ? "⏸" : "▶"}
+        <Button
+          size="sm"
+          className="transport-key"
+          aria-label={playing ? k.pause : k.play}
+          onClick={() => (playing ? clock.pause() : clock.play())}
+          disabled={!!videoId && yt.status === "loading"}
+        >
+          <Icon name={playing ? "pause" : "play"} />
         </Button>
-        <Button size="sm" variant="secondary" onClick={() => clock.seekMs(0)} aria-label={k.restart}>
-          ⏮
+        <Button size="sm" variant="secondary" className="transport-key" onClick={() => clock.seekMs(0)} aria-label={k.restart}>
+          <Icon name="prev" />
         </Button>
+        {/* Tall hit area (44px on phones) around the thin track; keyboard: ←/→ 5 s, Home/End. */}
         <div
-          className="h-2 min-w-24 flex-1 cursor-pointer overflow-hidden rounded-full bg-border"
+          ref={seekRef}
+          role="slider"
+          tabIndex={0}
+          aria-label={s.seek}
+          aria-valuemin={0}
+          aria-valuemax={0}
+          aria-valuenow={0}
+          className="flex h-9 min-w-24 flex-1 cursor-pointer items-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent max-sm:h-11"
           onClick={(e) => {
             const dur = clock.durationMs();
             if (!dur) return;
             const r = e.currentTarget.getBoundingClientRect();
-            clock.seekMs(((e.clientX - r.left) / r.width) * dur);
+            clock.seekMs(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * dur);
+          }}
+          onKeyDown={(e) => {
+            const dur = clock.durationMs();
+            const now = clock.getMs();
+            const to =
+              e.key === "ArrowRight" || e.key === "ArrowUp"
+                ? now + 5000
+                : e.key === "ArrowLeft" || e.key === "ArrowDown"
+                  ? now - 5000
+                  : e.key === "Home"
+                    ? 0
+                    : e.key === "End" && dur
+                      ? dur - 1000
+                      : null;
+            if (to === null) return;
+            e.preventDefault();
+            clock.seekMs(Math.max(0, dur ? Math.min(dur, to) : to));
           }}
         >
-          <div ref={barRef} className="h-full bg-[image:var(--gradient-brand)]" style={{ width: "0%" }} />
+          <div className="seek h-2 w-full overflow-hidden rounded-full bg-border">
+            <div ref={barRef} className="seek-fill h-full bg-[image:var(--gradient-brand)]" style={{ width: "0%" }} />
+          </div>
         </div>
-        <span ref={timeRef} className="font-mono text-xs text-muted">
+        <span ref={timeRef} className="time-readout font-mono text-xs text-muted">
           00:00
         </span>
         {videoId && (
           <div className="flex items-center gap-1">
             <button
               type="button"
-              aria-label={s.volume}
-              title={s.volume}
+              aria-label={volume > 0 ? s.mute : s.unmute}
+              title={volume > 0 ? s.mute : s.unmute}
               onClick={() => changeVolume(volume > 0 ? 0 : lastVolume.current || 100)}
-              className="h-9 w-9 rounded-md text-base hover:bg-surface-2"
+              className="transport-key inline-flex h-9 w-9 items-center justify-center rounded-md text-base hover:bg-surface-2"
             >
-              {volume === 0 ? "🔇" : volume < 50 ? "🔉" : "🔊"}
+              <Icon name={volume === 0 ? "mute" : volume < 50 ? "volumeLow" : "volume"} />
             </button>
             <input
               type="range"
@@ -271,30 +361,41 @@ export function KaraokeStage(props: Props) {
               value={volume}
               aria-label={s.volume}
               onChange={(e) => changeVolume(Number(e.target.value))}
-              className="w-20 accent-[var(--color-accent)] sm:w-28"
+              className="volume-slider w-20 accent-[var(--color-accent)] sm:w-28"
             />
           </div>
         )}
         {videoId && showOurLyrics && (
-          <Button size="sm" variant="ghost" aria-label={s.bigVideo} title={s.bigVideo} onClick={() => setBigVideo((b) => !b)}>
-            {bigVideo ? "⤡" : "⤢"}
+          <Button size="sm" variant="ghost" aria-label={s.bigVideo} title={s.bigVideo} aria-pressed={bigVideo} onClick={() => setBigVideo((b) => !b)}>
+            <Icon name={bigVideo ? "shrink" : "expand"} />
           </Button>
         )}
         <Button
           size="sm"
           variant="ghost"
           aria-label={k.fullscreen}
-          onClick={() => (document.fullscreenElement ? document.exitFullscreen() : stageRef.current?.requestFullscreen())}
+          onClick={() => {
+            // iOS Safari has no element fullscreen; never let the promise reject unhandled.
+            const req = document.fullscreenElement ? document.exitFullscreen?.() : stageRef.current?.requestFullscreen?.();
+            req?.catch(() => {});
+          }}
         >
-          ⛶
+          <Icon name="fullscreen" />
         </Button>
-        <Button size="sm" variant={panel === "settings" ? "primary" : "secondary"} onClick={() => setPanel(panel === "settings" ? "none" : "settings")}>
-          ⚙ {s.settings}
+        <Button
+          size="sm"
+          variant={panel === "settings" ? "primary" : "secondary"}
+          aria-expanded={panel === "settings"}
+          onClick={() => setPanel(panel === "settings" ? "none" : "settings")}
+        >
+          <Icon name="settings" />
+          {s.settings}
         </Button>
       </div>
 
       <GoLive
         performanceId={performanceId}
+        initialStatus={props.liveStatus}
         getState={() => ({
           lyricMs: getMs(),
           playing: playingRef.current,
@@ -307,70 +408,132 @@ export function KaraokeStage(props: Props) {
         t={t.live}
       />
 
-      {/* ── Settings drawer ──────────────────────────────────────────── */}
+      {/* ── Settings drawer ──────────────────────────────────────────────
+          Timing on the left (when there are timed lyrics), the song/lyrics/track actions as a responsive
+          grid of tiles on the right: each action keeps its explanation right under it. */}
       {panel === "settings" && (
-        <div className="grid gap-3 rounded-lg border border-accent/40 bg-surface p-3 text-sm md:grid-cols-2">
+        <div
+          className={cn(
+            "drawer grid gap-5 rounded-lg border border-accent/40 bg-surface p-4 text-sm sm:p-5",
+            lines && timed && showOurLyrics && "lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start",
+          )}
+        >
+          {lines && showOurLyrics && (
+            <section className="drawer-section lg:col-span-full" aria-labelledby="drawer-autosync">
+              <AutoSync
+                performanceId={performanceId}
+                lines={toTrackTime(lines, offsetMs, rate)}
+                videoDurationMs={yt.duration}
+                t={t.autoSync}
+                onApplied={(next) => {
+                  if (saveTimer.current) clearTimeout(saveTimer.current);
+                  setLines(next);
+                  offsetRef.current = 0;
+                  rateRef.current = 1;
+                  setOffsetMs(0);
+                  setRate(1);
+                  setAnchors([]);
+                }}
+              />
+            </section>
+          )}
           {lines && timed && showOurLyrics && (
-            <section className="space-y-2">
-              <h3 className="font-semibold">{s.timing}</h3>
-              <Button size="sm" className="h-auto w-full whitespace-normal py-2 text-left" onClick={syncNow}>
-                🎯 {k.syncNow}: «{lines[syncIdx]?.text ?? ""}»
+            <section className="drawer-section max-w-xl space-y-3 lg:max-w-none" aria-labelledby="drawer-timing">
+              <h2 id="drawer-timing" className="drawer-title">
+                {s.timing}
+              </h2>
+              <Button size="sm" className="h-auto min-h-11 w-full justify-start whitespace-normal py-2 text-left" onClick={syncNow}>
+                <Icon name="target" />
+                {k.syncNow}: «{lines[syncIdx]?.text ?? ""}»
               </Button>
-              <p className="text-xs text-muted">{k.syncHint}</p>
+              <p className="drawer-hint">{k.syncHint}</p>
               <div className="flex items-center justify-between gap-1">
                 {[-1000, -250].map((d) => (
                   <Button key={d} size="sm" variant="secondary" onClick={() => applyTiming(offsetRef.current + d)}>
-                    {d === -1000 ? "−1 s" : "−¼"}
+                    {d === -1000 ? `−1 ${s.seconds}` : "−¼"}
+                    <span className="sr-only"> {k.later}</span>
                   </Button>
                 ))}
-                <span className="min-w-16 text-center font-mono">
+                <span className="offset-readout min-w-16 justify-center text-center font-mono">
                   {offsetMs > 0 ? "+" : ""}
-                  {(offsetMs / 1000).toFixed(2)} s
+                  {(offsetMs / 1000).toFixed(2)} {s.seconds}
                 </span>
                 {[250, 1000].map((d) => (
                   <Button key={d} size="sm" variant="secondary" onClick={() => applyTiming(offsetRef.current + d)}>
-                    {d === 1000 ? "+1 s" : "+¼"}
+                    {d === 1000 ? `+1 ${s.seconds}` : "+¼"}
+                    <span className="sr-only"> {k.earlier}</span>
                   </Button>
                 ))}
               </div>
-              <div className="flex items-center justify-between text-xs">
+              <p className="drawer-hint">{k.offsetHint}</p>
+              {actionError && (
+                <p role="alert" className="text-sm text-danger">
+                  {actionError}
+                </p>
+              )}
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                 <span>
                   {k.tempo}: <span className="font-mono">{(rate * 100).toFixed(1)}%</span>
                 </span>
                 {(rate !== 1 || offsetMs !== 0) && (
-                  <button
-                    type="button"
-                    className="text-muted hover:text-text"
+                  <Button
+                    size="sm"
+                    variant="ghost"
                     onClick={() => {
                       setAnchors([]);
                       applyTiming(0, 1);
                     }}
                   >
                     {k.tempoReset}
-                  </button>
+                  </Button>
                 )}
               </div>
               <Button size="sm" variant="secondary" className="w-full" onClick={startEditing}>
+                <Icon name="edit" />
                 {s.editTimings}
               </Button>
             </section>
           )}
-          <section className="space-y-2">
-            <Button size="sm" variant="secondary" className="w-full" onClick={() => setPanel("song")}>
-              🔍 {s.changeSong}
-            </Button>
-            {lines && (
-              <Button size="sm" variant="ghost" className="w-full" onClick={() => setPanel("lyrics")}>
-                {k.wrongLyrics}
-              </Button>
-            )}
-            <Link href={`/karaoke/${performanceId}/lyrics`} className="block text-center text-xs text-muted hover:text-text">
-              {s.pasteOwn}
-            </Link>
-            {sourceTitle && <p className="text-center text-xs text-muted">{format(k.lyricsFound, { title: sourceTitle })}</p>}
-            <TrackLinkForm performanceId={performanceId} current={props.trackUrl} t={t} onDone={() => router.refresh()} />
-            <p className="text-xs text-muted">{k.discordTip}</p>
+          <section className="drawer-section space-y-3" aria-labelledby="drawer-song">
+            <h2 id="drawer-song" className="drawer-title">
+              {s.songTools}
+            </h2>
+            <div className="drawer-tiles grid gap-3">
+              <div className="drawer-tile">
+                <Button variant="secondary" className={tileKey} onClick={() => setPanel("song")}>
+                  <Icon name="search" />
+                  {s.changeSong}
+                </Button>
+                <p className="drawer-hint">{s.changeSongHint}</p>
+              </div>
+              <div className="drawer-tile">
+                {lines ? (
+                  <Button variant="secondary" className={tileKey} onClick={() => setPanel("lyrics")}>
+                    <Icon name="note" />
+                    {k.wrongLyrics}
+                  </Button>
+                ) : (
+                  <ButtonLink href={`/karaoke/${performanceId}/lyrics`} variant="secondary" className={tileKey}>
+                    <Icon name="edit" />
+                    {s.pasteOwn}
+                  </ButtonLink>
+                )}
+                <p className="drawer-hint">
+                  {lines ? (sourceTitle ? format(k.lyricsFound, { title: sourceTitle }) : s.lyricsHint) : k.lyricsNotFound}
+                </p>
+                {lines && (
+                  <Link href={`/karaoke/${performanceId}/lyrics`} className="drawer-link">
+                    {s.pasteOwn}
+                  </Link>
+                )}
+              </div>
+              <TrackLinkForm performanceId={performanceId} current={props.trackUrl} currentHasLyrics={props.videoHasLyrics} t={t} onDone={() => router.refresh()} />
+            </div>
           </section>
+          <p className="drawer-tip lg:col-span-full">
+            <Icon name="headphones" size={18} />
+            <span>{k.discordTip}</span>
+          </p>
         </div>
       )}
 
@@ -383,21 +546,27 @@ export function KaraokeStage(props: Props) {
             getQuery={() => ({ artist: props.artist, title: props.songTitle })}
             applyLabel={t.songPicker.apply}
             busy={applying}
-            onSelect={(sel) =>
+            onSelect={(sel) => {
+              setActionError(null);
               startApply(async () => {
                 const r = await applySongVersionAction(performanceId, {
                   originalUrl: sel.original?.url ?? undefined,
                   lrclibId: sel.lrclibId,
                   minusUrl: sel.minus?.url ?? null,
                   minusHasLyrics: !!sel.minus,
-                });
+                }).catch(() => ({ ok: false as const }));
                 if (r.ok) {
                   setPanel("none");
                   router.refresh();
-                }
-              })
-            }
+                } else setActionError(s.saveFailed);
+              });
+            }}
           />
+          {actionError && (
+            <p role="alert" className="text-sm text-danger">
+              {actionError}
+            </p>
+          )}
         </div>
       )}
 
@@ -407,33 +576,42 @@ export function KaraokeStage(props: Props) {
           defaultQuery={`${props.artist} ${props.songTitle}`}
           videoDurationMs={yt.duration}
           t={k}
+          labels={{ searchFailed: t.songPicker.failed, saveFailed: s.saveFailed }}
           onPicked={(newLines, title) => {
             setLines(newLines);
             setSourceTitle(title);
-            offsetRef.current = 0;
-            rateRef.current = 1;
-            setOffsetMs(0);
-            setRate(1);
+            resetTiming();
             setPanel("none");
           }}
         />
       )}
 
       {/* ── Stage ────────────────────────────────────────────────────── */}
-      <div ref={showRef} className={cn("grid gap-3", showOurLyrics && (bigVideo ? "lg:grid-cols-[1fr_1fr]" : "lg:grid-cols-[1fr_26rem]"))}>
+      <div ref={showRef} className={cn("grid gap-3", showOurLyrics && (bigVideo ? "lg:grid-cols-[1fr_1fr]" : "lg:grid-cols-[minmax(0,1fr)_20rem]"))}>
         {showOurLyrics && (
-          <div className="order-2 min-h-[60vh] rounded-lg border border-accent/30 bg-[radial-gradient(ellipse_at_center,rgb(109_108_247/0.12),transparent_70%)] lg:order-1 lg:min-h-[72vh]">
+          <div
+            className={cn(
+              "order-2 overflow-hidden rounded-lg border border-accent/30 lg:order-1",
+              (lines || editing) && "min-h-[60vh] lg:min-h-[72vh]",
+              !editing && lines && timed ? "stage-surface bg-stage bg-[image:var(--stage-backdrop)] text-stage-text" : "bg-surface/60",
+            )}
+          >
             {editing ? (
               <div className="flex h-[60vh] flex-col gap-2 p-3 lg:h-[72vh]">
-                <p className="text-xs text-muted">{s.editing}</p>
+                <p className="text-sm text-muted">{s.editing}</p>
                 <LinesEditor lines={editing} onChange={setEditing} getNow={() => clock.getMs()} t={t.lyricsEditor} className="flex-1" />
-                <div className="flex gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button onClick={saveEditing} disabled={savingEdit}>
                     {s.save}
                   </Button>
                   <Button variant="ghost" onClick={() => setEditing(null)}>
                     {s.cancel}
                   </Button>
+                  {actionError && (
+                    <p role="alert" className="text-sm text-danger">
+                      {actionError}
+                    </p>
+                  )}
                 </div>
               </div>
             ) : lines && timed ? (
@@ -448,7 +626,20 @@ export function KaraokeStage(props: Props) {
                 ))}
               </div>
             ) : (
-              <div className="flex h-[60vh] items-center justify-center p-6 text-center text-muted lg:h-[72vh]">{k.lyricsNotFound}</div>
+              // No lyrics: a compact empty state with the two ways forward, not a tall empty screen.
+              <div className="lyrics-empty flex h-full min-h-56 flex-col items-center justify-center gap-4 p-6 text-center">
+                <p className="text-base text-muted">{k.lyricsNotFound}</p>
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Button variant="secondary" onClick={() => setPanel("lyrics")}>
+                    <Icon name="search" />
+                    {k.chooseLyrics}
+                  </Button>
+                  <ButtonLink href={`/karaoke/${performanceId}/lyrics`} variant="secondary">
+                    <Icon name="edit" />
+                    {s.pasteOwn}
+                  </ButtonLink>
+                </div>
+              </div>
             )}
           </div>
         )}
@@ -457,39 +648,52 @@ export function KaraokeStage(props: Props) {
           {videoId ? (
             <div className="relative aspect-video overflow-hidden rounded-lg border border-border bg-black">
               <div ref={mountRef} className="absolute inset-0 [&>iframe]:h-full [&>iframe]:w-full" />
-              {yt.status === "loading" && <p className="absolute inset-0 flex items-center justify-center text-sm text-muted">{k.loadingPlayer}</p>}
+              {yt.status === "loading" && <p className="absolute inset-0 flex items-center justify-center text-sm text-white/80">{k.loadingPlayer}</p>}
             </div>
           ) : (
-            !noVersions && <p className="rounded-lg border border-border p-3 text-sm text-muted">{s.noTrack}</p>
+            <div className="space-y-2 rounded-lg border border-border p-3 text-sm text-muted">
+              <p>{noVersions ? k.noYoutube : s.noTrack}</p>
+              {openTrackLink}
+            </div>
           )}
-          {embedBlocked && <p className="rounded-lg border border-warning/50 bg-warning/5 p-3 text-sm">{k.embedBlocked}</p>}
+          {videoId && yt.status === "error" && (
+            <div role="status" className="space-y-2 rounded-lg border border-warning/50 bg-warning/5 p-3 text-sm">
+              <p>{embedBlocked ? k.embedBlocked : k.playerFailed}</p>
+              {openTrackLink}
+            </div>
+          )}
           {mode === "singer" && <Badge tone="success">{s.modeSingerHint}</Badge>}
-          {mode === "minus" && showOurLyrics && lines && timed && <p className="text-xs text-warning">{s.minusDrift}</p>}
+          {mode === "minus" && showOurLyrics && lines && timed && <p className="text-sm text-warning">{s.minusDrift}</p>}
         </div>
       </div>
     </div>
   );
 }
 
-function TrackLinkForm({ performanceId, current, t, onDone }: { performanceId: string; current: string; t: Dictionary; onDone: () => void }) {
+function TrackLinkForm({ performanceId, current, currentHasLyrics, t, onDone }: { performanceId: string; current: string; currentHasLyrics: boolean; t: Dictionary; onDone: () => void }) {
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState(current);
-  const [hasLyrics, setHasLyrics] = useState(false);
+  const [hasLyrics, setHasLyrics] = useState(currentHasLyrics);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   if (!open)
     return (
-      <button type="button" className="block w-full text-center text-xs text-muted hover:text-text" onClick={() => setOpen(true)}>
-        {t.karaoke.changeTrack}
-      </button>
+      <div className="drawer-tile">
+        <Button variant="secondary" className={tileKey} aria-expanded={false} onClick={() => setOpen(true)}>
+          <Icon name="playSolid" />
+          {t.karaoke.changeTrack}
+        </Button>
+        <p className="drawer-hint">{t.karaoke.changeTrackHint}</p>
+      </div>
     );
   return (
     <form
-      className="space-y-2"
+      className="drawer-tile col-span-full space-y-3"
       onSubmit={(e) => {
         e.preventDefault();
+        setError(null);
         start(async () => {
-          const r = await changeTrackAction(performanceId, url, hasLyrics);
+          const r = await changeTrackAction(performanceId, url, hasLyrics).catch(() => ({ ok: false as const, error: "generic" as const }));
           if (r.ok) {
             setOpen(false);
             onDone();
@@ -497,16 +701,38 @@ function TrackLinkForm({ performanceId, current, t, onDone }: { performanceId: s
         });
       }}
     >
-      <p className="text-xs text-muted">{t.karaoke.changeTrackHint}</p>
-      <Input type="url" value={url} onChange={(e) => setUrl(e.target.value)} className="h-9 text-sm" />
-      <label className="flex items-center gap-2 text-xs">
+      <label htmlFor={`track-url-${performanceId}`} className="block font-semibold">
+        {t.karaoke.changeTrack}
+      </label>
+      <p id={`track-url-hint-${performanceId}`} className="drawer-hint">
+        {t.karaoke.changeTrackHint}
+      </p>
+      <Input
+        id={`track-url-${performanceId}`}
+        type="url"
+        value={url}
+        onChange={(e) => setUrl(e.target.value)}
+        aria-describedby={`track-url-hint-${performanceId}`}
+        aria-invalid={error ? true : undefined}
+        className="text-base"
+      />
+      <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={hasLyrics} onChange={(e) => setHasLyrics(e.target.checked)} className="accent-[var(--color-accent)]" />
         {t.karaoke.videoHasLyrics}
       </label>
-      <Button size="sm" type="submit" disabled={pending}>
-        {t.karaoke.save}
-      </Button>
-      {error && <p className="text-xs text-danger">{error}</p>}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" type="submit" disabled={pending}>
+          {t.karaoke.save}
+        </Button>
+        <Button size="sm" variant="ghost" type="button" onClick={() => setOpen(false)}>
+          {t.stage.cancel}
+        </Button>
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
     </form>
   );
 }
@@ -516,29 +742,34 @@ function LyricsPicker({
   defaultQuery,
   videoDurationMs,
   t,
+  labels,
   onPicked,
 }: {
   performanceId: string;
   defaultQuery: string;
   videoDurationMs: number;
   t: Dictionary["karaoke"];
+  labels: { searchFailed: string; saveFailed: string };
   onPicked: (lines: LyricLine[], title: string) => void;
 }) {
   const [query, setQuery] = useState(defaultQuery);
   const [results, setResults] = useState<LrclibCandidate[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const search = () =>
     start(async () => {
-      const r = await searchLyricsCandidates(performanceId, query);
-      setResults(r.ok ? r.candidates : []);
+      setError(null);
+      const r = await searchLyricsCandidates(performanceId, query).catch(() => null);
+      setResults(r?.ok ? r.candidates : []);
+      if (!r?.ok) setError(labels.searchFailed);
     });
   useEffect(() => {
     search();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once
   }, []);
-  const sorted = [...(results ?? [])].sort(
-    (a, b) => Math.abs(a.durationSec * 1000 - videoDurationMs) - Math.abs(b.durationSec * 1000 - videoDurationMs),
-  );
+  // Closest length first; until the video length is known keep the server's order (synced lyrics first).
+  const sorted = [...(results ?? [])];
+  if (videoDurationMs > 0) sorted.sort((a, b) => Math.abs(a.durationSec * 1000 - videoDurationMs) - Math.abs(b.durationSec * 1000 - videoDurationMs));
   return (
     <div className="space-y-3 rounded-lg border border-accent/40 bg-surface p-3">
       <form
@@ -548,15 +779,22 @@ function LyricsPicker({
           search();
         }}
       >
-        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.searchLyrics} className="h-9 text-sm" />
+        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.searchLyrics} aria-label={t.searchLyrics} className="h-9 text-sm" />
         <Button size="sm" type="submit" disabled={pending}>
           {t.search}
         </Button>
       </form>
+      {error && (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
       {pending || results === null ? (
-        <p className="animate-pulse text-sm text-muted">{t.findingLyrics}</p>
+        <p role="status" className="animate-pulse text-sm text-muted motion-reduce:animate-none">
+          {t.findingLyrics}
+        </p>
       ) : sorted.length === 0 ? (
-        <p className="text-sm text-muted">{t.noResults}</p>
+        !error && <p className="text-sm text-muted">{t.noResults}</p>
       ) : (
         <ul className="max-h-72 space-y-1 overflow-y-auto">
           {sorted.map((c) => {
@@ -565,13 +803,13 @@ function LyricsPicker({
               <li key={c.id} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-surface-2">
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{c.title}</p>
-                  <p className="truncate text-xs text-muted">
+                  <p className="truncate text-sm text-muted">
                     {c.artist}
                     {c.album ? ` · ${c.album}` : ""}
                   </p>
                 </div>
                 <span className={cn("font-mono text-xs", same ? "text-success" : "text-muted")}>
-                  {same ? "✅ " : ""}
+                  {same && <Icon name="check" size={14} className="mr-1 inline" />}
                   {mmss(c.durationSec * 1000)}
                 </span>
                 {!c.synced && <Badge>{t.plainOnly}</Badge>}
@@ -581,8 +819,10 @@ function LyricsPicker({
                   disabled={pending}
                   onClick={() =>
                     start(async () => {
-                      const r = await importLyricsCandidate(performanceId, c.id);
-                      if (r.ok) onPicked(r.lines, r.sourceTitle);
+                      setError(null);
+                      const r = await importLyricsCandidate(performanceId, c.id).catch(() => null);
+                      if (r?.ok) onPicked(r.lines, r.sourceTitle);
+                      else setError(labels.saveFailed);
                     })
                   }
                 >

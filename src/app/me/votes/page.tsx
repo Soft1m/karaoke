@@ -3,6 +3,8 @@ import { getDictionary } from "@/lib/i18n/server";
 import { requireUser } from "@/lib/data/session";
 import { getMyVoteHistory } from "@/lib/data/votes";
 import { Card, PageHeader } from "@/components/ui";
+import { LocalTime } from "@/components/ui/local-time";
+import { format } from "@/lib/i18n/config";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getDictionary();
@@ -12,7 +14,6 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function MyVotesPage() {
   const [{ locale, t }, current] = await Promise.all([getDictionary(), requireUser("/me/votes")]);
   const votes = await getMyVoteHistory(current.id);
-  const fmt = new Intl.DateTimeFormat(locale === "uk" ? "uk-UA" : "en-GB", { dateStyle: "medium", timeStyle: "short" });
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -20,11 +21,12 @@ export default async function MyVotesPage() {
       {votes.length === 0 ? (
         <Card className="text-muted">{t.myVotes.empty}</Card>
       ) : (
-        <ul className="space-y-2">
+        <ul className="lcd-panel lcd-rows space-y-2">
           {votes.map((v) => (
-            <li key={v.id} className="flex items-center gap-4 rounded-lg border border-border bg-surface/90 p-4">
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-md border border-accent/40 bg-accent/10 font-mono text-xl font-bold text-accent">
-                {v.rating}
+            <li key={v.id} className="lcd-row flex items-center gap-4 rounded-lg border border-border bg-surface/90 p-4">
+              <span className="rating-readout flex size-12 shrink-0 items-center justify-center rounded-md border border-accent/40 bg-accent/10 font-mono text-xl font-bold text-accent">
+                <span className="sr-only">{format(t.voting.yourRating, { r: v.rating })}</span>
+                <span aria-hidden>{v.rating}</span>
               </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold">{v.performer}</p>
@@ -34,7 +36,9 @@ export default async function MyVotesPage() {
               </div>
               <div className="hidden text-right text-xs text-muted sm:block">
                 <p>{v.event_name}</p>
-                <p>{fmt.format(new Date(v.updated_at))}</p>
+                <p>
+                  <LocalTime iso={v.updated_at} locale={locale} options={{ dateStyle: "medium", timeStyle: "short" }} />
+                </p>
               </div>
             </li>
           ))}

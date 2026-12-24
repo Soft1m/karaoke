@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { detectSourcePlatform, getYouTubeVideoId, normalizeTrackUrl } from "./media";
 import { parseProfile } from "./profile";
+import { isRegistrationOpen } from "./event";
 import { isDefaultDisplayName, safeNextPath } from "./auth";
 
 describe("media", () => {
@@ -57,6 +58,17 @@ describe("profile validation", () => {
   });
 });
 
+describe("registration window", () => {
+  const now = Date.parse("2027-01-05T12:00:00Z");
+  const e = { status: "registration_open", registration_start: null, registration_end: null };
+  it("needs the status and, when set, the dates", () => {
+    expect(isRegistrationOpen(e, now)).toBe(true);
+    expect(isRegistrationOpen({ ...e, status: "live" }, now)).toBe(false);
+    expect(isRegistrationOpen({ ...e, registration_start: "2027-01-06T00:00:00Z" }, now)).toBe(false);
+    expect(isRegistrationOpen({ ...e, registration_end: "2027-01-05T12:00:00Z" }, now)).toBe(false);
+  });
+});
+
 describe("auth helpers", () => {
   it("recognizes generated display names", () => {
     expect(isDefaultDisplayName("Singer-3FA9C")).toBe(true);
@@ -68,6 +80,8 @@ describe("auth helpers", () => {
     expect(safeNextPath("//evil.com")).toBe("/");
     expect(safeNextPath("https://evil.com")).toBe("/");
     expect(safeNextPath("/\\evil.com")).toBe("/");
+    expect(safeNextPath("/\t/evil.com")).toBe("/");
+    expect(safeNextPath("/\n/evil.com")).toBe("/");
     expect(safeNextPath(undefined)).toBe("/");
   });
 });

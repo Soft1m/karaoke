@@ -3,9 +3,10 @@ import Link from "next/link";
 import { getDictionary } from "@/lib/i18n/server";
 import { requireUser } from "@/lib/data/session";
 import { createClient } from "@/lib/supabase/server";
-import { isDefaultDisplayName } from "@/lib/domain/auth";
-import { format } from "@/lib/i18n/config";
+import { isDefaultDisplayName, safeNextPath } from "@/lib/domain/auth";
+import { SITE_TIME_ZONE, format } from "@/lib/i18n/config";
 import { Button, Card, CardTitle, PageHeader } from "@/components/ui";
+import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { ProfileForm } from "./profile-form";
 import { cancelDeletion, requestDeletion } from "./actions";
 
@@ -14,8 +15,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t.profile.title };
 }
 
-export default async function MyProfilePage({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
-  const [{ welcome }, { locale, t }, current] = await Promise.all([searchParams, getDictionary(), requireUser()]);
+export default async function MyProfilePage({ searchParams }: { searchParams: Promise<{ welcome?: string; next?: string }> }) {
+  const [{ welcome, next }, { locale, t }, current] = await Promise.all([searchParams, getDictionary(), requireUser()]);
   const supabase = await createClient();
   const { data: contact } = await supabase
     .from("profile_contacts")
@@ -26,7 +27,7 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Pr
   const p = current.profile;
   const showWelcome = welcome === "1" || isDefaultDisplayName(p.display_name);
   const deletionDate = p.deletion_requested_at
-    ? new Intl.DateTimeFormat(locale === "uk" ? "uk-UA" : "en-GB", { dateStyle: "long" }).format(
+    ? new Intl.DateTimeFormat(locale === "uk" ? "uk-UA" : "en-GB", { dateStyle: "long", timeZone: SITE_TIME_ZONE }).format(
         new Date(p.deletion_requested_at),
       )
     : null;
@@ -48,6 +49,7 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Pr
 
       <ProfileForm
         t={t}
+        continueHref={safeNextPath(next, "") || undefined}
         initial={{
           display_name: isDefaultDisplayName(p.display_name) && showWelcome ? "" : p.display_name,
           discord_nickname: p.discord_nickname ?? "",
@@ -73,9 +75,7 @@ export default async function MyProfilePage({ searchParams }: { searchParams: Pr
           <>
             <p className="text-sm text-muted">{t.profile.deleteBody}</p>
             <form action={requestDeletion}>
-              <Button type="submit" variant="danger">
-                {t.profile.deleteRequest}
-              </Button>
+              <ConfirmSubmit label={t.profile.deleteRequest} confirmLabel={t.profile.deleteConfirm} />
             </form>
           </>
         )}

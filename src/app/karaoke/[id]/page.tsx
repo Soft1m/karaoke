@@ -27,8 +27,8 @@ export default async function KaraokePage({ params }: { params: Promise<{ id: st
     <div className="space-y-4">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs uppercase tracking-[0.25em] text-accent">{p.event_name}</p>
-          <h1 className="truncate text-2xl font-bold sm:text-3xl">
+          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-accent">{p.event_name}</p>
+          <h1 className="text-balance break-words text-2xl font-bold sm:text-3xl">
             {p.song_title} <span className="font-normal text-muted">— {p.artist}</span>
           </h1>
           <p className="text-sm text-muted">
@@ -50,6 +50,7 @@ export default async function KaraokePage({ params }: { params: Promise<{ id: st
         originalUrl={p.original_url}
         trackUrl={p.track_url}
         videoHasLyrics={p.video_has_lyrics}
+        liveStatus={{ application_status: p.application_status, queue_status: p.queue_status }}
         initialLines={data.lyrics?.lines ?? null}
         initialOffsetMs={data.lyrics?.offsetMs ?? 0}
         initialRate={data.lyrics?.rate ?? 1}

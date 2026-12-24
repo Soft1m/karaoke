@@ -7,5 +7,7 @@ export function isDefaultDisplayName(name: string): boolean {
 export function safeNextPath(next: string | null | undefined, fallback = "/"): string {
   if (!next || typeof next !== "string") return fallback;
   if (!next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return fallback;
+  // Browsers drop tabs and line breaks inside URLs, so "/<tab>/evil.com" would become "//evil.com".
+  if (/[\u0000-\u001f]/.test(next)) return fallback;
   return next;
 }
