@@ -2232,12 +2232,15 @@
   .site-header .brand { display: inline-flex; align-items: center; }
   .site-header .hw-segment button { display: inline-flex; align-items: center; justify-content: center; }
   /* text links that stand alone (not inside paragraphs): 44px tall hit area without moving the layout */
-  main a:not(.btn):not(.hw-btn):not(.hw-chip):not(p a):not(nav a) {
+  main a:not(.btn):not(.hw-btn):not(.hw-chip):not(p a):not(nav a):not(.pl-name a) {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
     margin-block: -13px;
   }
+  /* Performer names wrap onto several lines, where a flex box with negative margins overlaps the song title.
+     Padding on an inline link enlarges the hit area without touching the layout. */
+  .pl-name a { display: inline; padding-block: 0.75rem; }
   main a.block, main a[class*="block"] { display: block; margin-block: 0; }
   main .lcd-rows > a, main li > a.lcd-row { margin-block: 0; }
   /* checkboxes: 44×44 hit box, 22px visual box */
@@ -2546,7 +2549,8 @@
 [data-design="F"] .pl-note--guest .pl-note-link { color: var(--pl-current); font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
 @media (max-width: 639px) {
   [data-design="F"] .pl-note--guest { margin-left: 0.75rem; }
-  [data-design="F"] .pl-name a { min-width: 44px; }
+  /* On a narrow screen the "performing" lamp gets its own line, so the name and song keep the full width. */
+  [data-design="F"] .pl-row.is-current .pl-meta { grid-column: 2; justify-self: start; }
   [data-design="F"] .pl-note--guest .pl-note-link { display: flex; align-items: center; width: fit-content; min-height: 44px; margin-bottom: -0.5rem; }
 }
 

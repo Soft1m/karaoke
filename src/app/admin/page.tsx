@@ -72,11 +72,11 @@ export default async function AdminDashboardPage() {
       </div>
 
       <Card className="now-strip grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-center">
-        <div>
+        <div className="min-w-0 [overflow-wrap:anywhere]">
           <p className="text-sm text-muted">{t.queue.nowPerforming}</p>
           <p className="font-semibold">{performing ? `${performing.owner_display_name} — ${performing.song_title}` : t.queue.nobodyOnStage}</p>
         </div>
-        <div>
+        <div className="min-w-0 [overflow-wrap:anywhere]">
           <p className="text-sm text-muted">{t.queue.upNext}</p>
           <p className="font-semibold">{next ? `${next.owner_display_name} — ${next.song_title}` : "—"}</p>
         </div>
