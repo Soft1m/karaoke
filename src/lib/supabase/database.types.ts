@@ -569,6 +569,10 @@ export type Database = {
         Returns: undefined
       }
       advance_queue: { Args: { p_event_id: string }; Returns: undefined }
+      performance_notes: {
+        Args: { p_ids: string[] }
+        Returns: { performance_id: string; notes: string | null }[]
+      }
       reorder_queue: { Args: { p_event_id: string; p_ids: string[] }; Returns: undefined }
       admin_remove_performance: { Args: { p_performance_id: string }; Returns: undefined }
       admin_delete_user: { Args: { p_user_id: string }; Returns: undefined }

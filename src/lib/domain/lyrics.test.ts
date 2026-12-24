@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { NO_TIMING, linesStamp, parseOwnTiming } from "./lyrics";
 import { countdownTo, findActiveLine, formatTime, lineProgress, parseLyrics, parseLrc, syncLevel, toLrc } from "./lyrics";
 
 // Test fixtures use original placeholder text, not real song lyrics.
@@ -181,5 +182,21 @@ describe("fill at the start of a line", () => {
     const [late] = parseLrc("[00:05.00]<00:06.00>alpha <00:07.00>beta");
     expect(activeWordFills(late, 5000)).toEqual([0, 0]);
     expect(activeWordFills(late, 6000)).toEqual([START_FILL, 0]);
+  });
+});
+
+describe("the correction kept for the with-voice recording", () => {
+  const line = (startMs: number) => ({ text: "x", startMs, endMs: null, words: [] });
+  const stamp = linesStamp([line(1000), line(5000)]);
+
+  it("is used only for the lines it was made for", () => {
+    const raw = JSON.stringify({ offsetMs: 500, rate: 1, stamp });
+    expect(parseOwnTiming(raw, stamp)).toEqual({ offsetMs: 500, rate: 1 });
+    expect(parseOwnTiming(raw, linesStamp([line(2000), line(5000)]))).toEqual(NO_TIMING);
+  });
+
+  it("is none when missing or broken", () => {
+    for (const raw of [null, "nonsense", "null", JSON.stringify({ offsetMs: "1", rate: 1, stamp }), JSON.stringify({ offsetMs: 1, rate: 9, stamp })])
+      expect(parseOwnTiming(raw, stamp)).toEqual(NO_TIMING);
   });
 });

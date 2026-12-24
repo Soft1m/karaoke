@@ -291,6 +291,25 @@ export function solveTiming(anchors: SyncAnchor[], currentRate = 1): { offsetMs:
   return { rate: currentRate, offsetMs: Math.round(last.lyricMs - currentRate * last.trackMs) };
 }
 
+export type Timing = { offsetMs: number; rate: number };
+export const NO_TIMING: Timing = { offsetMs: 0, rate: 1 };
+
+/** Tells one set of timed lines from another, so a correction made for old lines is never applied to new ones. */
+export const linesStamp = (lines: LyricLine[] | null) =>
+  lines?.length ? `${lines.length}:${lines[0].startMs}:${lines[lines.length - 1].startMs}` : "";
+
+/** A correction saved in the browser for the "with voice" recording; none when it was made for other lines or is broken. */
+export function parseOwnTiming(raw: string | null, stamp: string): Timing {
+  try {
+    const v = JSON.parse(raw ?? "null") as (Timing & { stamp?: string }) | null;
+    if (v && v.stamp === stamp && Number.isFinite(v.offsetMs) && Number.isFinite(v.rate) && v.rate >= MIN_RATE && v.rate <= MAX_RATE)
+      return { offsetMs: v.offsetMs, rate: v.rate };
+  } catch {
+    /* broken value */
+  }
+  return NO_TIMING;
+}
+
 /** "01:23.45" / "1:23.4" / "83.45" → ms; null if invalid. */
 export function parseTimeInput(value: string): number | null {
   const v = value.trim();

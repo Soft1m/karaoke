@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { lazyClient } from "@/lib/supabase/lazy-client";
 import { Button, Field, Input } from "@/components/ui";
 import { format } from "@/lib/i18n/config";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
@@ -11,7 +11,6 @@ const RESEND_SECONDS = 60;
 
 export function LoginForm({ t, next, linkFailed }: { t: Dictionary["login"]; next: string; /** The visitor came from an expired or used email link. */ linkFailed?: boolean }) {
   const router = useRouter();
-  const supabase = createClient();
   const [step, setStep] = useState<"email" | "code">("email");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -19,6 +18,9 @@ export function LoginForm({ t, next, linkFailed }: { t: Dictionary["login"]; nex
   const [busy, setBusy] = useState(false);
   const [cooldown, setCooldown] = useState(0);
 
+  useEffect(() => {
+    void lazyClient().catch(() => {});
+  }, []);
   useEffect(() => {
     if (cooldown <= 0) return;
     const id = setTimeout(() => setCooldown((c) => c - 1), 1000);
@@ -44,15 +46,17 @@ export function LoginForm({ t, next, linkFailed }: { t: Dictionary["login"]; nex
     setBusy(true);
     setError(null);
     // A thrown network error must not leave the button stuck on "Sending…".
-    const { error: err } = await supabase.auth
-      .signInWithOtp({
-        email: value,
-        options: {
-          shouldCreateUser: true,
-          // Fallback when the email template contains a link instead of a code
-          emailRedirectTo: `${window.location.origin}/auth/confirm?next=${encodeURIComponent(next)}`,
-        },
-      })
+    const { error: err } = await lazyClient()
+      .then((supabase) =>
+        supabase.auth.signInWithOtp({
+          email: value,
+          options: {
+            shouldCreateUser: true,
+            // Fallback when the email template contains a link instead of a code
+            emailRedirectTo: `${window.location.origin}/auth/confirm?next=${encodeURIComponent(next)}`,
+          },
+        }),
+      )
       .catch(() => ({ error: { status: 0 } as { status?: number; code?: string; name?: string } }));
     setBusy(false);
     if (err) {
@@ -73,8 +77,9 @@ export function LoginForm({ t, next, linkFailed }: { t: Dictionary["login"]; nex
     }
     setBusy(true);
     setError(null);
-    const res = await supabase.auth.verifyOtp({ email, token, type: "email" }).catch(() => null);
-    if (!res) {
+    const supabase = await lazyClient().catch(() => null);
+    const res = await supabase?.auth.verifyOtp({ email, token, type: "email" }).catch(() => null);
+    if (!supabase || !res) {
       setBusy(false);
       setError(t.networkError);
       return;

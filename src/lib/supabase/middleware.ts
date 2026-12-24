@@ -33,10 +33,10 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  // Validates the JWT with Supabase Auth (do not replace with getSession()).
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Checks the token's signature here (the project signs with an asymmetric key) instead of asking Supabase Auth on
+  // every request; an expired session is still refreshed. Do not replace with getSession(), which checks nothing.
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims;
 
   const path = request.nextUrl.pathname;
   if (!user && AUTH_REQUIRED_PREFIXES.some((p) => path === p || path.startsWith(`${p}/`))) {
