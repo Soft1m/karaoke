@@ -3,7 +3,6 @@ import { getDictionary } from "@/lib/i18n/server";
 import { getActiveEvent } from "@/lib/data/events";
 import { getQueue } from "@/lib/data/queue";
 import { getCurrentUser } from "@/lib/data/session";
-import { getMyVotes } from "@/lib/data/votes";
 import { Card, PageHeader } from "@/components/ui";
 import { QueueSections } from "@/components/features/queue-sections";
 import { RealtimeRefresh } from "@/components/features/realtime-refresh";
@@ -25,11 +24,7 @@ export default async function QueuePage() {
       </div>
     );
   }
-  const votingOpen = event.voting_open && !event.results_finalized_at;
-  const [items, myVotes] = await Promise.all([
-    getQueue(event.id),
-    current && votingOpen ? getMyVotes(event.id, current.id) : Promise.resolve({}),
-  ]);
+  const items = await getQueue(event.id);
   return (
     <div className="mx-auto max-w-3xl">
       <RealtimeRefresh eventId={event.id} />
@@ -40,20 +35,14 @@ export default async function QueuePage() {
         <YourTurnBanner items={items} userId={current?.id} t={t} />
       </div>
       <div className="not-e">
-        <QueueSections
-          items={items}
-          t={t}
-          currentUserId={current?.id}
-          voting={{ open: votingOpen, min: event.rating_min, max: event.rating_max, myVotes, loggedIn: !!current }}
-        />
+        <QueueSections items={items} t={t} currentUserId={current?.id} />
       </div>
       <PlaylistWindow
         items={items}
         t={t}
         title={event.name}
         currentUserId={current?.id}
-        voting={{ open: votingOpen, min: event.rating_min, max: event.rating_max, myVotes: myVotes, loggedIn: !!current }}
-        links={current ? [{ href: "/me/application", label: t.application.title }, { href: "/me/votes", label: t.myVotes.nav }] : []}
+        links={current ? [{ href: "/me/application", label: t.application.title }] : []}
       />
     </div>
   );

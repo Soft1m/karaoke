@@ -4,8 +4,6 @@ import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { format, type Locale } from "@/lib/i18n/config";
 import { isRegistrationOpen } from "@/lib/domain/event";
 import { groupQueue, type QueueItem } from "@/lib/data/queue";
-import type { PublicLeaderboardRow } from "@/lib/data/votes";
-import { LeaderboardList } from "@/components/features/leaderboard-list";
 import { Avatar, ButtonLink, Card, Icon, LiveDot, SectionTitle, cn } from "@/components/ui";
 import { LocalTime } from "@/components/ui/local-time";
 import { QueueSections } from "@/components/features/queue-sections";
@@ -19,20 +17,18 @@ export function HomeView({
   t,
   event,
   items,
-  myVotes,
-  ranking,
+  applied,
   currentUserId,
 }: {
   locale: Locale;
   t: Dictionary;
   event: Tables<"events"> | null;
   items: QueueItem[];
-  myVotes: Record<string, number>;
-  ranking: PublicLeaderboardRow[];
+  /** The member already has an application for this event. */
+  applied: boolean;
   currentUserId?: string;
 }) {
   const loggedIn = !!currentUserId;
-  const votingOpen = !!event?.voting_open && !event?.results_finalized_at;
   const registrationOpen = !!event && isRegistrationOpen(event);
   const isLive = event?.status === "live";
   const showQueue = event && (isLive || items.length > 0);
@@ -46,7 +42,7 @@ export function HomeView({
     <div className="home-stack space-y-10 sm:space-y-12">
       <YourTurnBanner items={items} userId={currentUserId} t={t} />
 
-      <PlayerHero locale={locale} t={t} event={event} items={items} loggedIn={loggedIn} currentUserId={currentUserId} />
+      <PlayerHero locale={locale} t={t} event={event} items={items} loggedIn={loggedIn} applied={applied} />
 
       <section className={cn("hero not-e relative overflow-hidden rounded-lg border border-border bg-surface/70", stageInHero && "hero--live")}>
         <div aria-hidden className="hero-light pointer-events-none absolute inset-0" />
@@ -72,9 +68,9 @@ export function HomeView({
             </h1>
             <p className="max-w-xl whitespace-pre-line text-base text-muted sm:text-lg">{event?.description ?? t.home.heroBody}</p>
             <div className="flex flex-wrap gap-3 pt-1">
-              {registrationOpen && (
+              {(registrationOpen || applied) && (
                 <ButtonLink href={loggedIn ? "/me/application" : "/login?next=%2Fme%2Fapplication"} size="lg">
-                  {loggedIn ? t.application.navLabel : t.application.loginToApply}
+                  {!loggedIn ? t.application.loginToApply : applied ? t.application.title : t.application.navLabel}
                 </ButtonLink>
               )}
               {!registrationOpen && !loggedIn && (
@@ -92,18 +88,6 @@ export function HomeView({
         </div>
       </section>
 
-      {event && ranking.length > 0 && (
-        <section className="mx-auto max-w-3xl space-y-3">
-          <SectionTitle>{event.results_finalized_at ? t.leaderboard.final : t.leaderboard.top}</SectionTitle>
-          <LeaderboardList rows={ranking.slice(0, 3)} t={t} final={!!event.results_finalized_at} />
-          <div className="text-center">
-            <ButtonLink href="/leaderboard" variant="ghost">
-              {t.leaderboard.title}
-            </ButtonLink>
-          </div>
-        </section>
-      )}
-
       {!event && (
         <Card className="text-center">
           <h2 className="display-type text-lg">{t.home.noEventTitle}</h2>
@@ -117,18 +101,11 @@ export function HomeView({
           t={t}
           title={t.queue.title}
           limit={5}
-          showDone={votingOpen}
+          showDone={false}
           currentUserId={currentUserId}
-          voting={event ? { open: votingOpen, min: event.rating_min, max: event.rating_max, myVotes, loggedIn } : undefined}
-          loginNext="/"
           links={[
             { href: "/queue", label: t.queue.seeFull },
-            ...(loggedIn
-              ? [
-                  { href: "/me/application", label: t.application.title },
-                  { href: "/me/votes", label: t.myVotes.nav },
-                ]
-              : []),
+            ...(loggedIn ? [{ href: "/me/application", label: t.application.title }] : []),
           ]}
         />
       )}
@@ -139,12 +116,10 @@ export function HomeView({
             items={items}
             t={t}
             limit={5}
-            showDone={votingOpen}
+            showDone={false}
             showPerforming={!stageInHero}
             showNext={!stageInHero}
             currentUserId={currentUserId}
-            voting={event ? { open: votingOpen, min: event.rating_min, max: event.rating_max, myVotes, loggedIn } : undefined}
-            loginNext="/"
           />
           <div className="text-center">
             <ButtonLink href="/queue" variant="ghost">

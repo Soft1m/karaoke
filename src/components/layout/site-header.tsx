@@ -14,20 +14,14 @@ export async function SiteHeader() {
   const links = [
     { href: "/", label: t.nav.event },
     { href: "/queue", label: t.nav.queue },
-    ...(current
-      ? [
-          { href: "/me/application", label: t.application.title },
-          { href: "/me/votes", label: t.myVotes.nav },
-        ]
-      : []),
+    ...(current ? [{ href: "/me/application", label: t.application.title }] : []),
     ...(current?.isAdmin
       ? [
-          { href: "/leaderboard", label: t.nav.leaderboard },
           { href: "/admin", label: t.nav.admin },
         ]
       : []),
   ];
-  // An admin has 6 links + profile + log out: at 1024–1279px that row has no room for the full event name,
+  // An admin has 4 links + profile + log out: at 1024–1279px that row has no room for the full event name,
   // so their links move into the menu button until 1280px instead of cutting the name.
   const wide = links.length > 4;
 
