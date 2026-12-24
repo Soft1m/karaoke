@@ -376,7 +376,7 @@
   --font-body: var(--font-geist-sans);
   --font-display: var(--font-geist-sans);
   --font-lyrics: var(--font-geist-sans);
-  --font-lcd: "Handjet Variable", var(--font-geist-mono);
+  --font-lcd: "KE LCD Zero", "Handjet Variable", var(--font-geist-mono);
   --display-weight: 500;
   --display-tracking: -0.015em;
 
@@ -448,7 +448,7 @@
   --font-body: var(--font-geist-sans);
   --font-display: var(--font-geist-sans);
   --font-lyrics: var(--font-geist-sans);
-  --font-lcd: "Handjet Variable", var(--font-geist-mono);
+  --font-lcd: "KE LCD Zero", "Handjet Variable", var(--font-geist-mono);
   --display-weight: 500;
   --display-tracking: -0.015em;
 
@@ -535,7 +535,7 @@
   --font-body: var(--font-geist-sans);
   --font-display: var(--font-geist-sans);
   --font-lyrics: var(--font-geist-sans);
-  --font-lcd: "Handjet Variable", var(--font-geist-mono);
+  --font-lcd: "KE LCD Zero", "Handjet Variable", var(--font-geist-mono);
   --display-weight: 600;
   --display-tracking: -0.01em;
 
