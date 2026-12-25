@@ -551,6 +551,20 @@ export type Database = {
       cancel_account_deletion: { Args: Record<PropertyKey, never>; Returns: undefined }
       current_user_is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       request_account_deletion: { Args: Record<PropertyKey, never>; Returns: undefined }
+      save_application: {
+        Args: {
+          p_additional_notes: string | null
+          p_artist: string
+          p_event_id: string
+          p_participants?: Json
+          p_performance_id: string | null
+          p_performance_type: Database["public"]["Enums"]["performance_type"]
+          p_song_title: string
+          p_source_platform: string
+          p_track_url: string
+        }
+        Returns: string
+      }
       save_my_application: {
         Args: {
           p_event_id: string

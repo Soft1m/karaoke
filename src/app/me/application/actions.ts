@@ -7,6 +7,7 @@ import { applyVersion } from "@/lib/karaoke/apply";
 export type ApplicationFormState =
   | { status: "idle" }
   | { status: "saved" }
+  | { status: "created"; id: string }
   | { status: "error"; errors: ApplicationErrors };
 
 export async function saveApplication(_prev: ApplicationFormState, formData: FormData): Promise<ApplicationFormState> {
@@ -29,19 +30,13 @@ export async function saveApplication(_prev: ApplicationFormState, formData: For
 
   const v = parsed.data;
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  const { data: previous } = user
-    ? await supabase
-        .from("performances")
-        .select("song_title, artist, track_url")
-        .eq("event_id", v.event_id)
-        .eq("owner_user_id", user.id)
-        .neq("application_status", "cancelled")
-        .maybeSingle()
+  // Which of the member's songs is being edited; empty = a new one.
+  const editing = String(formData.get("performance_id") ?? "") || null;
+  const { data: previous } = editing
+    ? await supabase.from("performances").select("song_title, artist, track_url").eq("id", editing).maybeSingle()
     : { data: null };
-  const { data: perfId, error } = await supabase.rpc("save_my_application", {
+  const { data: perfId, error } = await supabase.rpc("save_application", {
+    p_performance_id: editing, // null creates a new application
     p_event_id: v.event_id,
     p_performance_type: v.performance_type,
     p_song_title: v.song_title,
@@ -75,7 +70,7 @@ export async function saveApplication(_prev: ApplicationFormState, formData: For
   }
 
   revalidatePath("/", "layout");
-  return { status: "saved" };
+  return !editing && perfId ? { status: "created", id: perfId } : { status: "saved" };
 }
 
 export async function cancelApplication(performanceId: string): Promise<{ ok: boolean }> {

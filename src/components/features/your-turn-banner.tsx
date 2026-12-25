@@ -5,11 +5,8 @@ import type { QueueItem } from "@/lib/data/queue";
 /** Shown to the performers of the current/next song with a shortcut to their karaoke screen. */
 export function YourTurnBanner({ items, userId, t }: { items: QueueItem[]; userId?: string; t: Dictionary }) {
   if (!userId) return null;
-  const mine = items.find(
-    (i) =>
-      (i.queue_status === "performing" || i.queue_status === "next") &&
-      (i.owner_user_id === userId || i.participants.some((p) => p.user_id === userId)),
-  );
+  const own = items.filter((i) => i.owner_user_id === userId || i.participants.some((p) => p.user_id === userId));
+  const mine = own.find((i) => i.queue_status === "performing") ?? own.find((i) => i.queue_status === "next");
   if (!mine) return null;
   return (
     <div className="your-turn flex flex-col items-start gap-3 rounded-lg border border-accent bg-accent/10 p-4 sm:flex-row sm:items-center sm:p-5">
