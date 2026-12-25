@@ -67,7 +67,7 @@ export async function saveAdminApplication(_prev: AdminAppState, formData: FormD
   });
   if (error || !data) {
     const m = error?.message ?? "";
-    if (m.includes("duplicate key") || m.includes("one_per_user")) return { status: "error", code: "duplicate" };
+    if (m.includes("application limit")) return { status: "error", code: "duplicate" };
     if (m.includes("main performer")) return { status: "error", field: "participants", code: "ownerAsParticipant" };
     const key = mapApplicationDbError(m);
     if (key === "participants") return { status: "error", field: "participants", code: `participants:${v.performance_type}` };

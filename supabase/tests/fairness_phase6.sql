@@ -91,18 +91,28 @@ insert into _results select '3: admin cancel keeps the finished state',
   application_status = 'cancelled' and queue_status = 'completed' from public.performances where id = '20000000-0000-0000-0000-00000000000b';
 reset role;
 
--- bob cannot come back with a new application, neither via RPC nor via REST
+-- bob's finished song still counts: one more is allowed, a third is not
 set local role authenticated;
 select pg_temp.as_user('00000000-0000-0000-0000-00000000000b');
-insert into _results select '3: no second application via RPC',
-  pg_temp.try($q$select public.save_my_application('10000000-0000-0000-0000-000000000006', 'solo', 'Again', 'A', 'https://x.io/a', 'other', null, '[]')$q$)
-  like '%already performed%';
-insert into _results select '3: no second application via REST',
+insert into _results select '3: one more song after performing',
+  pg_temp.try($q$select public.save_application(null, '10000000-0000-0000-0000-000000000006', 'solo', 'Again', 'A', 'https://x.io/a', 'other', 'n', '[]')$q$) = 'ok';
+insert into _results select '3: no third song via RPC',
+  pg_temp.try($q$select public.save_application(null, '10000000-0000-0000-0000-000000000006', 'solo', 'Third', 'A', 'https://x.io/t', 'other', null, '[]')$q$)
+  like '%application limit%';
+insert into _results select '3: no third song via REST',
   pg_temp.try($q$insert into public.performances (event_id, owner_user_id, owner_display_name, song_title, artist, track_url)
-                 values ('10000000-0000-0000-0000-000000000006', '00000000-0000-0000-0000-00000000000b', 'x', 'Again', 'A', 'https://x.io/a')$q$)
-  like '%already performed%';
-insert into _results select '3: bob still has a single row', count(*) = 1 from public.performances
+                 values ('10000000-0000-0000-0000-000000000006', '00000000-0000-0000-0000-00000000000b', 'x', 'Third', 'A', 'https://x.io/t')$q$)
+  like '%application limit%';
+insert into _results select '3: the finished one cannot be edited',
+  pg_temp.try($q$select public.save_application('20000000-0000-0000-0000-00000000000b', '10000000-0000-0000-0000-000000000006', 'solo', 'X', 'A', 'https://x.io/x', 'other', null, '[]')$q$)
+  like '%can no longer be edited%';
+insert into _results select '3: the second one can be edited, and only it changes',
+  pg_temp.try($q$select public.save_application((select id from public.performances where owner_user_id = '00000000-0000-0000-0000-00000000000b' and song_title = 'Again'), '10000000-0000-0000-0000-000000000006', 'solo', 'Again 2', 'A', 'https://x.io/a', 'other', null, '[]')$q$) = 'ok';
+insert into _results select '3: bob has his two songs', array_agg(song_title order by song_title) = array['Again 2', 'B song'] from public.performances
   where event_id = '10000000-0000-0000-0000-000000000006' and owner_user_id = '00000000-0000-0000-0000-00000000000b';
+insert into _results select '3: someone else''s application cannot be edited',
+  pg_temp.try($q$select public.save_application('20000000-0000-0000-0000-00000000000f', '10000000-0000-0000-0000-000000000006', 'solo', 'X', 'A', 'https://x.io/x', 'other', null, '[]')$q$)
+  like '%can no longer be edited%';
 reset role;
 
 -- admin keeps full control: restores bob's application

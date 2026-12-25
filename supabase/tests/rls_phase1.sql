@@ -50,12 +50,25 @@ insert into _results select 'bob application auto-approved, waiting', applicatio
   from public.performances where owner_user_id = '00000000-0000-0000-0000-00000000000b';
 
 do $$ begin
-  insert into public.performances (event_id, owner_user_id, owner_display_name, song_title, artist, track_url)
-  values ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000b', 'x', 'Song 2', 'Artist', 'https://youtu.be/abc');
-  insert into _results values ('one application per user', false);
-exception when unique_violation then
-  insert into _results values ('one application per user', true);
+  insert into public.performances (event_id, owner_user_id, owner_display_name, song_title, artist, track_url, application_status)
+  values ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000b', 'x', 'Song 2', 'Artist', 'https://youtu.be/abc', 'cancelled');
+  insert into _results select 'a second song is allowed (its status is still set by the server)',
+    count(*) = 2 and bool_and(application_status = 'approved') from public.performances where owner_user_id = '00000000-0000-0000-0000-00000000000b';
 end $$;
+
+do $$ begin
+  insert into public.performances (event_id, owner_user_id, owner_display_name, song_title, artist, track_url)
+  values ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000b', 'x', 'Song 3', 'Artist', 'https://youtu.be/abc');
+  insert into _results values ('no third song', false);
+exception when raise_exception then
+  insert into _results values ('no third song', sqlerrm like '%application limit%');
+end $$;
+
+-- the rest of this file is about one song
+reset role;
+delete from public.performances where song_title = 'Song 2';
+set local role authenticated;
+select set_config('request.jwt.claims', '{"role":"authenticated","sub":"00000000-0000-0000-0000-00000000000b"}', true);
 
 do $$ begin
   insert into public.performances (event_id, owner_user_id, owner_display_name, song_title, artist, track_url)

@@ -81,14 +81,25 @@ export function LyricsView({
     return () => cancelAnimationFrame(raf);
   }, [lines]);
 
-  // Keep the current (or upcoming) line centered
+  // Keep the current (or upcoming) line centered, also after full screen changes the size of everything
   useEffect(() => {
-    const target = lineRefs.current[Math.max(0, active === -1 ? 0 : active)];
     const box = containerRef.current;
-    if (!target || !box) return;
-    const top = target.offsetTop - box.clientHeight / 2 + target.clientHeight / 2;
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    box.scrollTo({ top, behavior: reduce ? "auto" : "smooth" });
+    if (!box) return;
+    const center = (smooth: boolean) => {
+      const target = lineRefs.current[Math.max(0, active)];
+      if (!target) return;
+      const top = target.offsetTop - box.clientHeight / 2 + target.clientHeight / 2;
+      const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      box.scrollTo({ top, behavior: smooth && !reduce ? "smooth" : "auto" });
+    };
+    center(true);
+    let first = true; // a new observer reports the current size at once
+    const watcher = new ResizeObserver(() => {
+      if (!first) center(false);
+      first = false;
+    });
+    watcher.observe(box);
+    return () => watcher.disconnect();
   }, [active, lines]);
 
   return (

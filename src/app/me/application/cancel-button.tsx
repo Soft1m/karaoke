@@ -21,6 +21,8 @@ export function CancelApplicationButton({ id, label, confirmLabel, failedLabel }
             const r = await cancelApplication(id).catch(() => ({ ok: false }));
             setArmed(false);
             setFailed(!r.ok);
+            // A full load: the client router sometimes kept showing the old page after the action.
+            if (r.ok) window.location.replace("/me/application?cancelled=1");
           });
         }}
       >
