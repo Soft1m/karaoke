@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { getNotes } from "@/lib/data/notes";
 import type { Enums } from "@/lib/supabase/database.types";
 
 export type QueueItem = {
@@ -60,13 +61,14 @@ export async function getAdminQueue(eventId: string): Promise<AdminQueueItem[]> 
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("performances")
-    .select(`${BASE_SELECT}, track_url, source_platform, application_status, additional_notes`)
+    .select(`${BASE_SELECT}, track_url, source_platform, application_status`)
     .eq("event_id", eventId)
     .in("application_status", ["approved", "pending"])
     .order("queue_position", { ascending: true })
-    .returns<(Row & Pick<AdminQueueItem, "track_url" | "source_platform" | "application_status" | "additional_notes">)[]>();
+    .returns<(Row & Pick<AdminQueueItem, "track_url" | "source_platform" | "application_status">)[]>();
   if (error) throw error;
-  return data.map(mapRow);
+  const notes = await getNotes(data.map((r) => r.id));
+  return data.map((r) => ({ ...mapRow(r), additional_notes: notes.get(r.id) ?? null }));
 }
 
 /** Splits a queue into the sections shown on the public pages. */

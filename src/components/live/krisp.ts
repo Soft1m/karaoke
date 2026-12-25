@@ -1,4 +1,4 @@
-import { Track, type Room } from "livekit-client";
+import type { Room, Track } from "livekit-client";
 import type { KrispNoiseFilterProcessor } from "@livekit/krisp-noise-filter";
 
 /**
@@ -57,7 +57,7 @@ export async function attachKrisp(ctx: AudioContext, micTrack: MediaStreamTrack,
       // The same steps LiveKit takes for a published track's processor (LocalAudioTrack.setProcessor, then onPublish),
       // but on the raw microphone, which we don't publish: we publish the processed voice.
       // init turns the browser's noise suppression off on the mic and builds the filter in our AudioContext.
-      await p.init({ kind: Track.Kind.Audio, track: micTrack, audioContext: ctx });
+      await p.init({ kind: "audio" as Track.Kind.Audio, track: micTrack, audioContext: ctx });
       await p.onPublish(room); // starts switching on (checks the project); doesn't wait for it
       await p.setEnabled(true); // waits for that attempt (they share a lock); tries again if it failed
       return p.isEnabled() && p.processedTrack ? p.processedTrack : null;

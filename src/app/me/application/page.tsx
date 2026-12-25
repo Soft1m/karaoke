@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/data/session";
 import { getActiveEvent } from "@/lib/data/events";
 import { getQueue } from "@/lib/data/queue";
 import { createClient } from "@/lib/supabase/server";
+import { getNotes } from "@/lib/data/notes";
 import { isRegistrationOpen } from "@/lib/domain/event";
 import { format } from "@/lib/i18n/config";
 import { Badge, ButtonLink, Card, PageHeader } from "@/components/ui";
@@ -32,7 +33,7 @@ export default async function MyApplicationPage() {
   const supabase = await createClient();
   const { data: mine } = await supabase
     .from("performances")
-    .select("*, performance_participants(user_id, display_name, created_at)")
+    .select("id, event_id, owner_user_id, owner_display_name, song_title, artist, track_url, performance_type, application_status, queue_status, performance_participants(user_id, display_name, created_at)")
     .eq("event_id", event.id)
     .eq("owner_user_id", current.id)
     .neq("application_status", "cancelled")
@@ -61,7 +62,7 @@ export default async function MyApplicationPage() {
         song_title: mine.song_title,
         artist: mine.artist,
         track_url: mine.track_url,
-        additional_notes: mine.additional_notes ?? "",
+        additional_notes: (await getNotes([mine.id])).get(mine.id) ?? "",
         participants: [...mine.performance_participants]
           .sort((x, y) => x.created_at.localeCompare(y.created_at))
           .map(({ user_id, display_name }) => ({ user_id, display_name })),

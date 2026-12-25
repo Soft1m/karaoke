@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
-import { AudioPresets, Room, RoomEvent, Track } from "livekit-client";
+import type { Room } from "livekit-client";
 import { Button, Icon, cn } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { format } from "@/lib/i18n/config";
@@ -33,6 +33,8 @@ type Rig = {
   streams: MediaStream[];
   latencyMs: number;
   micTrack: MediaStreamTrack;
+  /** The constraints the mic was opened with, to tell whether a new setting needs opening it again. */
+  opened: string;
   gate: Gate;
   voiceMeter: AnalyserNode;
   musicMeter: AnalyserNode;
@@ -140,13 +142,19 @@ export function GoLive({
     if (r.krisp) {
       const k = r.krisp;
       r.krisp = null;
-      r.useInput(null);
+      r.useInput(r.micTrack);
       await k.destroy();
     }
-    // Krisp mode: Standard until Krisp starts loading (it turns the browser filter off then), and again if it can't start.
-    await r.micTrack.applyConstraints(micConstraints(withoutKrisp(mode))).catch(() => {});
-    if (mode !== "krisp") return;
+    if (mode !== "krisp") {
+      await reopenMic(r, mode);
+      return;
+    }
     setKrispStarting(true);
+    await krispSupported(); // loads the filter's code first, so the mic is without the browser filter only briefly
+    if (rig.current !== r || gen !== noiseGen.current || !(await reopenMic(r, mode))) {
+      if (!unmounted.current) setKrispStarting(false);
+      return;
+    }
     const k = await attachKrisp(r.ctx, r.micTrack, r.room);
     if (!unmounted.current) setKrispStarting(false);
     if (rig.current !== r || gen !== noiseGen.current) {
@@ -159,6 +167,40 @@ export function GoLive({
     }
     r.krisp = k;
     r.useInput(k.track);
+  };
+
+  /**
+   * The browser applies its mic processing only when the microphone is opened (Chrome ignores applyConstraints for it),
+   * so a new setting on air means a new track. The old one is released first: while it is open, Chrome hands back the
+   * same source with the old processing. The voice drops out for a moment; the music and the picture don't.
+   */
+  const reopenMic = async (r: Rig, mode: NoiseMode): Promise<boolean> => {
+    const audio = micConstraints(mode);
+    const wanted = JSON.stringify(audio);
+    if (wanted === r.opened) return true;
+    const previous = r.opened;
+    r.micTrack.stop();
+    let opened = wanted;
+    let stream = await navigator.mediaDevices.getUserMedia({ audio }).catch((e) => void console.error(e));
+    if (!stream) {
+      opened = previous; // better the old setting than no voice
+      stream = await navigator.mediaDevices.getUserMedia({ audio: JSON.parse(previous) as MediaTrackConstraints }).catch((e) => void console.error(e));
+    }
+    if (rig.current !== r) {
+      stream?.getTracks().forEach((tr) => tr.stop());
+      return false;
+    }
+    if (!stream) {
+      r.opened = "";
+      setNoiseNote(t.micLost);
+      return false;
+    }
+    r.streams.push(stream);
+    r.micTrack = stream.getAudioTracks()[0];
+    r.opened = opened;
+    r.useInput(r.micTrack);
+    if (opened !== wanted) setNoiseNote(t.noiseSwitchFailed);
+    return opened === wanted;
   };
 
   const voiceBar = useRef<HTMLDivElement>(null);
@@ -224,7 +266,8 @@ export function GoLive({
 
       // 2) Microphone, with the browser processing the performer chose (Krisp is added once the room is connected).
       const ms = loadMic();
-      const mic = await navigator.mediaDevices.getUserMedia({ audio: micConstraints(withoutKrisp(ms.noise)) });
+      const micAudio = micConstraints(withoutKrisp(ms.noise));
+      const mic = await navigator.mediaDevices.getUserMedia({ audio: micAudio });
       streams.push(mic);
 
       // 3) Two chains on one AudioContext (one clock). No volumes or delays are applied here —
@@ -250,6 +293,7 @@ export function GoLive({
       musicSrc.connect(musicMeter);
 
       // 4) Publish voice, music and the picture
+      const { AudioPresets, Room, RoomEvent, Track } = await import("livekit-client");
       room = new Room({ adaptiveStream: false, dynacast: false });
       await room.connect(tok.url, tok.token, { autoSubscribe: false });
       const lp = room.localParticipant;
@@ -278,7 +322,7 @@ export function GoLive({
         video.addEventListener("ended", () => void stop());
       }
 
-      rig.current = { room, ctx, streams, latencyMs, voiceMeter, musicMeter, micTrack: mic.getAudioTracks()[0], gate, useInput, krisp: null };
+      rig.current = { room, ctx, streams, latencyMs, voiceMeter, musicMeter, micTrack: mic.getAudioTracks()[0], opened: JSON.stringify(micAudio), gate, useInput, krisp: null };
       // A dropped connection (network, server) must not leave the screen saying "on air".
       const liveRoom = room;
       liveRoom.on(RoomEvent.Disconnected, () => {
@@ -364,6 +408,8 @@ export function GoLive({
 
   useEffect(() => {
     unmounted.current = false;
+    // The broadcast code is big and only needed on air: fetch it in the background, after the page is usable.
+    void import("livekit-client").catch(() => {});
     return () => {
       unmounted.current = true;
       void stop();

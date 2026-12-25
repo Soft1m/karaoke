@@ -6,6 +6,7 @@ import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import type { LyricLine } from "@/lib/domain/lyrics";
 import { isAirChoiceActive, pickOnAir, type AirChoice } from "@/lib/domain/stage";
 import { LyricsView } from "@/components/karaoke/lyrics-view";
+import { StageVisualizer, VISUAL_MODES, type VisualMode } from "@/components/stage/visualizer";
 import { Slider } from "@/components/live/go-live";
 import { AirPanel } from "./air-panel";
 import { HostMixer } from "./host-mixer";
@@ -28,7 +29,17 @@ type Pos = {
 };
 type View = "auto" | "lyrics" | "screen";
 /** The host's own settings — independent of the performer's, remembered in this browser. */
-type HostSettings = { volume: number; voiceVol: number; musicVol: number; syncMs: number; lyricsDelay: number; view: View };
+type HostSettings = {
+  volume: number;
+  voiceVol: number;
+  musicVol: number;
+  syncMs: number;
+  lyricsDelay: number;
+  view: View;
+  /** The stage window's moving background, and how many times "next pattern" was pressed. */
+  visual: VisualMode;
+  visualStep: number;
+};
 type Mixer = {
   ctx: AudioContext;
   voiceBus: GainNode;
@@ -36,6 +47,8 @@ type Mixer = {
   voiceDelay: DelayNode;
   musicDelay: DelayNode;
   master: GainNode;
+  /** Voice and music together before the host's volume: what the visualizer follows. */
+  visual: GainNode;
   voiceMeter: AnalyserNode;
   musicMeter: AnalyserNode;
   sources: Map<string, { node: MediaStreamAudioSourceNode; el: HTMLMediaElement; bus: GainNode; identity: string }>;
@@ -44,7 +57,7 @@ type Mixer = {
 const STORAGE_KEY = "karaoke.live.host.v2"; // v2: absolute settings (performer sends unmixed audio)
 /** Who the host put on air. Its own key: a live decision shared with the output window, not a saved setting. */
 const AIR_KEY = "karaoke.live.host.air";
-const DEFAULTS: HostSettings = { volume: 100, voiceVol: 100, musicVol: 80, syncMs: 80, lyricsDelay: 150, view: "auto" };
+const DEFAULTS: HostSettings = { volume: 100, voiceVol: 100, musicVol: 80, syncMs: 80, lyricsDelay: 150, view: "auto", visual: "milkdrop", visualStep: 0 };
 const STALE_MS = 1500;
 const OUTPUT_CHANNEL = "karaoke-stage-output";
 const OUTPUT_URL = "/admin/stage/output";
@@ -103,7 +116,10 @@ function buildMixer(): Mixer {
   voiceDelay.connect(voiceMeter);
   musicDelay.connect(musicMeter);
   master.connect(lim).connect(ctx.destination);
-  return { ctx, voiceBus, musicBus, voiceDelay, musicDelay, master, voiceMeter, musicMeter, sources: new Map() };
+  const visual = ctx.createGain();
+  voiceDelay.connect(visual);
+  musicDelay.connect(visual);
+  return { ctx, voiceBus, musicBus, voiceDelay, musicDelay, master, visual, voiceMeter, musicMeter, sources: new Map() };
 }
 
 /**
@@ -243,6 +259,19 @@ export function HostStage({
     w.focus();
     setOutputNote(fresh ? "opened" : "focused");
   };
+
+  // The stage window is what Discord sees, so it has no visual controls of its own: V switches the background,
+  // N moves to the next pattern.
+  useEffect(() => {
+    if (variant !== "output") return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.code === "KeyV") update({ visual: VISUAL_MODES[(VISUAL_MODES.indexOf(settingsRef.current.visual) + 1) % VISUAL_MODES.length] });
+      if (e.code === "KeyN") update({ visualStep: settingsRef.current.visualStep + 1 });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [variant]);
 
   const update = (patch: Partial<HostSettings>) =>
     setSettings((s) => {
@@ -512,12 +541,22 @@ export function HostStage({
         !showScreen && "bg-[image:var(--stage-backdrop)]",
       )}
     >
+      {variant === "output" && settings.visual !== "off" && mixer.current && (
+        <StageVisualizer
+          mode={settings.visual}
+          step={settings.visualStep}
+          ctx={mixer.current.ctx}
+          input={mixer.current.visual}
+          // Dimmed under the words, so they stay easy to read.
+          className={cn("pointer-events-none absolute inset-0 h-full w-full", lines?.length && !showScreen ? "opacity-60" : "opacity-90")}
+        />
+      )}
       <video
         ref={videoRef}
         autoPlay
         playsInline
         muted
-        className={cn("w-full object-contain", fill ? "h-full" : "aspect-video", !showScreen && "hidden")}
+        className={cn("relative w-full object-contain", fill ? "h-full" : "aspect-video", !showScreen && "hidden")}
       />
       {!showScreen &&
         (lines?.length ? (
@@ -528,7 +567,7 @@ export function HostStage({
             className={fill ? (current ? "h-[calc(100%-8rem)] sm:h-[calc(100%-11rem)]" : "h-full") : "h-[60vh]"}
           />
         ) : (
-          <div className={cn("flex items-center justify-center px-6 text-center text-stage-text/70", fill ? "h-full text-xl" : "h-40 text-sm")}>
+          <div className={cn("relative flex items-center justify-center px-6 text-center text-stage-text/70", fill ? "h-full text-xl" : "h-40 text-sm")}>
             {current ? (settings.view === "screen" ? t.noScreen : t.noLyrics) : live.length > 0 ? t.airNobody : t.waiting}
           </div>
         ))}
@@ -675,6 +714,32 @@ export function HostStage({
               ))}
             </div>
             {autoScreen && <span className="text-sm text-muted">{t.autoScreenNote}</span>}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span id="visual-label" className="text-sm font-medium">
+              {t.visualLabel}
+            </span>
+            <div role="radiogroup" aria-labelledby="visual-label" className="flex rounded-md border border-border p-0.5">
+              {VISUAL_MODES.map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="radio"
+                  aria-checked={settings.visual === v}
+                  onClick={() => update({ visual: v })}
+                  className={cn("h-8 rounded px-3 text-sm", settings.visual === v ? "bg-accent text-inverse" : "text-muted hover:text-text")}
+                >
+                  {v === "milkdrop" ? t.visualMilkdrop : v === "bars" ? t.visualBars : t.visualOff}
+                </button>
+              ))}
+            </div>
+            {settings.visual === "milkdrop" && (
+              <Button size="sm" variant="secondary" onClick={() => update({ visualStep: settings.visualStep + 1 })}>
+                {t.visualNext}
+              </Button>
+            )}
+            <span className="text-sm text-muted">{t.visualHint}</span>
           </div>
 
           {stageVisual(false)}

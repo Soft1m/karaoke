@@ -6,14 +6,18 @@ import { Badge, Button, ButtonLink, Icon, Input, cn } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { format } from "@/lib/i18n/config";
 import {
+  NO_TIMING,
   finalizeTimings,
   formatTime,
+  linesStamp,
+  parseOwnTiming,
   solveTiming,
   syncLevel,
   syncTargetLine,
   toTrackTime,
   type LyricLine,
   type SyncAnchor,
+  type Timing,
 } from "@/lib/domain/lyrics";
 import type { LiveStatus } from "@/lib/domain/live";
 import { getYouTubeVideoId } from "@/lib/domain/media";
@@ -40,6 +44,7 @@ const OFFSET_LIMIT = 300_000;
 const mmss = (ms: number) => formatTime(ms).slice(0, 5);
 type Mode = "singer" | "minus";
 const OWN_LYRICS_KEY = "karaoke.stage.ownLyrics.v1";
+const originalTimingKey = (performanceId: string) => `karaoke.stage.originalTiming.v1:${performanceId}`;
 
 type Props = {
   performanceId: string;
@@ -97,32 +102,57 @@ export function KaraokeStage(props: Props) {
   // --- Lyrics & timing ------------------------------------------------------------------------
   const [lines, setLines] = useState<LyricLine[] | null>(props.initialLines?.length ? props.initialLines : null);
   const [sourceTitle, setSourceTitle] = useState(props.initialSourceTitle);
-  const [offsetMs, setOffsetMs] = useState(props.initialOffsetMs);
-  const [rate, setRate] = useState(props.initialRate || 1);
+  // Two recordings, two corrections: the saved one (database) belongs to the minus, "with voice" keeps its own in
+  // this browser. Only one video to play → there is only the saved one.
+  const [saved, setSaved] = useState<Timing>({ offsetMs: props.initialOffsetMs, rate: props.initialRate || 1 });
+  const [original, setOriginal] = useState<Timing>(NO_TIMING);
+  const onOriginal = mode === "singer" && !!singerId && !!minusId;
+  const { offsetMs, rate } = onOriginal ? original : saved;
   const offsetRef = useRef(offsetMs);
   const rateRef = useRef(rate);
+  offsetRef.current = offsetMs;
+  rateRef.current = rate;
+  const stamp = linesStamp(lines);
+  useEffect(() => {
+    try {
+      setOriginal(parseOwnTiming(window.localStorage.getItem(originalTimingKey(performanceId)), stamp));
+    } catch {
+      /* storage unavailable */
+    }
+  }, [performanceId, stamp]);
   const [anchors, setAnchors] = useState<SyncAnchor[]>([]);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const applyTiming = (o: number, r = rateRef.current) => {
-    const next = Math.round(Math.max(-OFFSET_LIMIT, Math.min(OFFSET_LIMIT, o)));
-    offsetRef.current = next;
-    rateRef.current = r;
-    setOffsetMs(next);
-    setRate(r);
+    const next: Timing = { offsetMs: Math.round(Math.max(-OFFSET_LIMIT, Math.min(OFFSET_LIMIT, o))), rate: r };
+    offsetRef.current = next.offsetMs;
+    rateRef.current = next.rate;
+    if (onOriginal) {
+      setOriginal(next);
+      try {
+        window.localStorage.setItem(originalTimingKey(performanceId), JSON.stringify({ ...next, stamp }));
+      } catch {
+        /* storage unavailable: the correction still works until the page is closed */
+      }
+      return;
+    }
+    setSaved(next);
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(async () => {
-      const saved = await setTimingAction(performanceId, next, r).catch(() => ({ ok: false }));
-      setActionError(saved.ok ? null : s.saveFailed);
+      const result = await setTimingAction(performanceId, next.offsetMs, next.rate).catch(() => ({ ok: false }));
+      setActionError(result.ok ? null : s.saveFailed);
     }, 700);
   };
-  /** New lines come with their own timing: drop the old offset, sync points and any save still waiting. */
+  /** New lines come with their own timing: drop both corrections, sync points and any save still waiting. */
   const resetTiming = (o = 0, r = 1) => {
     if (saveTimer.current) clearTimeout(saveTimer.current);
-    offsetRef.current = o;
-    rateRef.current = r;
-    setOffsetMs(o);
-    setRate(r);
+    setSaved({ offsetMs: o, rate: r });
+    setOriginal(NO_TIMING);
+    try {
+      window.localStorage.removeItem(originalTimingKey(performanceId));
+    } catch {
+      /* storage unavailable */
+    }
     setAnchors([]);
   };
   // "Change song / versions" replaces the lyrics on the server; the refreshed props must reach the open screen.
@@ -453,13 +483,8 @@ export function KaraokeStage(props: Props) {
                 videoDurationMs={yt.duration}
                 t={t.autoSync}
                 onApplied={(next) => {
-                  if (saveTimer.current) clearTimeout(saveTimer.current);
                   setLines(next);
-                  offsetRef.current = 0;
-                  rateRef.current = 1;
-                  setOffsetMs(0);
-                  setRate(1);
-                  setAnchors([]);
+                  resetTiming();
                 }}
               />
             </section>
@@ -493,6 +518,7 @@ export function KaraokeStage(props: Props) {
                 ))}
               </div>
               <p className="drawer-hint">{k.offsetHint}</p>
+              {!!singerId && !!minusId && <p className="drawer-hint">{k.offsetPerVersion}</p>}
               {actionError && (
                 <p role="alert" className="text-sm text-danger">
                   {actionError}
