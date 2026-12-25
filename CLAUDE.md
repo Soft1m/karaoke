@@ -34,6 +34,7 @@ The site is in English and Ukrainian.
 
 ## Owner decisions (keep)
 - Applications are auto-approved. **Solo only** (duet and group were removed).
+- The karaoke screen has a full-screen lyrics view with the Winamp background (`components/karaoke/theater.tsx`); it is the same element the broadcast is cropped from, so never move or re-mount the player.
 - **No voting and no rating on the site.** The voting tables and RPCs are still in the database (old data kept); no UI uses them.
 - No CSV export. Account deletion has a 7-day grace period.
 - Hosting is free tier; the site lives for about a month. Budget for paid services: up to $100 in total. Ask before any subscription.
@@ -58,7 +59,7 @@ The site is in English and Ukrainian.
 - Figma design-system file: https://www.figma.com/design/zgF8F6grO5ojsndb17Nyus
 
 ## Open items
-- **After the `bugs-and-speed` release reaches production:** apply `20261225020000_private_organizer_notes.sql` (until then `performances.additional_notes` is readable by anyone through the API). Applying it earlier breaks the older admin queue. A new column on `performances` must be added to that migration's select grant.
+- `performances.additional_notes` is private: `20261225020000_private_organizer_notes.sql` is applied right after the `bugs-and-speed` release (check the migration list) and the app reads notes through `performance_notes()`. A new column on `performances` must be added to that migration's select grant.
 - Production still has 2 test performances; the start time is 10 Jan 2027 15:21 Kyiv (owner has not changed it).
 - Not verified: YouTube playback, live queue updates in two browsers, iPhone/Safari, Ukrainian sync on a real sung song, load on production, a full rehearsal into Discord.
 - YouTube search: 100 `search.list` calls a day, the site uses 2 per song. Results are not stored in the database.
