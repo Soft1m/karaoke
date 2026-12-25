@@ -34,6 +34,7 @@ The site is in English and Ukrainian.
 
 ## Owner decisions (keep)
 - Applications are auto-approved. **Solo only** (duet and group were removed).
+- The karaoke screen has a full-screen lyrics view with the Winamp background (`components/karaoke/theater.tsx`); it is the same element the broadcast is cropped from, so never move or re-mount the player.
 - **No voting and no rating on the site.** The voting tables and RPCs are still in the database (old data kept); no UI uses them.
 - No CSV export. Account deletion has a 7-day grace period.
 - Hosting is free tier; the site lives for about a month. Budget for paid services: up to $100 in total. Ask before any subscription.
