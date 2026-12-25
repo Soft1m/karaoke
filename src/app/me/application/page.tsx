@@ -7,7 +7,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getNotes } from "@/lib/data/notes";
 import { isRegistrationOpen } from "@/lib/domain/event";
 import { format } from "@/lib/i18n/config";
-import { Badge, ButtonLink, Card, PageHeader } from "@/components/ui";
+import { Badge, ButtonLink, Card, PageHeader, cn } from "@/components/ui";
+import { MAX_SONGS, pickSong, songSlots } from "@/lib/domain/songs";
 import { RealtimeRefresh } from "@/components/features/realtime-refresh";
 import { ApplicationForm, type ApplicationInitial } from "./application-form";
 import { CancelApplicationButton } from "./cancel-button";
@@ -17,7 +18,10 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t.application.title };
 }
 
-export default async function MyApplicationPage() {
+type Search = { song?: string; saved?: string; cancelled?: string };
+
+export default async function MyApplicationPage({ searchParams }: { searchParams: Promise<Search> }) {
+  const query = await searchParams;
   const [{ t }, current, event] = await Promise.all([getDictionary(), requireUser("/me/application"), getActiveEvent()]);
   const a = t.application;
 
@@ -31,24 +35,21 @@ export default async function MyApplicationPage() {
   }
 
   const supabase = await createClient();
-  const { data: mine } = await supabase
+  // Every row of this member for the event: cancelled ones matter too, a sung song keeps its place.
+  const { data: rows, error } = await supabase
     .from("performances")
     .select("id, event_id, owner_user_id, owner_display_name, song_title, artist, track_url, performance_type, application_status, queue_status, performance_participants(user_id, display_name, created_at)")
     .eq("event_id", event.id)
     .eq("owner_user_id", current.id)
-    .neq("application_status", "cancelled")
-    .maybeSingle();
+    .order("created_at");
+  // An empty form after a failed read would invite a second copy of the same song.
+  if (error) throw new Error(error.message);
 
   const open = isRegistrationOpen(event);
-  // On stage or already sung (a cancelled row counts too): no edit, cancel or second application.
-  // The database enforces the same rule; this only replaces a form that would fail.
-  const { count: performedCount } = await supabase
-    .from("performances")
-    .select("id", { count: "exact", head: true })
-    .eq("event_id", event.id)
-    .eq("owner_user_id", current.id)
-    .in("queue_status", ["performing", "completed"]);
-  const performed = (performedCount ?? 0) > 0;
+  const { songs, canAdd } = songSlots(rows ?? []);
+  const mine = pickSong(songs, query.song, canAdd);
+  // On stage or already sung: no edit or cancel. The database enforces the same rule.
+  const performed = !!mine && (mine.queue_status === "performing" || mine.queue_status === "completed");
   let position: number | null = null;
   if (mine?.application_status === "approved" && ["waiting", "next"].includes(mine.queue_status)) {
     const queue = (await getQueue(event.id)).filter((q) => q.queue_status === "waiting" || q.queue_status === "next");
@@ -76,6 +77,41 @@ export default async function MyApplicationPage() {
       <PageHeader title={performed ? a.title : mine ? a.editTitle : a.newTitle}>
         <span className="text-sm text-muted">{event.name}</span>
       </PageHeader>
+
+      {songs.length > 0 && (
+        // Plain links (a full page load): switching songs through the client router was sometimes ignored.
+        <nav aria-label={a.songs} className="flex flex-wrap items-center gap-2">
+          {songs.map((song, i) => (
+            <a
+              key={song.id}
+              href={`/me/application?song=${song.id}`}
+              aria-current={song.id === mine?.id ? "page" : undefined}
+              className={cn(
+                "max-w-full truncate rounded-md border px-3 py-2 text-sm font-semibold",
+                song.id === mine?.id ? "border-accent bg-accent text-inverse" : "border-border bg-surface text-text hover:border-accent",
+              )}
+            >
+              {format(a.songNumber, { n: i + 1 })} · {song.song_title}
+            </a>
+          ))}
+          {open && canAdd && (
+            <a
+              href="/me/application?song=new"
+              aria-current={!mine ? "page" : undefined}
+              className={cn("rounded-md border border-dashed px-3 py-2 text-sm font-semibold", !mine ? "border-accent bg-accent text-inverse" : "border-border-strong text-accent hover:border-accent")}
+            >
+              + {a.addSong}
+            </a>
+          )}
+          <span className="basis-full text-sm text-muted">{format(a.songsHint, { n: MAX_SONGS })}</span>
+        </nav>
+      )}
+
+      {query.cancelled && (
+        <Card role="status" className="text-muted">
+          {a.cancelled}
+        </Card>
+      )}
 
       {mine && (
         <Card className="flex flex-wrap items-center gap-3">
@@ -106,12 +142,17 @@ export default async function MyApplicationPage() {
             </Card>
           )}
         </>
+      ) : open && !mine && !canAdd ? (
+        <Card role="status" className="text-muted">
+          {a.errors.limitReached}
+        </Card>
       ) : open ? (
         <>
-          <ApplicationForm eventId={event.id} initial={initial} isEdit={!!mine} t={t} />
+          {/* a new key per song: the fields of one must never be saved over another */}
+          <ApplicationForm key={mine?.id ?? "new"} eventId={event.id} performanceId={mine?.id} initial={initial} saved={!!query.saved} t={t} />
           {mine && (
             <div className="border-t border-border pt-6">
-              <CancelApplicationButton id={mine.id} label={a.cancel} confirmLabel={a.cancelConfirm} failedLabel={t.common.somethingWentWrong} />
+              <CancelApplicationButton key={mine.id} id={mine.id} label={a.cancel} confirmLabel={a.cancelConfirm} failedLabel={t.common.somethingWentWrong} />
             </div>
           )}
         </>

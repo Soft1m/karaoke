@@ -1,7 +1,7 @@
 "use client";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { Avatar, Button, Card, Field, Input, Textarea } from "@/components/ui";
-import { submitWith } from "@/components/ui/use-form-submit";
+import { submitWith, useUnstick } from "@/components/ui/use-form-submit";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { format } from "@/lib/i18n/config";
 import type { PerformanceType } from "@/lib/domain/application";
@@ -19,25 +19,27 @@ export type ApplicationInitial = {
   participants: Participant[];
 };
 
-type FormProps = { eventId: string; initial: ApplicationInitial; isEdit: boolean; t: Dictionary };
+type FormProps = {
+  eventId: string;
+  /** The application being edited; none for a new song. */
+  performanceId?: string;
+  initial: ApplicationInitial;
+  /** Just created: say so. */
+  saved: boolean;
+  t: Dictionary;
+};
 
-/**
- * Cancelling turns an edit form back into a new one in the same place on the page, so React would keep the old
- * text and the "saved" message. A new key gives an empty form; the first save (new → edit) keeps the form as is.
- */
-export function ApplicationForm(props: FormProps) {
-  const [wasEdit, setWasEdit] = useState(props.isEdit);
-  const [cancels, setCancels] = useState(0);
-  if (wasEdit !== props.isEdit) {
-    setWasEdit(props.isEdit);
-    if (!props.isEdit) setCancels(cancels + 1);
-  }
-  return <ApplicationFields key={cancels} {...props} cancelled={cancels > 0 && !props.isEdit} />;
-}
-
-function ApplicationFields({ eventId, initial, isEdit, cancelled, t }: FormProps & { cancelled: boolean }) {
+export function ApplicationForm({ eventId, performanceId, initial, saved, t }: FormProps) {
+  const isEdit = !!performanceId;
   const a = t.application;
-  const [state, action, pending] = useActionState<ApplicationFormState, FormData>(saveApplication, { status: "idle" });
+  const [state, action, pending] = useActionState<ApplicationFormState, FormData>(async (prev, formData) => {
+    const next = await saveApplication(prev, formData);
+    // A new song has its own address: without it the next save would create yet another one. A full page load,
+    // because the client router sometimes dropped a redirect sent by the action.
+    if (next.status === "created") window.location.replace(`/me/application?song=${next.id}&saved=1`);
+    return next;
+  }, { status: "idle" });
+  useUnstick(pending);
   const [selection, setSelection] = useState<SongSelection | null>(null);
   // "Lyrics are on the video": known only for a track picked or typed now; "" leaves the saved value alone.
   const [videoHasLyrics, setVideoHasLyrics] = useState<"" | "0" | "1">("");
@@ -62,6 +64,7 @@ function ApplicationFields({ eventId, initial, isEdit, cancelled, t }: FormProps
   return (
     <form ref={formRef} onSubmit={submitWith(action)} className="space-y-6" noValidate>
       <input type="hidden" name="event_id" value={eventId} />
+      <input type="hidden" name="performance_id" value={performanceId ?? ""} />
       <input type="hidden" name="performance_type" value="solo" />
       <input type="hidden" name="participants" value="[]" />
       <input type="hidden" name="video_has_lyrics" value={videoHasLyrics} />
@@ -118,12 +121,11 @@ function ApplicationFields({ eventId, initial, isEdit, cancelled, t }: FormProps
       </Card>
 
       <div className="flex flex-wrap items-center gap-4">
-        <Button type="submit" size="lg" disabled={pending}>
+        <Button type="submit" size="lg" disabled={pending || state.status === "created"}>
           {pending ? a.submitting : isEdit ? a.update : a.submit}
         </Button>
         <p aria-live="polite" role="status" className="text-sm">
-          {state.status === "saved" && <span className="text-success">{a.saved}</span>}
-          {cancelled && state.status === "idle" && <span className="text-muted">{a.cancelled}</span>}
+          {(state.status === "saved" || (saved && state.status === "idle")) && <span className="text-success">{a.saved}</span>}
           {errors.form && <span className="text-danger">{msg(errors.form)}</span>}
         </p>
       </div>

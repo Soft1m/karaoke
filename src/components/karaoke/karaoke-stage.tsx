@@ -36,6 +36,8 @@ import { LinesEditor } from "./lines-editor";
 import { SongPicker } from "./song-picker";
 import { AutoSync } from "./auto-sync";
 import { GoLive } from "@/components/live/go-live";
+import { StageVisualizer, VISUAL_MODES } from "@/components/stage/visualizer";
+import { TheaterBar, useOwnSound, useVisualMode, type VisualSource } from "./theater";
 
 /** Keys in the settings tiles: full tile width; a long label wraps instead of overflowing the key. */
 const tileKey = "h-auto min-h-11 w-full whitespace-normal py-2 text-center leading-tight";
@@ -290,6 +292,71 @@ export function KaraokeStage(props: Props) {
     yt.setVolume(v);
   };
 
+  // ── Full screen lyrics ──────────────────────────────────────────────
+  // The same element that the broadcast is cut from, only spread over the screen: the player is not re-created,
+  // and the host's picture follows. `native` = the browser's own full screen (iPhone has none for this).
+  const [theater, setTheater] = useState(false);
+  const [native, setNative] = useState(false);
+  const [visual, setVisual] = useVisualMode();
+  const [visualStep, setVisualStep] = useState(0);
+  const [onAirSound, setOnAirSound] = useState<VisualSource | null>(null);
+  const own = useOwnSound(theater && !onAirSound);
+  const sound = onAirSound ?? own.source;
+  const theaterButton = useRef<HTMLButtonElement>(null);
+  const goNative = () => void showRef.current?.requestFullscreen?.().catch(() => {});
+  const openTheater = () => {
+    setPanel("none");
+    setTheater(true);
+    goNative();
+  };
+  const closeTheater = useCallback(() => {
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    setTheater(false);
+  }, []);
+  // Back to where the singer was, however the view was left (the key, Esc or the browser's own exit).
+  // Only once the browser's full screen is over: until then nothing outside it takes focus.
+  const wasTheater = useRef(false);
+  useEffect(() => {
+    if (theater) wasTheater.current = true;
+    else if (!native && wasTheater.current) {
+      wasTheater.current = false;
+      theaterButton.current?.focus({ preventScroll: true });
+    }
+  }, [theater, native]);
+  const askingForSound = own.asking;
+  const wanted = useRef(false);
+  useEffect(() => {
+    wanted.current = theater;
+  }, [theater]);
+  useEffect(() => {
+    const onChange = () => {
+      const full = document.fullscreenElement === showRef.current;
+      setNative(full);
+      // Granted only after the singer had already left the view (a slow computer): give it back.
+      if (full && !wanted.current) void document.exitFullscreen().catch(() => {});
+      // Esc leaves the browser's full screen: leave the view with it (but not when Chrome's share dialog did that).
+      if (!full && !askingForSound.current) setTheater(false);
+    };
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, [askingForSound]);
+  useEffect(() => {
+    if (!theater) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "Escape") closeTheater();
+      else if (e.code === "KeyV") setVisual(VISUAL_MODES[(VISUAL_MODES.indexOf(visual) + 1) % VISUAL_MODES.length]);
+      else if (e.code === "KeyN") setVisualStep((n) => n + 1);
+    };
+    window.addEventListener("keydown", onKey);
+    const scroll = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = scroll;
+    };
+  }, [theater, visual, setVisual, closeTheater]);
+
   const showOurLyrics = !minusVideoShowsLyrics || ownLyrics;
   const embedBlocked = yt.status === "error" && [100, 101, 150].includes(yt.errorCode ?? 0);
   const noVersions = !singerId && !getYouTubeVideoId(props.trackUrl);
@@ -425,17 +492,9 @@ export function KaraokeStage(props: Props) {
             <Icon name={bigVideo ? "shrink" : "expand"} />
           </Button>
         )}
-        <Button
-          size="sm"
-          variant="ghost"
-          aria-label={k.fullscreen}
-          onClick={() => {
-            // iOS Safari has no element fullscreen; never let the promise reject unhandled.
-            const req = document.fullscreenElement ? document.exitFullscreen?.() : stageRef.current?.requestFullscreen?.();
-            req?.catch(() => {});
-          }}
-        >
+        <Button ref={theaterButton} size="sm" variant="secondary" className="key-lit" onClick={openTheater}>
           <Icon name="fullscreen" />
+          {s.fullLyrics}
         </Button>
         <Button
           size="sm"
@@ -460,6 +519,7 @@ export function KaraokeStage(props: Props) {
           durationMs: clock.durationMs(),
         })}
         getCropElement={() => showRef.current}
+        onAudio={setOnAirSound}
         // Bring the lyrics on screen: the host's picture is cut from what the performer can see.
         onLive={() => setTimeout(() => showRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }), 300)}
         t={t.live}
@@ -640,16 +700,34 @@ export function KaraokeStage(props: Props) {
       )}
 
       {/* ── Stage ────────────────────────────────────────────────────── */}
-      <div ref={showRef} className={cn("grid scroll-mt-40 gap-3", showOurLyrics &&
-          // Wide enough for the player's own menu (quality, speed) to be usable; "bigger video" gives it most of the row.
-          (bigVideo ? "lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : "lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_30rem]"))}>
+      <div
+        ref={showRef}
+        className={
+          theater
+            ? "theater fixed inset-0 z-[60] overflow-hidden bg-[#04100e] text-stage-text"
+            : cn(
+                "grid scroll-mt-40 gap-3",
+                // Wide enough for the player's own menu (quality, speed) to be usable; "bigger video" gives it most of the row.
+                showOurLyrics && (bigVideo ? "lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : "lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_30rem]"),
+              )
+        }
+      >
+        {theater && sound && visual !== "off" && (
+          <StageVisualizer mode={visual} step={visualStep} ctx={sound.ctx} input={sound.input} className="absolute inset-0 h-full w-full opacity-85" />
+        )}
+        {/* Darkens the middle so the words stay readable over a bright pattern. */}
+        {theater && <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_75%_60%_at_center,rgb(0_0_0/0.62),rgb(0_0_0/0.1))]" />}
         {showOurLyrics && (
           <div
-            className={cn(
-              "order-2 overflow-hidden rounded-lg border border-accent/30 lg:order-1",
-              (lines || editing) && "min-h-[60vh] lg:min-h-[72vh]",
-              !editing && lines && timed ? "stage-surface bg-stage bg-[image:var(--stage-backdrop)] text-stage-text" : "bg-surface/60",
-            )}
+            className={
+              theater
+                ? "absolute inset-0 z-10 overflow-y-auto [&_.lyric-active]:text-[clamp(2.25rem,5vw,5.5rem)] [&_.lyric-future]:text-[clamp(1.25rem,2.4vw,2.5rem)] [&_.lyric-next]:text-[clamp(1.5rem,3.2vw,3.5rem)] [&_.lyric-past]:text-[clamp(1.125rem,2vw,2rem)] [&_.lyrics_p]:max-w-[min(92vw,80rem)]"
+                : cn(
+                    "order-2 overflow-hidden rounded-lg border border-accent/30 lg:order-1",
+                    (lines || editing) && "min-h-[60vh] lg:min-h-[72vh]",
+                    !editing && lines && timed ? "stage-surface bg-stage bg-[image:var(--stage-backdrop)] text-stage-text" : "bg-surface/60",
+                  )
+            }
           >
             {editing ? (
               <div className="flex h-[60vh] flex-col gap-2 p-3 lg:h-[72vh]">
@@ -670,7 +748,7 @@ export function KaraokeStage(props: Props) {
                 </div>
               </div>
             ) : lines && timed ? (
-              <LyricsView lines={lines} getMs={getMs} labels={{ getReady: k.getReady, end: k.end }} className="h-[60vh] lg:h-[72vh]" />
+              <LyricsView lines={lines} getMs={getMs} labels={{ getReady: k.getReady, end: k.end }} className={theater ? "h-full" : "h-[60vh] lg:h-[72vh]"} />
             ) : lines ? (
               <div className="h-[60vh] space-y-3 overflow-y-auto p-6 text-center lg:h-[72vh]">
                 <p className="text-sm text-warning">{k.notTimed}</p>
@@ -699,9 +777,19 @@ export function KaraokeStage(props: Props) {
           </div>
         )}
 
-        <div className={cn("order-1 space-y-2 lg:order-2", !showOurLyrics && "mx-auto w-full max-w-5xl")}>
+        <div
+          className={
+            theater
+              ? cn(
+                  "z-20 [&>:not(.theater-video)]:hidden",
+                  // Our words on screen: the player waits in the corner. Words in the video: it takes the middle.
+                  showOurLyrics ? "absolute right-3 top-3 w-[clamp(14rem,20vw,24rem)]" : "absolute left-1/2 top-1/2 w-[min(92vw,145vh)] -translate-x-1/2 -translate-y-1/2",
+                )
+              : cn("order-1 space-y-2 lg:order-2", !showOurLyrics && "mx-auto w-full max-w-5xl")
+          }
+        >
           {videoId ? (
-            <div className="relative aspect-video overflow-hidden rounded-lg border border-border bg-black">
+            <div className="theater-video relative aspect-video overflow-hidden rounded-lg border border-border bg-black">
               <div ref={mountRef} className="absolute inset-0 [&>iframe]:h-full [&>iframe]:w-full" />
               {yt.status === "loading" && <p className="absolute inset-0 flex items-center justify-center text-sm text-white/80">{k.loadingPlayer}</p>}
             </div>
@@ -720,6 +808,25 @@ export function KaraokeStage(props: Props) {
           {mode === "singer" && <Badge tone="success">{s.modeSingerHint}</Badge>}
           {mode === "minus" && showOurLyrics && lines && timed && <p className="text-sm text-warning">{s.minusDrift}</p>}
         </div>
+        {theater && (
+          <TheaterBar
+            playing={!!playing}
+            onPlayPause={() => (playing ? clock.pause() : clock.play())}
+            onRestart={() => clock.seekMs(0)}
+            volume={videoId ? volume : null}
+            onVolume={changeVolume}
+            mode={visual}
+            onMode={setVisual}
+            onNext={() => setVisualStep((n) => n + 1)}
+            canListen={!onAirSound && !own.listening}
+            onListen={() => void own.listen()}
+            listenFailed={own.failed}
+            native={native}
+            onNative={goNative}
+            onExit={closeTheater}
+            t={t}
+          />
+        )}
       </div>
     </div>
   );

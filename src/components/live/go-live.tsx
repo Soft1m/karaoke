@@ -69,6 +69,7 @@ export function GoLive({
   getState,
   getCropElement,
   onLive,
+  onAudio,
   t,
 }: {
   performanceId: string;
@@ -78,6 +79,8 @@ export function GoLive({
   getCropElement?: () => HTMLElement | null;
   /** Called once the broadcast is on air. */
   onLive?: () => void;
+  /** Voice and music together while on air (for the full-screen background); null when the broadcast ends. */
+  onAudio?: (source: { ctx: AudioContext; input: AudioNode } | null) => void;
   t: Dictionary["live"];
 }) {
   const [status, setStatus] = useState<Status>("idle");
@@ -216,6 +219,7 @@ export function GoLive({
     setKrispStarting(false);
     const k = r.krisp;
     r.krisp = null;
+    onAudio?.(null); // before the audio graph closes
     await k?.destroy();
     await r.room.disconnect().catch(() => {});
     r.streams.forEach((s) => s.getTracks().forEach((tr) => tr.stop()));
@@ -291,6 +295,10 @@ export function GoLive({
       const musicSrc = ctx.createMediaStreamSource(new MediaStream(tab.getAudioTracks()));
       musicSrc.connect(musicOut);
       musicSrc.connect(musicMeter);
+      // Not published: only what moves the singer's own background.
+      const picture = ctx.createGain();
+      voiceProcessed.connect(picture);
+      musicSrc.connect(picture);
 
       // 4) Publish voice, music and the picture
       const { AudioPresets, Room, RoomEvent, Track } = await import("livekit-client");
@@ -334,6 +342,7 @@ export function GoLive({
         return;
       }
       setStatus("live");
+      onAudio?.({ ctx, input: picture });
       onLive?.();
       // Krisp needs the connected room, so it starts now, in the background: the broadcast is already on.
       if (micRef.current.noise === "krisp") switchNoise("krisp");
