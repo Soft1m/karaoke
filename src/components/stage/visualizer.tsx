@@ -19,6 +19,10 @@ type Props = {
   mode: Exclude<VisualMode, "off">;
   /** Raised by the host to move to the next pattern. */
   step: number;
+  /** Show this pattern and stay on it until it changes: the stage window copying the singer's background. */
+  preset?: number;
+  /** Told which pattern is on screen. */
+  onPreset?: (index: number) => void;
   ctx: AudioContext;
   /** What the picture follows: voice and music together, before the host's volume. */
   input: AudioNode;
@@ -66,9 +70,14 @@ function runFrames(canvas: HTMLCanvasElement, resize: (w: number, h: number) => 
   };
 }
 
-function Milkdrop({ step, ctx, input, className, onUnsupported }: Props & { onUnsupported: () => void }) {
+function Milkdrop({ step, preset, onPreset, ctx, input, className, onUnsupported }: Props & { onUnsupported: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const next = useRef<(n: number) => void>(() => {});
+  const jump = useRef<(target: number | undefined) => void>(() => {});
+  const follow = useRef(preset);
+  follow.current = preset;
+  const report = useRef(onPreset);
+  report.current = onPreset;
   const unsupported = useRef(onUnsupported);
   unsupported.current = onUnsupported;
 
@@ -85,21 +94,30 @@ function Milkdrop({ step, ctx, input, className, onUnsupported }: Props & { onUn
       const butterchurn = interop(lib.default, "createVisualizer");
       const visualizer: Visualizer = butterchurn.createVisualizer(ctx, canvas, { width: canvas.clientWidth, height: canvas.clientHeight, pixelRatio: 1 });
       visualizer.connectAudio(input);
-      let index = Math.floor(Math.random() * presets.length);
+      let index = follow.current ?? Math.floor(Math.random() * presets.length);
       let timer: ReturnType<typeof setTimeout>;
+      const wait = () => {
+        clearTimeout(timer);
+        if (follow.current === undefined) timer = setTimeout(() => show(1, BLEND_S), PRESET_MS);
+      };
       const show = (n: number, blend: number) => {
         index = (index + n) % presets.length;
         visualizer.loadPreset(presets[index], blend);
-        clearTimeout(timer);
-        timer = setTimeout(() => show(1, BLEND_S), PRESET_MS);
+        report.current?.(index);
+        wait();
       };
       show(0, 0);
       next.current = (n) => show(n, BLEND_S);
+      jump.current = (target) => {
+        if (target === undefined || target % presets.length === index) wait();
+        else show((target - index + presets.length) % presets.length, BLEND_S);
+      };
       const stopFrames = runFrames(canvas, (w, h) => visualizer.setRendererSize(w, h), () => visualizer.render());
       cleanup = () => {
         stopFrames();
         clearTimeout(timer);
         next.current = () => {};
+        jump.current = () => {};
         try {
           visualizer.disconnectAudio(input);
         } catch {
@@ -118,9 +136,10 @@ function Milkdrop({ step, ctx, input, className, onUnsupported }: Props & { onUn
 
   const seen = useRef(step);
   useEffect(() => {
-    if (step !== seen.current) next.current(1);
+    if (step !== seen.current && follow.current === undefined) next.current(1);
     seen.current = step;
   }, [step]);
+  useEffect(() => jump.current(preset), [preset]);
 
   return <canvas ref={canvasRef} aria-hidden className={className} />;
 }

@@ -299,6 +299,7 @@ export function KaraokeStage(props: Props) {
   const [native, setNative] = useState(false);
   const [visual, setVisual] = useVisualMode();
   const [visualStep, setVisualStep] = useState(0);
+  const visualPreset = useRef(-1); // -1 until Milkdrop has put a pattern up
   const [onAirSound, setOnAirSound] = useState<VisualSource | null>(null);
   const own = useOwnSound(theater && !onAirSound);
   const sound = onAirSound ?? own.source;
@@ -517,6 +518,7 @@ export function KaraokeStage(props: Props) {
           videoHasLyrics: props.videoHasLyrics,
           trackMs: clock.getMs(),
           durationMs: clock.durationMs(),
+          visual: theater && (visual !== "milkdrop" || visualPreset.current >= 0) ? { mode: visual, preset: Math.max(0, visualPreset.current) } : undefined,
         })}
         getCropElement={() => showRef.current}
         onAudio={setOnAirSound}
@@ -713,16 +715,25 @@ export function KaraokeStage(props: Props) {
         }
       >
         {theater && sound && visual !== "off" && (
-          <StageVisualizer mode={visual} step={visualStep} ctx={sound.ctx} input={sound.input} className="absolute inset-0 h-full w-full opacity-85" />
+          <StageVisualizer
+            mode={visual}
+            step={visualStep}
+            onPreset={(i) => (visualPreset.current = i)}
+            ctx={sound.ctx}
+            input={sound.input}
+            className="absolute inset-0 h-full w-full opacity-85"
+          />
         )}
         {/* Darkens the middle so the words stay readable over a bright pattern. */}
-        {theater && <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_75%_60%_at_center,rgb(0_0_0/0.35),rgb(0_0_0/0.1))]" />}
+        {theater && <div aria-hidden className="stage-shade" />}
         {showOurLyrics && (
           <div
             className={
               theater
                 ? // Timed words sit in the middle with a backdrop; the editor and plain text use the whole screen.
-                  cn(!editing && lines && timed ? "lyrics-focus is-wide z-10" : "absolute inset-0 z-10 overflow-y-auto", "[&_.lyric-active]:text-[clamp(2rem,3.6vw,4.5rem)] [&_.lyric-future]:text-[clamp(1.25rem,2vw,2.25rem)] [&_.lyric-next]:text-[clamp(1.5rem,2.5vw,3rem)] [&_.lyric-past]:text-[clamp(1.125rem,1.7vw,1.875rem)]")
+                  !editing && lines && timed
+                    ? "lyrics-focus z-10"
+                    : "absolute inset-0 z-10 overflow-y-auto"
                 : cn(
                     "order-2 overflow-hidden rounded-lg border border-accent/30 lg:order-1",
                     (lines || editing) && "min-h-[60vh] lg:min-h-[72vh]",
