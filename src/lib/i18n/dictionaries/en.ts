@@ -640,6 +640,7 @@ export const en = {
     visualOff: "Off",
     visualNext: "Next pattern",
     visualHint: "Shown in the stage window. There, V changes the background and N the pattern.",
+    visualFollows: "The singer is in full screen, so the stage window shows their background. “Off” turns it off here too.",
     viewLabel: "Show on stage",
     viewAuto: "Auto",
     viewLyrics: "Lyrics",

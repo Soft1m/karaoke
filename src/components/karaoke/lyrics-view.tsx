@@ -93,13 +93,27 @@ export function LyricsView({
       box.scrollTo({ top, behavior: smooth && !reduce ? "smooth" : "auto" });
     };
     center(true);
+    // Lines also change size as they become sung. After a jump (seek, joining mid-song) that is every line above,
+    // so the first scroll lands far off: aim again once the sizes have settled.
+    let settle: ReturnType<typeof setTimeout>;
+    const aimAgain = (ms: number) => {
+      clearTimeout(settle);
+      settle = setTimeout(() => center(true), ms);
+    };
+    const onSettled = () => aimAgain(60);
+    aimAgain(450); // in case no size transition runs at all
+    box.addEventListener("transitionend", onSettled);
     let first = true; // a new observer reports the current size at once
     const watcher = new ResizeObserver(() => {
       if (!first) center(false);
       first = false;
     });
     watcher.observe(box);
-    return () => watcher.disconnect();
+    return () => {
+      clearTimeout(settle);
+      box.removeEventListener("transitionend", onSettled);
+      watcher.disconnect();
+    };
   }, [active, lines]);
 
   return (

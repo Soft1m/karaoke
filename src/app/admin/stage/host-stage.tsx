@@ -26,6 +26,7 @@ type Pos = {
   trackMs: number;
   durationMs: number;
   latencyMs: number | null;
+  visual: { mode: VisualMode; preset: number } | null;
 };
 type View = "auto" | "lyrics" | "screen";
 /** The host's own settings — independent of the performer's, remembered in this browser. */
@@ -432,6 +433,10 @@ export function HostStage({
               trackMs: Number(m.trackMs) || 0,
               durationMs: Number(m.durationMs) || 0,
               latencyMs: typeof m.latencyMs === "number" ? m.latencyMs : null,
+              visual:
+                VISUAL_MODES.includes(m.visual?.mode) && Number.isInteger(m.visual.preset) && m.visual.preset >= 0
+                  ? { mode: m.visual.mode as VisualMode, preset: m.visual.preset as number }
+                  : null,
             };
           } catch {
             /* ignore */
@@ -533,6 +538,10 @@ export function HostStage({
   const autoScreen = !!info && info.mode === "minus" && info.videoHasLyrics;
   const showScreen = hasScreen && (settings.view === "screen" || (settings.view === "auto" && (autoScreen || !lines?.length)));
 
+  // While the singer is in full screen the stage shows their background; "no background" here still wins.
+  const theirs = settings.visual === "off" ? null : (info?.visual ?? null);
+  const visual = theirs?.mode ?? settings.visual;
+
   const stageVisual = (fill: boolean) => (
     <div
       className={cn(
@@ -541,16 +550,17 @@ export function HostStage({
         !showScreen && "bg-[image:var(--stage-backdrop)]",
       )}
     >
-      {variant === "output" && settings.visual !== "off" && mixer.current && (
+      {variant === "output" && visual !== "off" && mixer.current && (
         <StageVisualizer
-          mode={settings.visual}
+          mode={visual}
           step={settings.visualStep}
+          preset={theirs?.preset}
           ctx={mixer.current.ctx}
           input={mixer.current.visual}
-          // Dimmed under the words, so they stay easy to read.
-          className={cn("pointer-events-none absolute inset-0 h-full w-full", lines?.length && !showScreen ? "opacity-60" : "opacity-90")}
+          className="pointer-events-none absolute inset-0 h-full w-full opacity-85"
         />
       )}
+      {fill && !showScreen && <div aria-hidden className="stage-shade" />}
       <video
         ref={videoRef}
         autoPlay
@@ -736,7 +746,7 @@ export function HostStage({
                 {t.visualNext}
               </Button>
             )}
-            <span className="text-sm text-muted">{t.visualHint}</span>
+            <span className="text-sm text-muted">{theirs ? t.visualFollows : t.visualHint}</span>
           </div>
 
           {stageVisual(false)}
