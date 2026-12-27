@@ -105,7 +105,8 @@ body {
 }
 
 /* Lyrics on a full screen: the singer's view and the stage window share these rules, so the host sees what the
-   singer sees. The words are a column in the middle, with a dark patch behind them that fades out on every side. */
+   singer sees. The words are a column in the middle, with a dark patch behind them that fades out on every side.
+   Sizes follow the shorter side of the screen (vmin), so a very wide window doesn't get giant, endless lines. */
 .stage-shade {
   position: absolute;
   inset: 0;
@@ -117,7 +118,7 @@ body {
   top: max(12%, 5rem);
   bottom: max(12%, 5rem);
   left: 50%;
-  width: min(94vw, max(48rem, 66vw));
+  width: min(94vw, max(48rem, 66vmin));
   transform: translateX(-50%);
 }
 .lyrics-focus::before {
@@ -134,10 +135,10 @@ body {
 .lyrics-focus > .lyrics { height: 100%; }
 /* Room above the first line and below the last one, so those sit in the middle too. */
 .lyrics-focus .lyrics-lines { padding-block: 40vh; }
-.lyrics-focus .lyrics-lines p { max-width: 100%; font-size: clamp(1.25rem, 2vw, 2.25rem); }
-.lyrics-focus .lyrics-lines .lyric-past { font-size: clamp(1.125rem, 1.7vw, 1.875rem); }
-.lyrics-focus .lyrics-lines .lyric-next { font-size: clamp(1.5rem, 2.5vw, 3rem); }
-.lyrics-focus .lyrics-lines .lyric-active { font-size: clamp(2rem, 3.6vw, 4.5rem); }
+.lyrics-focus .lyrics-lines p { max-width: 100%; font-size: clamp(1.25rem, 2vmin, 2.25rem); }
+.lyrics-focus .lyrics-lines .lyric-past { font-size: clamp(1.125rem, 1.7vmin, 1.875rem); }
+.lyrics-focus .lyrics-lines .lyric-next { font-size: clamp(1.5rem, 2.5vmin, 3rem); }
+.lyrics-focus .lyrics-lines .lyric-active { font-size: clamp(2rem, 3.6vmin, 4.5rem); }
 /* The sung line is painted with a background clipped to the letters, where text-shadow would darken the fill. */
 .lyrics-focus p:not(.lyric-active) { text-shadow: 0 1px 2px rgb(0 0 0 / 0.95), 0 0 14px rgb(0 0 0 / 0.85); }
 .lyrics-focus .lyric-active { filter: drop-shadow(0 2px 5px rgb(0 0 0 / 0.9)); }
