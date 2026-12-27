@@ -716,12 +716,13 @@ export function KaraokeStage(props: Props) {
           <StageVisualizer mode={visual} step={visualStep} ctx={sound.ctx} input={sound.input} className="absolute inset-0 h-full w-full opacity-85" />
         )}
         {/* Darkens the middle so the words stay readable over a bright pattern. */}
-        {theater && <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_75%_60%_at_center,rgb(0_0_0/0.62),rgb(0_0_0/0.1))]" />}
+        {theater && <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_75%_60%_at_center,rgb(0_0_0/0.35),rgb(0_0_0/0.1))]" />}
         {showOurLyrics && (
           <div
             className={
               theater
-                ? "absolute inset-0 z-10 overflow-y-auto [&_.lyric-active]:text-[clamp(2.25rem,5vw,5.5rem)] [&_.lyric-future]:text-[clamp(1.25rem,2.4vw,2.5rem)] [&_.lyric-next]:text-[clamp(1.5rem,3.2vw,3.5rem)] [&_.lyric-past]:text-[clamp(1.125rem,2vw,2rem)] [&_.lyrics_p]:max-w-[min(92vw,80rem)]"
+                ? // Timed words sit in the middle with a backdrop; the editor and plain text use the whole screen.
+                  cn(!editing && lines && timed ? "lyrics-focus is-wide z-10" : "absolute inset-0 z-10 overflow-y-auto", "[&_.lyric-active]:text-[clamp(2rem,3.6vw,4.5rem)] [&_.lyric-future]:text-[clamp(1.25rem,2vw,2.25rem)] [&_.lyric-next]:text-[clamp(1.5rem,2.5vw,3rem)] [&_.lyric-past]:text-[clamp(1.125rem,1.7vw,1.875rem)]")
                 : cn(
                     "order-2 overflow-hidden rounded-lg border border-accent/30 lg:order-1",
                     (lines || editing) && "min-h-[60vh] lg:min-h-[72vh]",
