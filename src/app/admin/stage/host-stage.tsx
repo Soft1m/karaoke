@@ -560,12 +560,9 @@ export function HostStage({
       />
       {!showScreen &&
         (lines?.length ? (
-          <LyricsView
-            lines={lines}
-            getMs={getMs}
-            labels={{ getReady: k.getReady, end: k.end }}
-            className={fill ? (current ? "h-[calc(100%-8rem)] sm:h-[calc(100%-11rem)]" : "h-full") : "h-[60vh]"}
-          />
+          <div className={fill ? "lyrics-focus" : undefined}>
+            <LyricsView lines={lines} getMs={getMs} labels={{ getReady: k.getReady, end: k.end }} className={fill ? undefined : "h-[60vh]"} />
+          </div>
         ) : (
           <div className={cn("relative flex items-center justify-center px-6 text-center text-stage-text/70", fill ? "h-full text-xl" : "h-40 text-sm")}>
             {current ? (settings.view === "screen" ? t.noScreen : t.noLyrics) : live.length > 0 ? t.airNobody : t.waiting}
