@@ -105,7 +105,7 @@ export function LyricsView({
   return (
     <div className={cn("lyrics relative font-lyrics text-stage-text", className)}>
       <div ref={containerRef} className="relative h-full overflow-hidden [mask-image:linear-gradient(to_bottom,transparent,black_15%,black_85%,transparent)]">
-        <div className="px-3 py-[30vh] text-center sm:px-6">
+        <div className="lyrics-lines px-3 py-[30vh] text-center sm:px-6">
           {lines.map((line, i) => {
             const isActive = i === active;
             const isPast = i < active;
