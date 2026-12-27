@@ -104,35 +104,46 @@ body {
   box-decoration-break: clone;
 }
 
-/* Lyrics on a full screen (stage window, singer's full screen): a column in the middle of the picture, with a soft
-   dark patch behind it so the words stay readable over a moving background. No hard edges on purpose. */
+/* Lyrics on a full screen: the singer's view and the stage window share these rules, so the host sees what the
+   singer sees. The words are a column in the middle, with a dark patch behind them that fades out on every side. */
+.stage-shade {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 75% 60% at center, rgb(0 0 0 / 0.35), rgb(0 0 0 / 0.1));
+  pointer-events: none;
+}
 .lyrics-focus {
   position: absolute;
-  top: max(15%, 5rem);
-  bottom: max(15%, 5rem);
+  top: max(12%, 5rem);
+  bottom: max(12%, 5rem);
   left: 50%;
-  width: min(94vw, max(46rem, 44vw));
+  width: min(94vw, max(48rem, 66vw));
   transform: translateX(-50%);
 }
-.lyrics-focus.is-wide { top: max(12%, 5rem); bottom: max(12%, 5rem); width: min(94vw, max(48rem, 66vw)); }
 .lyrics-focus::before {
   content: "";
   position: absolute;
-  inset: 12% 7%;
-  border-radius: 4rem;
-  background: rgb(2 8 8 / 0.68);
-  box-shadow: 0 0 7rem 5rem rgb(2 8 8 / 0.68);
+  inset: -8% -22%;
+  background: rgb(2 8 8 / 0.7);
+  mask-image:
+    linear-gradient(to right, transparent, #000 24%, #000 76%, transparent),
+    linear-gradient(to bottom, transparent, #000 24%, #000 76%, transparent);
+  mask-composite: intersect;
   pointer-events: none;
 }
 .lyrics-focus > .lyrics { height: 100%; }
 /* Room above the first line and below the last one, so those sit in the middle too. */
 .lyrics-focus .lyrics-lines { padding-block: 40vh; }
+.lyrics-focus .lyrics-lines p { max-width: 100%; font-size: clamp(1.25rem, 2vw, 2.25rem); }
+.lyrics-focus .lyrics-lines .lyric-past { font-size: clamp(1.125rem, 1.7vw, 1.875rem); }
+.lyrics-focus .lyrics-lines .lyric-next { font-size: clamp(1.5rem, 2.5vw, 3rem); }
+.lyrics-focus .lyrics-lines .lyric-active { font-size: clamp(2rem, 3.6vw, 4.5rem); }
 /* The sung line is painted with a background clipped to the letters, where text-shadow would darken the fill. */
 .lyrics-focus p:not(.lyric-active) { text-shadow: 0 1px 2px rgb(0 0 0 / 0.95), 0 0 14px rgb(0 0 0 / 0.85); }
 .lyrics-focus .lyric-active { filter: drop-shadow(0 2px 5px rgb(0 0 0 / 0.9)); }
 /* A short window (small Discord stream, phone on its side): smaller words, so more than one line fits. */
 @media (max-height: 480px) {
-  .lyrics-focus p { font-size: 1.0625rem; }
-  .lyrics-focus .lyric-next { font-size: 1.1875rem; }
-  .lyrics-focus .lyric-active { font-size: 1.625rem; }
+  .lyrics-focus .lyrics-lines p { font-size: 1.0625rem; }
+  .lyrics-focus .lyrics-lines .lyric-next { font-size: 1.1875rem; }
+  .lyrics-focus .lyrics-lines .lyric-active { font-size: 1.625rem; }
 }
