@@ -194,7 +194,8 @@ export function TheaterBar({
   listenFailed: boolean;
   /** The browser is in real full screen; otherwise the view only covers the page. */
   native: boolean;
-  onNative: () => void;
+  /** Absent while on air, when the browser's full screen must not be used. */
+  onNative?: () => void;
   onExit: () => void;
   t: Dictionary;
 }) {
@@ -257,7 +258,7 @@ export function TheaterBar({
             {s.listen}
           </button>
         )}
-        {!native && (
+        {!native && onNative && (
           <button type="button" className={key} aria-label={t.karaoke.fullscreen} onClick={onNative}>
             <Icon name="fullscreen" />
           </button>

@@ -304,7 +304,12 @@ export function KaraokeStage(props: Props) {
   const own = useOwnSound(theater && !onAirSound);
   const sound = onAirSound ?? own.source;
   const theaterButton = useRef<HTMLButtonElement>(null);
-  const goNative = () => void showRef.current?.requestFullscreen?.().catch(() => {});
+  // Not while on air: for a tab that is being captured Chrome does not use the real full screen. It puts the element
+  // inside the tab at the capture's shape, with grey bars at the sides and its blue outline. The view already covers
+  // the whole tab by itself.
+  const goNative = () => {
+    if (!onAirSound) void showRef.current?.requestFullscreen?.().catch(() => {});
+  };
   const openTheater = () => {
     setPanel("none");
     setTheater(true);
@@ -834,7 +839,7 @@ export function KaraokeStage(props: Props) {
             onListen={() => void own.listen()}
             listenFailed={own.failed}
             native={native}
-            onNative={goNative}
+            onNative={onAirSound ? undefined : goNative}
             onExit={closeTheater}
             t={t}
           />
