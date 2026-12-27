@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
-import type { LocalTrackPublication, Room } from "livekit-client";
+import type { Room } from "livekit-client";
+import type { VisualMode } from "@/components/stage/visualizer";
 import { Button, Icon, cn } from "@/components/ui";
 import type { Dictionary } from "@/lib/i18n/dictionaries/en";
 import { format } from "@/lib/i18n/config";
@@ -24,7 +25,6 @@ import {
   type NoiseMode,
 } from "./voice-chain";
 import { LevelBar, VuMeter } from "@/components/player/controls";
-import type { VisualMode } from "@/components/stage/visualizer";
 
 type Status = "idle" | "starting" | "live" | "error";
 type Gate = Awaited<ReturnType<typeof createNoiseGate>>;
@@ -33,8 +33,6 @@ type Rig = {
   ctx: AudioContext;
   streams: MediaStream[];
   latencyMs: number;
-  /** Full screen changes the size of what is captured, so the scale is checked again while on air. */
-  fitPicture: () => void;
   micTrack: MediaStreamTrack;
   /** The constraints the mic was opened with, to tell whether a new setting needs opening it again. */
   opened: string;
@@ -57,29 +55,14 @@ const MONITOR_KEY = "karaoke.live.monitor.v1";
 const MONITOR_MIN = 50;
 const MONITOR_MAX = 300;
 
-const SEND_WIDTH = 1280;
-
-/**
- * Sends the captured picture at no more than SEND_WIDTH. The capture itself keeps the tab's own size: Chrome draws its
- * blue capture outline at the size of the captured frame, so asking for 1280×720 left a box in the corner of the screen.
- */
-function capPicture(sender: RTCRtpSender | undefined, track: MediaStreamTrack) {
-  const width = track.getSettings().width;
-  if (!sender || !width) return;
-  const by = Math.max(1, width / SEND_WIDTH);
-  const params = sender.getParameters();
-  const enc = params.encodings?.[0];
-  if (!enc || Math.abs((enc.scaleResolutionDownBy ?? 1) - by) < 0.05) return;
-  enc.scaleResolutionDownBy = by;
-  sender.setParameters(params).catch(() => {});
-}
-
 /** What the performer's screen reports to the host every 250 ms. */
 export type StageState = {
   lyricMs: number;
   playing: boolean;
   mode: "singer" | "minus";
-  videoHasLyrics: boolean; trackMs: number; durationMs: number;
+  videoHasLyrics: boolean;
+  trackMs: number;
+  durationMs: number;
   /** The background behind the singer's full screen, so the stage window can show the same one. */
   visual?: { mode: VisualMode; preset: number };
 };
@@ -274,7 +257,7 @@ export function GoLive({
 
       // 1) This tab: its sound is the karaoke track, its picture is what the host may show. Chrome/Edge desktop.
       const tab = await navigator.mediaDevices.getDisplayMedia({
-        video: { frameRate: { ideal: 24, max: 30 } },
+        video: { frameRate: { ideal: 24, max: 30 }, width: { ideal: 1280 }, height: { ideal: 720 } },
         audio: { ...RAW_AUDIO, suppressLocalAudioPlayback: false },
         preferCurrentTab: true,
         selfBrowserSurface: "include",
@@ -347,19 +330,17 @@ export function GoLive({
         dtx: false,
         red: true,
       });
-      let picturePub: LocalTrackPublication | null = null;
       if (video) {
-        picturePub = await lp.publishTrack(video, {
+        await lp.publishTrack(video, {
           name: "stage",
           source: Track.Source.ScreenShare,
           simulcast: false,
           videoEncoding: { maxBitrate: 1_500_000, maxFramerate: 24 },
         });
         video.addEventListener("ended", () => void stop());
-        capPicture(picturePub.track?.sender, video);
       }
 
-      rig.current = { room, ctx, streams, latencyMs, voiceMeter, musicMeter, micTrack: mic.getAudioTracks()[0], opened: JSON.stringify(micAudio), gate, useInput, krisp: null, fitPicture: () => { if (video) capPicture(picturePub?.track?.sender, video); } };
+      rig.current = { room, ctx, streams, latencyMs, voiceMeter, musicMeter, micTrack: mic.getAudioTracks()[0], opened: JSON.stringify(micAudio), gate, useInput, krisp: null };
       // A dropped connection (network, server) must not leave the screen saying "on air".
       const liveRoom = room;
       liveRoom.on(RoomEvent.Disconnected, () => {
@@ -435,9 +416,6 @@ export function GoLive({
     // Krisp switches itself off when it can't report usage or is overloaded; the mic would then go out with no
     // noise suppression at all, so Standard takes over and the performer is told.
     const watch = setInterval(() => {
-      rig.current?.fitPicture();
-    }, 1000);
-    const watchNoise = setInterval(() => {
       const k = rig.current?.krisp;
       if (k && !k.isActive() && micRef.current.noise === "krisp") fallBackRef.current(t.krispStopped);
     }, 3000);
@@ -445,7 +423,6 @@ export function GoLive({
       cancelAnimationFrame(raf);
       clearInterval(id);
       clearInterval(watch);
-      clearInterval(watchNoise);
     };
   }, [status, performanceId, t]);
 
